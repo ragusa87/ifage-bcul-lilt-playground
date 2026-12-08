@@ -82,7 +82,8 @@ just patrinum test
    - `download`: PDFs into `$IFAGE_DATA_DIR/patrinum/pdf/<sha256>.pdf`, verify the TIND checksum, record pages
      in `pdf_files`. Reuse the SONAR `download.py` pattern (workers, `.part` files, resumable).
    - `pdfs-push`: rclone to `ifage_private:patrinum/pdf` only.
-5. **OCR**: add a `[patrinum]` entry to `dataset/ocr/sources.toml`. Compare the ~20% expected scans with
+5. **OCR**: ready. `just ocr run patrinum` reads the `ocr_documents` view (ids are PDF hashes) from
+   `$IFAGE_DATA_DIR/patrinum/pdf`, offline (`--network none`). Compare the ~20% expected scans with
    `born_digital = 0` against the OCR classifier.
 6. **Labels and test set**: build title/author/date labels from `documents` (see the MARC → labels table in
    `AGENTS.md`), measure where the title and year first appear in the PDFs, and pick the ~200 hand-checked

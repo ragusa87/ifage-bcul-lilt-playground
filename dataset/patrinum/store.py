@@ -72,6 +72,10 @@ CREATE TABLE IF NOT EXISTS harvest_log (
   started_at    TEXT NOT NULL,
   finished_at   TEXT
 );
+CREATE VIEW IF NOT EXISTS ocr_documents AS
+  SELECT p.sha256 AS id, d.pdf_url, d.language, d.content_type AS kind, d.recid
+  FROM pdf_files p JOIN documents d ON d.recid = p.recid
+  WHERE p.error IS NULL;
 CREATE INDEX IF NOT EXISTS documents_year ON documents(year);
 CREATE INDEX IF NOT EXISTS rejects_reason ON rejects(reason);
 """

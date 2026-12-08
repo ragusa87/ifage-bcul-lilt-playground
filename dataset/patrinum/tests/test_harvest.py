@@ -92,3 +92,12 @@ def test_summary_has_counts_only(conn):
     assert summary["size_hint_bytes"] == 1409408
     assert summary["rejects"] == {"not_dln": 1, "deleted": 1}
     assert summary["coverage"]["title"] == 1
+
+
+def test_ocr_view_lists_downloaded_pdfs_by_hash(conn):
+    harvest.run(conn, fake_server(two_pages()), harvest.HarvestConfig())
+    conn.execute(
+        "INSERT INTO pdf_files (sha256, recid, file_name, downloaded_at) VALUES ('abc', '1', 'a.pdf', 'now')"
+    )
+    rows = [tuple(r) for r in conn.execute("SELECT id, language, kind, recid FROM ocr_documents")]
+    assert rows == [("abc", "fre", "Brochures", "1")]
