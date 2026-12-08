@@ -140,3 +140,16 @@ def test_pdf_candidates_skip_downloaded_but_retry_errors(conn):
     store.upsert_pdf_file(conn, "2", None, None, None, "HTTP 404", "now")
     assert [c["pid"] for c in store.pdf_candidates(conn)] == ["2", "3"]
     assert set(store.pdf_candidates(conn)[0]) == {"pid", "kind", "pdf_url"}
+
+
+def test_fill_pages_from_pdfs_only_when_missing(conn):
+    add(conn, pid="1", extent=None)
+    add(conn, pid="2")
+    add(conn, pid="3", extent=None)
+    add(conn, pid="4", extent=None)
+    store.upsert_pdf_file(conn, "1", 10, "a", 7, None, "now")
+    store.upsert_pdf_file(conn, "2", 10, "b", 7, None, "now")
+    store.upsert_pdf_file(conn, "3", None, None, None, "HTTP 404", "now")
+    assert store.fill_pages_from_pdfs(conn) == 1
+    pages = {pid: store.get_document(conn, pid)["pages"] for pid in "1234"}
+    assert pages == {"1": 7, "2": 212, "3": None, "4": None}

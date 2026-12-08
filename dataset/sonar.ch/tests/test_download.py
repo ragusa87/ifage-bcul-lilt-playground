@@ -83,3 +83,9 @@ def test_run_stores_results_and_skips_done(conn, tmp_path):
     assert rows["1"]["pages"] == 4 and rows["1"]["error"] is None
     assert rows["2"]["error"] == "HTTP 500"
     assert [c["pid"] for c in store.pdf_candidates(conn)] == ["2"]
+
+
+def test_run_fills_missing_document_pages(conn, tmp_path):
+    add(conn, pid="1", extent=None)
+    download.run(conn, tmp_path, lambda url: make_pdf(5), download.DownloadConfig(workers=1), NullProgress())
+    assert store.get_document(conn, "1")["pages"] == 5

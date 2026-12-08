@@ -118,6 +118,15 @@ def set_pages_if_missing(conn: sqlite3.Connection, pid: str, pages: int | None) 
         conn.execute("UPDATE documents SET pages = ? WHERE pid = ? AND pages IS NULL", (pages, pid))
 
 
+def fill_pages_from_pdfs(conn) -> int:
+    cursor = conn.execute(
+        "UPDATE documents SET pages = (SELECT f.pages FROM pdf_files f WHERE f.pid = documents.pid) "
+        "WHERE pages IS NULL AND EXISTS (SELECT 1 FROM pdf_files f WHERE f.pid = documents.pid "
+        "AND f.error IS NULL AND f.pages > 0)"
+    )
+    return cursor.rowcount
+
+
 def upsert_pdf_file(conn, pid: str, size, sha256, pages, error, downloaded_at: str) -> None:
     conn.execute(
         "INSERT INTO pdf_files (pid, size, sha256, pages, error, downloaded_at) VALUES (?, ?, ?, ?, ?, ?) "

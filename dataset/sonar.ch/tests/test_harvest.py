@@ -116,3 +116,13 @@ def test_reparse_rebuilds_documents():
     assert conn.execute("SELECT COUNT(*) FROM documents WHERE pages IS NULL").fetchone()[0] == 0
     payload = conn.execute("SELECT payload FROM raw_records WHERE pid = '3' AND source = 'sonar_json'").fetchone()[0]
     assert json.loads(payload)["pid"] == "3"
+
+
+def test_reparse_keeps_pdf_page_counts():
+    from tests.test_store import add
+
+    conn = store.connect(":memory:")
+    add(conn, pid="1", extent=None)
+    store.upsert_pdf_file(conn, "1", 10, "a", 9, None, "now")
+    harvest.reparse(conn)
+    assert store.get_document(conn, "1")["pages"] == 9

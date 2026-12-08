@@ -81,5 +81,6 @@ def run(conn, root: Path, get_bytes: Callable[[str], bytes], config: DownloadCon
             if n % 20 == 0:
                 conn.commit()
             progress.advance(task)
+    store.fill_pages_from_pdfs(conn)
     conn.commit()
     return outcome

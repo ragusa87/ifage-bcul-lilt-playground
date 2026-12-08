@@ -153,5 +153,6 @@ def reparse(conn) -> int:
             count += 1
     for row in store.raw_records(conn, "swisscovery_marcxml").fetchall():
         store.set_pages_if_missing(conn, row["pid"], swisscovery.marc_pages(row["payload"]))
+    store.fill_pages_from_pdfs(conn)
     conn.commit()
     return count
