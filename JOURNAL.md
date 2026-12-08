@@ -26,4 +26,4 @@
 
 - **Problem**: a "No 30, 2025" line on a SONAR title page looked like a periodical issue number; checked whether it is usable metadata
 - **Dataset**: it is a series number on a book (SONAR `series[].number`), not a periodical issue (`partOf[].numbering*`, mostly on articles and conference papers). Coverage over 14,527 documents: series 635 (4.4%), series number 530 (3.6%); research reports 346/571, books 140/283, doctoral theses 60/1,508. Decision: store as extra metadata only, not a model field; later use it to tag series lines as `O` so they are not mistaken for title or date
-- **Code**: `series` and `series_number` columns in `documents`, `parse_series` in `sonar_api.py`, column migration in `store.connect`, `FIELDS.md` updated (MARC 490/830 noted as the BCUL candidate), 41 tests; commit "Store SONAR series name and number"
+- **Code**: `series` and `series_number` columns in `documents`, `parse_series` in `sonar_api.py`, column migration in `store.connect`, `FIELDS.md` updated (MARC 490/830 noted as the BCUL candidate), 42 tests; commits "Store SONAR series name and number", "Numbered pagination in the SONAR dashboard" (`page_links` in `dashboard.py`)
