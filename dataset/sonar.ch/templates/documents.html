@@ -5,8 +5,11 @@
 {% include "_filters.html" %}
 <div class="pager">
   <span>{{ "{:,}".format(total) }} documents · page {{ page }} / {{ pages }}</span>
-  {% if page > 1 %}<a href="{{ query_with(page=page - 1) }}">previous</a>{% endif %}
-  {% if page < pages %}<a href="{{ query_with(page=page + 1) }}">next</a>{% endif %}
+  <nav class="pages">
+    {% if page > 1 %}<a href="{{ query_with(page=1) }}" title="first">&laquo;</a><a href="{{ query_with(page=page - 1) }}" title="previous">&lsaquo;</a>{% else %}<span class="off">&laquo;</span><span class="off">&lsaquo;</span>{% endif %}
+    {% for n in page_links %}{% if n is none %}<span class="gap">&hellip;</span>{% elif n == page %}<span class="current">{{ n }}</span>{% else %}<a href="{{ query_with(page=n) }}">{{ n }}</a>{% endif %}{% endfor %}
+    {% if page < pages %}<a href="{{ query_with(page=page + 1) }}" title="next">&rsaquo;</a><a href="{{ query_with(page=pages) }}" title="last">&raquo;</a>{% else %}<span class="off">&rsaquo;</span><span class="off">&raquo;</span>{% endif %}
+  </nav>
 </div>
 <table class="card">
   <tr><th>pid</th><th>Kind</th><th>Title</th><th>Authors</th><th>Lang</th><th class="num">Year</th><th class="num">Pages</th><th>Org</th><th>MARC</th></tr>

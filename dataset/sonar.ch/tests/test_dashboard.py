@@ -4,7 +4,7 @@ import pytest
 
 import sonar_api
 import store
-from dashboard import create_app, parse_filters
+from dashboard import create_app, page_links, parse_filters
 from tests.fixtures import MARCXML, metadata
 
 
@@ -75,3 +75,11 @@ def test_pdf_is_fetched_once_and_cached(client):
 def test_parse_filters():
     f = parse_filters({"kind": "coar:c_db06", "year_from": "1990", "year_to": "x", "has_marc": "0", "article": "1", "q": " a "})
     assert f == store.Filters(kind="coar:c_db06", year_from=1990, has_marc=False, article=True, q="a")
+
+
+def test_page_links():
+    assert page_links(22, 103) == [1, 2, None, 21, 22, 23, None, 102, 103]
+    assert page_links(1, 103) == [1, 2, None, 102, 103]
+    assert page_links(4, 103) == [1, 2, 3, 4, 5, None, 102, 103]
+    assert page_links(1, 1) == [1]
+    assert page_links(3, 6) == [1, 2, 3, 4, 5, 6]

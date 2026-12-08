@@ -15,6 +15,22 @@ TITLE_EDGES = [0, 20, 40, 60, 80, 120, 160, 240]
 AUTHOR_EDGES = [0, 1, 2, 3, 4, 5, 10]
 
 
+def page_links(page: int, pages: int, edge: int = 2, window: int = 1) -> list[int | None]:
+    shown = {
+        n for n in range(1, pages + 1)
+        if n <= edge or n > pages - edge or abs(n - page) <= window
+    }
+    links, previous = [], 0
+    for n in sorted(shown):
+        if n - previous == 2:
+            links.append(n - 1)
+        elif n - previous > 2:
+            links.append(None)
+        links.append(n)
+        previous = n
+    return links
+
+
 def parse_filters(args) -> store.Filters:
     def as_int(name):
         value = args.get(name, "").strip()
@@ -97,14 +113,16 @@ def create_app(db_path: str, pdf_dir: str | Path = "pdfs", fetch_pdf: Callable[[
     def documents():
         filters = parse_filters(request.args)
         conn = db()
-        page = max(1, request.args.get("page", 1, type=int))
         total = store.count(conn, filters)
+        pages = max(1, math.ceil(total / PER_PAGE))
+        page = min(max(1, request.args.get("page", 1, type=int)), pages)
         return render_template(
             "documents.html",
             rows=store.list_documents(conn, filters, page, PER_PAGE),
             total=total,
             page=page,
-            pages=max(1, math.ceil(total / PER_PAGE)),
+            pages=pages,
+            page_links=page_links(page, pages),
             options=store.filter_options(conn),
             args=request.args,
         )
