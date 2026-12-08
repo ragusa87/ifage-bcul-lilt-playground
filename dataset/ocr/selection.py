@@ -18,10 +18,11 @@ class Source:
     kind_column: str
     raw_dir: Path
     enriched_dir: Path
-    root: Path
+    data_root: Path
+    fetch: bool = True
 
     def relative(self, path: Path) -> str:
-        return str(path.relative_to(self.root))
+        return str(path.relative_to(self.data_root))
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,7 @@ class Document:
     language: str | None
 
 
-def load_source(config: Path, name: str, root: Path) -> Source:
+def load_source(config: Path, name: str, root: Path, data_root: Path) -> Source:
     sources = tomllib.loads(config.read_text())
     if name not in sources:
         raise KeyError(f"unknown source {name!r}, known: {', '.join(sorted(sources))}")
@@ -55,9 +56,10 @@ def load_source(config: Path, name: str, root: Path) -> Source:
         url_column=entry["url_column"],
         language_column=entry["language_column"],
         kind_column=entry["kind_column"],
-        raw_dir=root / entry["raw_dir"],
-        enriched_dir=root / entry["enriched_dir"],
-        root=root,
+        raw_dir=data_root / entry["raw_dir"],
+        enriched_dir=data_root / entry["enriched_dir"],
+        data_root=data_root,
+        fetch=bool(entry.get("fetch", True)),
     )
 
 

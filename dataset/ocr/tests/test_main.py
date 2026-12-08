@@ -2,6 +2,7 @@ import argparse
 
 import pytest
 
+import main
 from main import filters_from, outcome_of, parse_size, parser, pending
 from ocr import Outcome
 from selection import Document
@@ -46,3 +47,13 @@ def test_outcome_of_wraps_exceptions():
     assert (outcome.run.status, outcome.run.error) == ("failed", "RuntimeError: boom")
     ok = Outcome(Run("sonar", "1", "done"))
     assert outcome_of(doc, ok, "sonar") is ok
+
+
+def test_main_requires_data_dir(monkeypatch):
+    monkeypatch.delenv("IFAGE_DATA_DIR", raising=False)
+    assert main.main(["run", "--source", "sonar", "--data-dir", ""]) == 2
+
+
+def test_main_requires_source_db(tmp_path, monkeypatch):
+    monkeypatch.setattr(main, "ROOT", tmp_path)
+    assert main.main(["run", "--source", "patrinum", "--data-dir", str(tmp_path)]) == 2

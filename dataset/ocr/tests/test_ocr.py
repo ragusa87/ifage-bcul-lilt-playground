@@ -1,3 +1,4 @@
+import dataclasses
 import json
 import shutil
 import sys
@@ -27,7 +28,7 @@ def source(tmp_path):
     return Source(
         name="sonar", db=tmp_path / "db", table="documents", id_column="pid", url_column="pdf_url",
         language_column="language", kind_column="kind", raw_dir=tmp_path / "raw",
-        enriched_dir=tmp_path / "enriched" / "pdf", root=tmp_path,
+        enriched_dir=tmp_path / "enriched" / "pdf", data_root=tmp_path,
     )
 
 
@@ -166,3 +167,14 @@ def test_ocr_image_only_pdf(tmp_path, source):
     assert outcome.run.status == "done"
     assert outcome.run.chars_after > 0
     assert outcome.run.cpu_s > 0 and outcome.run.peak_rss_mb > 0
+
+
+def test_process_without_fetch_fails_on_missing_raw(source):
+    private = dataclasses.replace(source, fetch=False)
+
+    def no_network(url):
+        raise AssertionError("must not fetch")
+
+    outcome = process(Document("1", "u", "fre"), Settings(source=private), fetch=no_network, run=fake_ocr())
+    assert outcome.run.status == "failed"
+    assert outcome.run.error.startswith("MissingRawError")

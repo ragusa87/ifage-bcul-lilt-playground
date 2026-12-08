@@ -11,9 +11,10 @@ from rich.console import Console
 from rich.live import Live
 from rich.table import Table
 
+import datadir
 import state
 from analysis import MODES, analyse
-from fetch import ensure_raw
+from fetch import obtain_raw
 from ocr import Outcome, Settings, process, threads_per_job, tool_versions
 from progress import Monitor, Stats, render, summary
 from scheduler import Scheduler
@@ -36,6 +37,7 @@ def parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="command", required=True)
     run = sub.add_parser("run", help="OCR documents selected from a source DB")
     run.add_argument("--source", required=True)
+    run.add_argument("--data-dir", default=os.environ.get(datadir.ENV_VAR))
     run.add_argument("--id", action="append", default=[], dest="ids")
     run.add_argument("--ids-file", type=Path)
     run.add_argument("--language")
@@ -69,7 +71,7 @@ def outcome_of(doc: Document, result, source: str) -> Outcome:
 def dry_run(console: Console, docs: list[Document], source: Source, mode: str, only: str, jobs: int) -> None:
     def inspect(doc: Document):
         try:
-            downloaded = ensure_raw(source.raw_dir / f"{doc.id}.pdf", doc.url)
+            downloaded = obtain_raw(source.raw_dir / f"{doc.id}.pdf", doc.url, source.fetch)
             return doc, downloaded, analyse(source.raw_dir / f"{doc.id}.pdf"), None
         except Exception as exc:
             return doc, False, None, f"{type(exc).__name__}: {exc}"[:80]
@@ -130,7 +132,15 @@ def run_ocr(console: Console, conn: sqlite3.Connection, docs: list[Document], se
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     console = Console()
-    source = load_source(HERE / "sources.toml", args.source, ROOT)
+    try:
+        data_root = datadir.resolve(args.data_dir)
+    except datadir.DataDirError as error:
+        console.print(f"[red]error:[/red] {error}")
+        return 2
+    source = load_source(HERE / "sources.toml", args.source, ROOT, data_root)
+    if not source.db.exists():
+        console.print(f"[red]error:[/red] {source.db.relative_to(ROOT)} does not exist; harvest the source first")
+        return 2
     conn = sqlite3.connect(source.db, timeout=30)
     state.init(conn)
     docs = select(conn, source, filters_from(args))

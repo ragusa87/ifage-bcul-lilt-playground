@@ -1,3 +1,6 @@
+# db is relative to the repo root; raw_dir and enriched_dir to $IFAGE_DATA_DIR.
+# fetch = false: never download a missing raw PDF, and `just ocr run` adds --network none.
+
 [sonar]
 db = "dataset/sonar.ch/sonar.db"
 table = "documents"
@@ -5,5 +8,17 @@ id_column = "pid"
 url_column = "pdf_url"
 language_column = "language"
 kind_column = "kind"
-raw_dir = "dataset/sonar.ch/pdfs"
-enriched_dir = "dataset/sonar.ch/enriched/pdf"
+raw_dir = "sonar.ch/pdf"
+enriched_dir = "sonar.ch/enriched/pdf"
+fetch = true
+
+[patrinum]
+db = "dataset/patrinum/patrinum.db"
+table = "ocr_documents"
+id_column = "id"
+url_column = "pdf_url"
+language_column = "language"
+kind_column = "kind"
+raw_dir = "patrinum/pdf"
+enriched_dir = "patrinum/enriched/pdf"
+fetch = false

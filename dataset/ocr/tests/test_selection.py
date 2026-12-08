@@ -13,8 +13,19 @@ id_column = "pid"
 url_column = "pdf_url"
 language_column = "language"
 kind_column = "kind"
-raw_dir = "dataset/sonar.ch/pdfs"
-enriched_dir = "dataset/sonar.ch/enriched/pdf"
+raw_dir = "sonar.ch/pdf"
+enriched_dir = "sonar.ch/enriched/pdf"
+
+[patrinum]
+db = "dataset/patrinum/patrinum.db"
+table = "ocr_documents"
+id_column = "id"
+url_column = "pdf_url"
+language_column = "language"
+kind_column = "kind"
+raw_dir = "patrinum/pdf"
+enriched_dir = "patrinum/enriched/pdf"
+fetch = false
 """
 
 
@@ -22,7 +33,7 @@ enriched_dir = "dataset/sonar.ch/enriched/pdf"
 def source(tmp_path):
     config = tmp_path / "sources.toml"
     config.write_text(CONFIG)
-    return load_source(config, "sonar", Path("/repo"))
+    return load_source(config, "sonar", Path("/repo"), Path("/data"))
 
 
 @pytest.fixture
@@ -43,22 +54,30 @@ def conn():
 
 def test_load_source_resolves_paths(source):
     assert source.db == Path("/repo/dataset/sonar.ch/sonar.db")
-    assert source.enriched_dir == Path("/repo/dataset/sonar.ch/enriched/pdf")
-    assert source.relative(source.enriched_dir / "1.pdf") == "dataset/sonar.ch/enriched/pdf/1.pdf"
+    assert source.raw_dir == Path("/data/sonar.ch/pdf")
+    assert source.enriched_dir == Path("/data/sonar.ch/enriched/pdf")
+    assert source.relative(source.enriched_dir / "1.pdf") == "sonar.ch/enriched/pdf/1.pdf"
+    assert source.fetch is True
+
+
+def test_load_source_private_disables_fetch(tmp_path):
+    config = tmp_path / "sources.toml"
+    config.write_text(CONFIG)
+    assert load_source(config, "patrinum", Path("/repo"), Path("/data")).fetch is False
 
 
 def test_load_source_unknown(tmp_path):
     config = tmp_path / "sources.toml"
     config.write_text(CONFIG)
     with pytest.raises(KeyError):
-        load_source(config, "patrinum", tmp_path)
+        load_source(config, "missing", tmp_path, tmp_path)
 
 
 def test_load_source_rejects_bad_identifier(tmp_path):
     config = tmp_path / "sources.toml"
     config.write_text(CONFIG.replace('"pid"', '"pid; DROP TABLE x"'))
     with pytest.raises(ValueError):
-        load_source(config, "sonar", tmp_path)
+        load_source(config, "sonar", tmp_path, tmp_path)
 
 
 def test_build_query_no_filters(source):

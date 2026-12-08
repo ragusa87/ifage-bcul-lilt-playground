@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from analysis import Analysis, analyse, needs_ocr
-from fetch import ensure_raw
+from fetch import download, obtain_raw
 from procs import tree_rss
 from selection import Document, Source
 from state import Run, StoredObject
@@ -136,7 +136,7 @@ def process(
     tmp = source.enriched_dir / f".{doc.id}.pdf.tmp"
     try:
         raw = source.raw_dir / f"{doc.id}.pdf"
-        ensure_raw(raw, doc.url, *([fetch] if fetch else []))
+        obtain_raw(raw, doc.url, source.fetch, fetch or download)
         before = analyse(raw)
         on_pages(before.pages)
         record.classification = before.classification

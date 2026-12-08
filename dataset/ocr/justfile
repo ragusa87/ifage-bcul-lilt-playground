@@ -9,9 +9,14 @@ default:
 build:
     docker build -t {{image}} .
 
-# OCR documents of a source, e.g. `just ocr run --source sonar --language fre --limit 20 --dry-run`
-run *args:
-    if [ -t 1 ]; then tty=-it; else tty=; fi; {{docker}} $tty {{image}} run {{args}}
+# OCR a source with $IFAGE_DATA_DIR mounted on /data, e.g. `just ocr run sonar --language fre --limit 20 --dry-run`
+run source *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    data="${IFAGE_DATA_DIR:?IFAGE_DATA_DIR is not set; see .env.example}"
+    net=$(python3 -I network.py sources.toml {{quote(source)}})
+    tty=$([ -t 1 ] && echo -it || true)
+    {{docker}} -v "$data":/data -e IFAGE_DATA_DIR=/data $net $tty {{image}} run --source {{quote(source)}} {{args}}
 
 # Unit tests on the host (no Docker, no network)
 test *args:
@@ -19,4 +24,4 @@ test *args:
 
 # Slow integration test inside the image (real ocrmypdf + tesseract)
 test-slow *args:
-    {{docker}} --entrypoint python {{image}} -m pytest -p no:cacheprovider -m slow {{args}}
+    {{docker}} --network none --entrypoint python {{image}} -m pytest -p no:cacheprovider -m slow {{args}}

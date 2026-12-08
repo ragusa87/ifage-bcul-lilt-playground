@@ -38,3 +38,15 @@ def ensure_raw(path: Path, url: str, fetch: Callable[[str], bytes] = download) -
         raise NotAPdfError(f"{url} did not return a PDF ({len(data)} bytes)")
     write_atomic(path, data)
     return True
+
+
+class MissingRawError(FileNotFoundError):
+    pass
+
+
+def obtain_raw(path: Path, url: str, allow_fetch: bool, fetch: Callable[[str], bytes] = download) -> bool:
+    if allow_fetch:
+        return ensure_raw(path, url, fetch)
+    if not path.exists():
+        raise MissingRawError(f"raw PDF missing and fetching is disabled for this source: {path.name}")
+    return False

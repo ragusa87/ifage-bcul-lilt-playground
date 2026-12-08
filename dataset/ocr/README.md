@@ -1,0 +1,38 @@
+# ocr
+
+Gives every PDF of a source a text layer with OCRmyPDF (tesseract, `fra+deu+ita+eng`) inside the `bcul-ocr`
+image. Results are recorded in the source DB (`ocr_runs`, `objects`).
+
+## Storage
+
+`just ocr run` mounts the repo `dataset/` on `/repo/dataset` (source DBs) and `$IFAGE_DATA_DIR` on `/data`
+(PDFs). `sources.toml` paths:
+
+| Key | Relative to | SONAR | Patrinum |
+| --- | ----------- | ----- | -------- |
+| `db` | repo root | `dataset/sonar.ch/sonar.db` | `dataset/patrinum/patrinum.db` |
+| `raw_dir` | `$IFAGE_DATA_DIR` | `sonar.ch/pdf/<pid>.pdf` | `patrinum/pdf/<sha256>.pdf` |
+| `enriched_dir` | `$IFAGE_DATA_DIR` | `sonar.ch/enriched/pdf/` | `patrinum/enriched/pdf/` |
+| `fetch` | | `true` | `false` |
+
+`fetch = false` marks a private source: a missing raw PDF fails the document instead of being downloaded, and the
+container runs with `--network none`. Patrinum reads the `ocr_documents` view (downloaded PDFs joined to their
+record), so its ids are PDF hashes.
+
+## Usage
+
+```sh
+just ocr build
+just ocr run sonar --language fre --limit 20 --dry-run
+just ocr run sonar --language fre --limit 20 --jobs 2
+just ocr run patrinum --dry-run
+just ocr test        # host, no Docker
+just ocr test-slow   # inside the image, offline
+```
+
+Options: `--id`/`--ids-file`, `--language`, `--kind`, `--limit`, `--only needs-ocr|all`, `--mode skip|redo|force`,
+`--lang`, `--jobs`, `--min-free-mem`, `--force`, `--dry-run`. Finished documents are skipped on later runs.
+
+Runs from before the move to `$IFAGE_DATA_DIR` wrote to `dataset/sonar.ch/pdfs` and `dataset/sonar.ch/enriched/pdf`,
+and their `ocr_runs.output_path` is repo-relative. Move those files to `$IFAGE_DATA_DIR/sonar.ch/{pdf,enriched/pdf}`
+or rerun them with `--force`.
