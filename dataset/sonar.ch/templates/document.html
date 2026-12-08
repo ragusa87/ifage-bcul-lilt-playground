@@ -12,7 +12,7 @@
       {% if cached %}<span class="muted">· cached locally</span>{% endif %}
     </p>
     <table>
-      {% for key in ['pid', 'kind', 'kind_label', 'is_article', 'authors', 'author_count', 'language', 'languages', 'year', 'date_raw', 'publisher', 'place', 'extent', 'pages', 'organisations', 'license', 'pdf_key', 'pdf_url', 'swisscovery_id', 'harvested_at'] %}
+      {% for key in ['pid', 'kind', 'kind_label', 'is_article', 'authors', 'author_count', 'language', 'languages', 'year', 'date_raw', 'publisher', 'place', 'series', 'series_number', 'extent', 'pages', 'organisations', 'license', 'pdf_key', 'pdf_url', 'swisscovery_id', 'harvested_at'] %}
       <tr><th>{{ key }}</th><td>{{ doc[key] if doc[key] is not none else '' }}</td></tr>
       {% endfor %}
     </table>

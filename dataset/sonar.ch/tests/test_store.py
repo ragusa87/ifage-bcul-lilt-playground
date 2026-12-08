@@ -1,4 +1,5 @@
 import json
+import sqlite3
 
 import pytest
 
@@ -29,6 +30,17 @@ def test_schema_tables(conn):
     assert tables == {"documents", "raw_records", "harvest_log"}
     columns = [r[1] for r in conn.execute("PRAGMA table_info(documents)")]
     assert tuple(columns) == store.DOCUMENT_COLUMNS
+
+
+def test_connect_adds_missing_columns(tmp_path):
+    path = str(tmp_path / "old.db")
+    old = sqlite3.connect(path)
+    old.execute("CREATE TABLE documents (pid TEXT PRIMARY KEY)")
+    old.close()
+    connection = store.connect(path)
+    columns = {r[1] for r in connection.execute("PRAGMA table_info(documents)")}
+    connection.close()
+    assert set(store.DOCUMENT_COLUMNS) <= columns
 
 
 def test_upsert_is_idempotent(conn):

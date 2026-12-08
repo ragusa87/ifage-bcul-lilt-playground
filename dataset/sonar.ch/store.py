@@ -21,6 +21,8 @@ CREATE TABLE IF NOT EXISTS documents (
   date_raw       TEXT,
   publisher      TEXT,
   place          TEXT,
+  series         TEXT,
+  series_number  TEXT,
   extent         TEXT,
   pages          INTEGER,
   organisations  TEXT,
@@ -46,6 +48,9 @@ CREATE TABLE IF NOT EXISTS harvest_log (
   skipped     TEXT NOT NULL,
   finished_at TEXT
 );
+"""
+
+INDEXES = """
 CREATE INDEX IF NOT EXISTS documents_kind ON documents(kind);
 CREATE INDEX IF NOT EXISTS documents_language ON documents(language);
 CREATE INDEX IF NOT EXISTS documents_year ON documents(year);
@@ -53,7 +58,7 @@ CREATE INDEX IF NOT EXISTS documents_year ON documents(year);
 
 DOCUMENT_COLUMNS = (
     "pid", "kind", "kind_label", "is_article", "title", "subtitle", "authors", "author_count",
-    "language", "languages", "year", "date_raw", "publisher", "place", "extent", "pages",
+    "language", "languages", "year", "date_raw", "publisher", "place", "series", "series_number", "extent", "pages",
     "organisations", "license", "pdf_key", "pdf_url", "thumbnail_url", "swisscovery_id", "harvested_at",
 )
 JSON_COLUMNS = {"authors", "languages", "organisations"}
@@ -69,7 +74,16 @@ def connect(path: str) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA)
+    add_missing_columns(conn)
+    conn.executescript(INDEXES)
     return conn
+
+
+def add_missing_columns(conn: sqlite3.Connection) -> None:
+    existing = {r[1] for r in conn.execute("PRAGMA table_info(documents)")}
+    for column in DOCUMENT_COLUMNS:
+        if column not in existing:
+            conn.execute(f"ALTER TABLE documents ADD COLUMN {column} TEXT")
 
 
 def upsert_document(conn: sqlite3.Connection, doc: dict, harvested_at: str) -> None:

@@ -154,6 +154,14 @@ def parse_provision(metadata: dict) -> dict:
     }
 
 
+def parse_series(metadata: dict) -> dict:
+    for series in metadata.get("series") or []:
+        name = (series.get("name") or "").strip()
+        if name:
+            return {"series": name, "series_number": (series.get("number") or "").strip() or None}
+    return {"series": None, "series_number": None}
+
+
 def absolute_url(path: str | None) -> str | None:
     if not path:
         return None
@@ -198,6 +206,7 @@ def parse_document(metadata: dict) -> tuple[dict | None, str | None]:
         "language": languages[0] if languages else None,
         "languages": languages,
         **parse_provision(metadata),
+        **parse_series(metadata),
         "extent": metadata.get("extent"),
         "pages": parse_pages(metadata.get("extent")),
         "organisations": organisations,

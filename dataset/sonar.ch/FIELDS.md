@@ -45,6 +45,7 @@ Languages (first code): fre 8,933 · eng 2,928 · ger 2,120 · ita 432 · none 6
 | `contribution[role=cre].agent.preferred_name` | author label (fallback) | "Last, First" → natural order; falls back to `role=edt` when no creator | 99.5% |
 | `provisionActivity[0].startDate` | date label (fallback) | first 4 digits = year | 99.6% |
 | `provisionActivity[0].statement[bf:Agent / bf:Place]` | publisher, place | `label[0].value` | publisher 25.9%, place 28.2% |
+| `series[].name` + `number` | series, series number | first series with a name; number kept as printed (e.g. `n° 30`). Not a periodical issue: those live in `partOf[].numbering*` | series 4.4% (635), number 3.6% (530) |
 | `language[].value` | language | ISO 639-2; first one in `language`, all in `languages` | 99.6% |
 | `extent` | page count | regex `(\d+)` followed by `pages`, `p.`, `S.`, `Seiten`, `pagine`, `f.`, `Bl.`; largest match. MARC 300 $a fills gaps | extent 60.5%, pages 47.3% |
 | `_files[type=file]` | PDF | keep only `.pdf`, non-restricted, non-external; `links.download`, `thumbnail` (relative to https://sonar.ch) | 100% of kept |
@@ -69,6 +70,7 @@ Coverage over the 323 harvested MARC records.
 | 008 pos 35-37 | language | (sample 7/7) | language | preferred over 041 (4.3%) |
 | 300 $a | extent | 97.5% | page count | same regex as `extent` |
 | 502 | dissertation note | (sample 4/7) | kind check | — |
+| 490 $a $v / 830 $a $v | series, series number | not measured | not parsed yet | candidate source for BCUL series |
 | 773 | host item | book part only | date/publisher for book parts | — |
 
 Rows marked "sample" come from the 7-record sample of 2026-12-08; the others are measured on `sonar.db`.
@@ -101,6 +103,8 @@ CREATE TABLE documents (
   date_raw       TEXT,
   publisher      TEXT,
   place          TEXT,
+  series         TEXT,                      -- first series name
+  series_number  TEXT,                      -- as printed, e.g. n° 30
   extent         TEXT,
   pages          INTEGER,                   -- parsed from extent / MARC 300
   organisations  TEXT,                      -- JSON list of codes

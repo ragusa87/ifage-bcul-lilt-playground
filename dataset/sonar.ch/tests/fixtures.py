@@ -39,6 +39,7 @@ BASE = {
             ],
         }
     ],
+    "series": [{"name": "Travaux de recherche", "number": "n° 30"}],
     "extent": "XII, 212 p.",
     "identifiedBy": [{"type": "bf:Local", "source": "swisscovery", "value": "991000000000005501"}],
     "usageAndAccessPolicy": {"license": "CC BY"},

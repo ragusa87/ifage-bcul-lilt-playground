@@ -15,6 +15,7 @@ def test_parse_document_keeps_open_pdf():
     assert doc["language"] == "fre" and doc["languages"] == ["fre", "ger"]
     assert doc["year"] == 2026 and doc["date_raw"] == "2026-03-01"
     assert (doc["publisher"], doc["place"]) == ("Academic Press", "Fribourg")
+    assert (doc["series"], doc["series_number"]) == ("Travaux de recherche", "n° 30")
     assert doc["pages"] == 212
     assert doc["organisations"] == ["unifr"]
     assert doc["license"] == "CC BY"
@@ -53,11 +54,19 @@ def test_parse_document_minimal_record():
     assert doc["pid"] == "7"
     assert doc["kind"] == "unknown"
     assert doc["title"] is None and doc["authors"] == [] and doc["year"] is None and doc["swisscovery_id"] is None
+    assert doc["series"] is None and doc["series_number"] is None
 
 
 def test_authors_fall_back_to_editors():
     contribution = [{"role": ["edt"], "agent": {"preferred_name": "Schmid, Anna"}}]
     assert sonar_api.parse_authors({"contribution": contribution}) == ["Anna Schmid"]
+
+
+def test_parse_series():
+    assert sonar_api.parse_series({}) == {"series": None, "series_number": None}
+    assert sonar_api.parse_series({"series": [{"name": "Cahiers"}]}) == {"series": "Cahiers", "series_number": None}
+    series = [{"name": " ", "number": "1"}, {"name": "Cahiers", "number": " 12 "}]
+    assert sonar_api.parse_series({"series": series}) == {"series": "Cahiers", "series_number": "12"}
 
 
 def test_natural_name():
