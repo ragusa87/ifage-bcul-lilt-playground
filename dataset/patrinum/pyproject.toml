@@ -1,0 +1,16 @@
+[project]
+name = "patrinum-harvester"
+version = "0.1.0"
+description = "Harvest BCUL DLN monograph MARC records from Patrinum (TIND) into SQLite"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
