@@ -1,6 +1,7 @@
 set dotenv-load
 
 mod sonar 'dataset/sonar.ch/justfile'
+mod ocr 'dataset/ocr/justfile'
 
 default:
     @just --list

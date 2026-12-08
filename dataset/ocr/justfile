@@ -1,0 +1,22 @@
+image := "bcul-ocr:17.15.1"
+dataset := parent_directory(source_directory())
+docker := "docker run --rm --user $(id -u):$(id -g) -v " + dataset + ":/repo/dataset"
+
+default:
+    @just --list
+
+# Build the OCRmyPDF image with fra/deu/ita/eng and the Python deps
+build:
+    docker build -t {{image}} .
+
+# OCR documents of a source, e.g. `just ocr run --source sonar --language fre --limit 20 --dry-run`
+run *args:
+    {{docker}} $(test -t 1 && echo -it) {{image}} run {{args}}
+
+# Unit tests on the host (no Docker, no network)
+test *args:
+    uv run pytest {{args}}
+
+# Slow integration test inside the image (real ocrmypdf + tesseract)
+test-slow *args:
+    {{docker}} --entrypoint python {{image}} -m pytest -p no:cacheprovider -m slow {{args}}
