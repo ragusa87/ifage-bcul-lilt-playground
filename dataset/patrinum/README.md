@@ -56,3 +56,34 @@ just patrinum harvest                 # ~149 pages, ~12 min at 5 s per request
 just patrinum stats
 just patrinum test
 ```
+
+## Next steps
+
+1. **Ask BCUL before harvesting.** OAI `Identify` says "contact the site administrators for metadata harvesting
+   policy". Get an OK for the `Notices_bibliographiques` run (~149 requests at 5 s), and in the same message ask for:
+   - the API token, scoped to read `DNLBooks` records and their restricted files;
+   - how `/api/v1/search` paginates and whether it caps results;
+   - the file download URL (a `url` field in `/api/v1/record/{recid}/files`, or `/files/{name}/download`);
+   - the checksum algorithm in the files JSON (TIND usually sends `md5:…`);
+   - any rate limit;
+   - whether `037 $a` separates monographs (`BOOK_B`) from periodicals, and which other values exist.
+2. **Smoke run**: `just patrinum harvest --max-pages 2`, then `just patrinum stats`. Check that nothing crashes
+   on real records, and look at reject reasons and coverage (counts only, never record content).
+3. **Full harvest**: `just patrinum harvest`, then `just patrinum stats`. Expect `documents` close to 7,371
+   (DNLBooks). Periodicals should land in `not_book`. Investigate any large gap by reason, adjust `marc.py`,
+   then `just patrinum reparse`. Sum `size_hint` to size the PDF download and the external drive.
+   Push the DB with `just patrinum db-push`.
+4. **API client** (once the token arrives): `PATRINUM_TOKEN` in `.env` and `.env.example`, sent as
+   `Authorization: Token …`.
+   - `ids`: page `/api/v1/search?c=DNLBooks` and diff the id list against `documents`. Records missing on
+     either side become a reject reason or a filter fix.
+   - `files`: `/api/v1/record/{recid}/files` into `record_files` (name, format, checksum, size) and the raw JSON
+     into `raw_records` (`tind_files_json`). Note records with several PDFs.
+   - `download`: PDFs into `$IFAGE_DATA_DIR/patrinum/pdf/<sha256>.pdf`, verify the TIND checksum, record pages
+     in `pdf_files`. Reuse the SONAR `download.py` pattern (workers, `.part` files, resumable).
+   - `pdfs-push`: rclone to `ifage_private:patrinum/pdf` only.
+5. **OCR**: add a `[patrinum]` entry to `dataset/ocr/sources.toml`. Compare the ~20% expected scans with
+   `born_digital = 0` against the OCR classifier.
+6. **Labels and test set**: build title/author/date labels from `documents` (see the MARC → labels table in
+   `AGENTS.md`), measure where the title and year first appear in the PDFs, and pick the ~200 hand-checked
+   test documents, split by publisher.
