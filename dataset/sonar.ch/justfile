@@ -16,7 +16,7 @@ reparse *args:
 test *args:
     uv run pytest {{args}}
 
-db_remote := "ifage_public:" + env("IFAGE_PUBLIC_BUCKET", "dataset-public") + "/sonar.ch/sonar.db"
+db_remote := "ifage_public:" + env("IFAGE_PUBLIC_BUCKET", "ifage-public") + "/sonar.ch/sonar.db"
 
 # Upload a consistent snapshot of sonar.db to the public bucket
 db-push:
