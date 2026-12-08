@@ -74,10 +74,10 @@ def fmt_duration(seconds: float | None) -> str:
 
 def render(stats: Stats, elapsed: float, workers: list[WorkerRow], system: SystemRow) -> Group:
     header = Text(
-        f"{stats.finished}/{stats.total} documents  "
+        f"{stats.finished}/{stats.total} docs  "
         f"{stats.pages_per_second(elapsed):.2f} pages/s  "
         f"failed {stats.statuses['failed']}  "
-        f"elapsed {fmt_duration(elapsed)}  ETA {fmt_duration(stats.eta(elapsed))}"
+        f"{fmt_duration(elapsed)}  ETA {fmt_duration(stats.eta(elapsed))}"
     )
     table = Table(expand=False, box=None, header_style="bold")
     for column in ("id", "pages", "elapsed", "CPU%", "RSS MB"):
@@ -90,7 +90,9 @@ def render(stats: Stats, elapsed: float, workers: list[WorkerRow], system: Syste
         f"available {system.available_mb / 1024:.1f} GB  held back {system.held}",
         style="dim",
     )
-    return Group(ProgressBar(total=max(stats.total, 1), completed=stats.finished), header, table, footer)
+    top = Table.grid(padding=(0, 1))
+    top.add_row(ProgressBar(total=max(stats.total, 1), completed=stats.finished, width=30), header)
+    return Group(top, table, footer)
 
 
 def summary(stats: Stats, elapsed: float) -> Table:

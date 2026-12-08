@@ -53,7 +53,7 @@ def test_render_shows_workers_and_system():
         [WorkerRow("336366", 12, 61.0, 790.0, 1234.0)],
         SystemRow(55.0, 8192.0, 20480.0, 1),
     ))
-    assert "3/4 documents" in text
+    assert "3/4 docs" in text
     assert "2.00 pages/s" in text
     assert "336366" in text and "790" in text and "1234" in text
     assert "held back 1" in text
