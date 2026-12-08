@@ -15,3 +15,22 @@ reparse *args:
 
 test *args:
     uv run pytest {{args}}
+
+db_remote := "ifage_public:" + env("IFAGE_PUBLIC_BUCKET", "dataset-public") + "/sonar.ch/sonar.db"
+
+# Upload a consistent snapshot of sonar.db to the public bucket
+db-push:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    sqlite3 sonar.db "VACUUM INTO '$tmp/sonar.db'"
+    rclone copyto "$tmp/sonar.db" "{{db_remote}}" --progress
+
+# Download sonar.db from the public bucket, replacing the local copy
+db-pull:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rclone copyto "{{db_remote}}" sonar.db.part --progress
+    rm -f sonar.db-wal sonar.db-shm
+    mv sonar.db.part sonar.db
