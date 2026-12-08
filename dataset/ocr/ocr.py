@@ -1,0 +1,195 @@
+import hashlib
+import json
+import os
+import subprocess
+import tempfile
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+from analysis import Analysis, analyse, needs_ocr
+from fetch import ensure_raw
+from procs import tree_rss
+from selection import Document, Source
+from state import Run, StoredObject
+
+ALL_LANGS = "fra+deu+ita+eng"
+LANGS = {"fre": "fra", "fra": "fra", "ger": "deu", "deu": "deu", "ita": "ita", "eng": "eng"}
+MODE_FLAGS = {"skip": "--skip-text", "redo": "--redo-ocr", "force": "--force-ocr"}
+
+
+def langs_for(language: str | None) -> str:
+    return LANGS.get(language or "", ALL_LANGS)
+
+
+def threads_per_job(cpu_count: int, jobs: int) -> int:
+    return max(1, cpu_count // max(1, jobs))
+
+
+def build_args(src: Path, dst: Path, *, mode: str, langs: str, threads: int, classification: str) -> list[str]:
+    args = [
+        "ocrmypdf",
+        "--ocr-engine", "tesseract",
+        "--output-type", "pdf",
+        "--jobs", str(threads),
+        "--language", langs,
+        MODE_FLAGS[mode],
+    ]
+    if classification != "born_digital" and mode != "redo":
+        args += ["--rotate-pages", "--deskew"]
+    return [*args, str(src), str(dst)]
+
+
+@dataclass(frozen=True)
+class Measure:
+    returncode: int
+    duration_s: float
+    cpu_s: float
+    peak_rss_mb: float
+    stderr_tail: str
+
+
+def execute(args: list[str], on_start: Callable[[int], None] = lambda pid: None, interval: float = 0.5) -> Measure:
+    started = time.monotonic()
+    with tempfile.TemporaryFile() as err:
+        proc = subprocess.Popen(args, stdout=subprocess.DEVNULL, stderr=err)
+        on_start(proc.pid)
+        peak = 0
+        while True:
+            pid, status, usage = os.wait4(proc.pid, os.WNOHANG)
+            if pid:
+                break
+            peak = max(peak, tree_rss(proc.pid))
+            time.sleep(interval)
+        proc.returncode = os.waitstatus_to_exitcode(status)
+        err.seek(0)
+        tail = err.read().decode(errors="replace")[-800:]
+    return Measure(
+        returncode=proc.returncode,
+        duration_s=time.monotonic() - started,
+        cpu_s=usage.ru_utime + usage.ru_stime,
+        peak_rss_mb=max(peak / 2**20, usage.ru_maxrss / 1024),
+        stderr_tail=tail,
+    )
+
+
+def sha256_of(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def tool_versions(run: Callable[[list[str]], str] | None = None) -> tuple[str, str]:
+    run = run or (lambda args: subprocess.run(args, capture_output=True, text=True, check=True).stdout)
+    ocrmypdf = run(["ocrmypdf", "--version"]).strip()
+    tesseract = run(["tesseract", "--version"]).splitlines()[0].removeprefix("tesseract ").strip()
+    return ocrmypdf, tesseract
+
+
+@dataclass(frozen=True)
+class Settings:
+    source: Source
+    mode: str = "skip"
+    only: str = "needs-ocr"
+    langs: str | None = None
+    threads: int = 1
+    ocrmypdf_version: str = ""
+    tesseract_version: str = ""
+
+
+@dataclass
+class Outcome:
+    run: Run
+    obj: StoredObject | None = None
+
+
+class OcrError(RuntimeError):
+    pass
+
+
+def now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+def process(
+    doc: Document,
+    settings: Settings,
+    on_pages: Callable[[int], None] = lambda pages: None,
+    on_start: Callable[[int], None] = lambda pid: None,
+    fetch: Callable[[str], bytes] | None = None,
+    run: Callable[..., Measure] = execute,
+) -> Outcome:
+    source = settings.source
+    record = Run(
+        source=source.name,
+        id=doc.id,
+        status="failed",
+        mode=settings.mode,
+        ocrmypdf_version=settings.ocrmypdf_version,
+        tesseract_version=settings.tesseract_version,
+        started_at=now(),
+    )
+    tmp = source.enriched_dir / f".{doc.id}.pdf.tmp"
+    try:
+        raw = source.raw_dir / f"{doc.id}.pdf"
+        ensure_raw(raw, doc.url, *([fetch] if fetch else []))
+        before = analyse(raw)
+        on_pages(before.pages)
+        record.classification = before.classification
+        record.pages = before.pages
+        record.chars_before = before.chars
+        if settings.only == "needs-ocr" and not needs_ocr(before.classification):
+            record.status, record.pages_ocred = "skipped", 0
+            return Outcome(record)
+        record.langs = settings.langs or langs_for(doc.language)
+        args = build_args(
+            raw, tmp, mode=settings.mode, langs=record.langs, threads=settings.threads,
+            classification=before.classification,
+        )
+        record.args = json.dumps(args)
+        tmp.parent.mkdir(parents=True, exist_ok=True)
+        measure = run(args, on_start=on_start)
+        record.duration_s = round(measure.duration_s, 3)
+        record.cpu_s = round(measure.cpu_s, 3)
+        record.peak_rss_mb = round(measure.peak_rss_mb, 1)
+        if measure.returncode != 0:
+            raise OcrError(f"ocrmypdf exited with {measure.returncode}: {measure.stderr_tail.strip()}")
+        return Outcome(record, finish(record, before, tmp, source))
+    except Exception as exc:
+        tmp.unlink(missing_ok=True)
+        record.status = "failed"
+        record.error = f"{type(exc).__name__}: {exc}"[:2000]
+        return Outcome(record)
+    finally:
+        record.finished_at = now()
+
+
+def finish(record: Run, before: Analysis, tmp: Path, source: Source) -> StoredObject:
+    after = analyse(tmp)
+    out = source.enriched_dir / f"{record.id}.pdf"
+    os.replace(tmp, out)
+    record.status = "done"
+    record.pages_ocred = before.pages_to_ocr(record.mode)
+    record.chars_after = after.chars
+    record.output_path = source.relative(out)
+    record.output_sha256 = sha256_of(out)
+    generator = {
+        "ocrmypdf": record.ocrmypdf_version,
+        "tesseract": record.tesseract_version,
+        "langs": record.langs,
+        "mode": record.mode,
+    }
+    return StoredObject(
+        source=source.name,
+        id=record.id,
+        layer="enriched",
+        kind="pdf",
+        key=f"{source.name}/enriched/pdf/{record.id}.pdf",
+        sha256=record.output_sha256,
+        size=out.stat().st_size,
+        generator=json.dumps(generator, sort_keys=True),
+    )
