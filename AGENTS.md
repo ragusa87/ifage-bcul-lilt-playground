@@ -70,6 +70,8 @@ artifacts move between them as files (JSONL/HF exports, weights) rather than thr
 - Every command goes through the root `Justfile`. Add a recipe rather than documenting an ad-hoc command.
 - The root `Justfile` has `set dotenv-load`, so every recipe, module recipes included, gets the variables from `.env`
   (rclone remotes, keys). Agents never read or print `.env`; `.env.example` lists the keys.
+- rclone uploads to S3 pass `--s3-no-check-bucket`: the keys are scoped to their bucket and may not create or
+  list buckets, so without it rclone fails on `CreateBucket`.
 - Python tooling is `uv` (`uvx` for one-off tools outside a container).
 - Write small, independently testable units with no hidden global state, and write their tests alongside them
   in each subproject's `tests/`. Tests use synthetic fixtures, never private data.
