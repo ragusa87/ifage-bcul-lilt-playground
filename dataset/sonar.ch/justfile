@@ -5,6 +5,10 @@ default:
 harvest *args:
     uv run python main.py harvest {{args}}
 
+# Download PDFs into $IFAGE_DATA_DIR/sonar.ch/pdf, e.g. `just sonar download --per-kind 20`
+download *args:
+    uv run python main.py download {{args}}
+
 # Start the dashboard on http://127.0.0.1:5000
 serve *args:
     uv run python main.py serve {{args}}
@@ -34,3 +38,7 @@ db-pull:
     rclone copyto "{{db_remote}}" sonar.db.part --progress
     rm -f sonar.db-wal sonar.db-shm
     mv sonar.db.part sonar.db
+
+# Upload downloaded PDFs to the public bucket
+pdfs-push:
+    rclone copy "${IFAGE_DATA_DIR:?IFAGE_DATA_DIR is not set}/sonar.ch/pdf" "ifage_public:{{env("IFAGE_PUBLIC_BUCKET", "ifage-public")}}/sonar.ch/pdf" --include "*.pdf" --s3-no-check-bucket --progress

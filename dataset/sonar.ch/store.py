@@ -40,6 +40,14 @@ CREATE TABLE IF NOT EXISTS raw_records (
   fetched_at TEXT NOT NULL,
   PRIMARY KEY (pid, source)
 );
+CREATE TABLE IF NOT EXISTS pdf_files (
+  pid           TEXT PRIMARY KEY REFERENCES documents(pid),
+  size          INTEGER,
+  sha256        TEXT,
+  pages         INTEGER,
+  error         TEXT,
+  downloaded_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS harvest_log (
   slice       TEXT PRIMARY KEY,
   query       TEXT NOT NULL,
@@ -108,6 +116,23 @@ def upsert_raw(conn: sqlite3.Connection, pid: str, source: str, payload: str, fe
 def set_pages_if_missing(conn: sqlite3.Connection, pid: str, pages: int | None) -> None:
     if pages:
         conn.execute("UPDATE documents SET pages = ? WHERE pid = ? AND pages IS NULL", (pages, pid))
+
+
+def upsert_pdf_file(conn, pid: str, size, sha256, pages, error, downloaded_at: str) -> None:
+    conn.execute(
+        "INSERT INTO pdf_files (pid, size, sha256, pages, error, downloaded_at) VALUES (?, ?, ?, ?, ?, ?) "
+        "ON CONFLICT(pid) DO UPDATE SET size=excluded.size, sha256=excluded.sha256, pages=excluded.pages, "
+        "error=excluded.error, downloaded_at=excluded.downloaded_at",
+        (pid, size, sha256, pages, error, downloaded_at),
+    )
+
+
+def pdf_candidates(conn) -> list[dict]:
+    sql = (
+        "SELECT d.pid, d.kind, d.pdf_url FROM documents d LEFT JOIN pdf_files f ON f.pid = d.pid "
+        "WHERE f.pid IS NULL OR f.error IS NOT NULL ORDER BY CAST(d.pid AS INTEGER)"
+    )
+    return [dict(r) for r in conn.execute(sql)]
 
 
 def log_slice(conn, name: str, query: str, total: int, kept: int, skipped: dict, finished: bool) -> None:

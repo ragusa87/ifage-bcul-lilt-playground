@@ -115,6 +115,14 @@ CREATE TABLE documents (
   swisscovery_id TEXT,                      -- MMS id from SONAR, NULL when none; MARC presence = raw_records row
   harvested_at   TEXT NOT NULL
 );
+CREATE TABLE pdf_files (                    -- filled by `just sonar download`
+  pid           TEXT PRIMARY KEY REFERENCES documents(pid),
+  size          INTEGER,                    -- bytes
+  sha256        TEXT,
+  pages         INTEGER,                    -- PyMuPDF page count of the PDF itself
+  error         TEXT,                       -- e.g. HTTP 404, not a PDF; retried on the next run
+  downloaded_at TEXT NOT NULL
+);
 CREATE TABLE raw_records (
   pid        TEXT NOT NULL REFERENCES documents(pid),
   source     TEXT NOT NULL CHECK (source IN ('sonar_json', 'swisscovery_marcxml')),

@@ -27,7 +27,7 @@ def add(conn, marc=False, **changes):
 
 def test_schema_tables(conn):
     tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-    assert tables == {"documents", "raw_records", "harvest_log"}
+    assert tables == {"documents", "raw_records", "harvest_log", "pdf_files"}
     columns = [r[1] for r in conn.execute("PRAGMA table_info(documents)")]
     assert tuple(columns) == store.DOCUMENT_COLUMNS
 
@@ -131,3 +131,12 @@ def test_list_documents_paginates(conn):
     assert [r["pid"] for r in rows] == ["5", "4"]
     assert rows[0]["has_marc"] == 1
     assert [r["pid"] for r in store.list_documents(conn, store.Filters(), page=3, per_page=2)] == ["1"]
+
+
+def test_pdf_candidates_skip_downloaded_but_retry_errors(conn):
+    for pid in ("1", "2", "3"):
+        add(conn, pid=pid)
+    store.upsert_pdf_file(conn, "1", 10, "abc", 3, None, "now")
+    store.upsert_pdf_file(conn, "2", None, None, None, "HTTP 404", "now")
+    assert [c["pid"] for c in store.pdf_candidates(conn)] == ["2", "3"]
+    assert set(store.pdf_candidates(conn)[0]) == {"pid", "kind", "pdf_url"}

@@ -1,11 +1,14 @@
 import argparse
 import json
+import os
 from pathlib import Path
 
 from rich.console import Console
 from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeElapsedColumn
 from rich.table import Table
 
+import datadir
+import download
 import harvest
 import store
 from dashboard import create_app
@@ -38,6 +41,22 @@ def cmd_harvest(args) -> None:
     console.print(f"documents in DB: {store.count(conn, store.Filters())}")
 
 
+def cmd_download(args) -> None:
+    try:
+        root = datadir.resolve(args.data_dir)
+    except datadir.DataDirError as error:
+        raise SystemExit(f"error: {error}") from None
+    config = download.DownloadConfig(workers=args.workers, limit=args.limit, per_kind=args.per_kind, seed=args.seed)
+    conn = store.connect(args.db)
+    columns = (TextColumn("{task.description}"), BarColumn(), MofNCompleteColumn(), TimeElapsedColumn())
+    with Progress(*columns) as progress:
+        outcome = download.run(conn, root, Fetcher(delay=args.delay).get_bytes, config, progress)
+    console = Console()
+    console.print(f"PDFs in {download.pdf_path(root, 'x').parent}: ok {outcome['ok']}, errors {outcome['error']}")
+    for row in conn.execute("SELECT error, COUNT(*) n FROM pdf_files WHERE error IS NOT NULL GROUP BY error ORDER BY n DESC LIMIT 10"):
+        console.print(f"  {row['n']} × {row['error']}")
+
+
 def cmd_serve(args) -> None:
     create_app(args.db, args.pdf_dir).run(host=args.host, port=args.port, debug=args.debug)
 
@@ -61,6 +80,16 @@ def parser() -> argparse.ArgumentParser:
     h.add_argument("--limit", type=int, help="smoke run: keep about this many documents, spread over all slices")
     h.add_argument("--refresh", action="store_true", help="re-harvest slices already finished")
     h.set_defaults(func=cmd_harvest)
+
+    d = sub.add_parser("download", help="download PDFs into $IFAGE_DATA_DIR and record size, sha256 and page count")
+    d.add_argument("--db", default=DEFAULT_DB)
+    d.add_argument("--data-dir", default=os.environ.get(datadir.ENV_VAR))
+    d.add_argument("--workers", type=int, default=4)
+    d.add_argument("--delay", type=float, default=0.1, help="seconds before each request, per worker")
+    d.add_argument("--limit", type=int, help="download at most this many PDFs")
+    d.add_argument("--per-kind", type=int, help="at most this many PDFs per document kind (stratified sample)")
+    d.add_argument("--seed", type=int, default=42)
+    d.set_defaults(func=cmd_download)
 
     s = sub.add_parser("serve", help="run the dashboard")
     s.add_argument("--db", default=DEFAULT_DB)
