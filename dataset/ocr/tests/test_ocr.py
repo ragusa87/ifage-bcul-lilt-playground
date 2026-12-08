@@ -16,6 +16,8 @@ def make_pdf(path: Path, pages_with_text: list[bool]) -> bytes:
         page = doc.new_page()
         if has_text:
             page.insert_text((72, 72), "Synthetic text")
+        else:
+            page.draw_rect(pymupdf.Rect(72, 72, 300, 300))
     doc.save(path)
     return path.read_bytes()
 

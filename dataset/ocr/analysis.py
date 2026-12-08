@@ -9,6 +9,7 @@ MODES = ("skip", "redo", "force")
 @dataclass(frozen=True)
 class Analysis:
     chars_per_page: tuple[int, ...]
+    blank_pages: frozenset[int] = frozenset()
     min_chars: int = 1
 
     @property
@@ -21,11 +22,16 @@ class Analysis:
 
     @property
     def textless_pages(self) -> tuple[int, ...]:
-        return tuple(i + 1 for i, c in enumerate(self.chars_per_page) if c < self.min_chars)
+        return tuple(
+            i + 1 for i, c in enumerate(self.chars_per_page) if c < self.min_chars and i + 1 not in self.blank_pages
+        )
 
     @property
     def classification(self) -> str:
-        return classify(self.chars_per_page, self.min_chars)
+        content = [c for i, c in enumerate(self.chars_per_page) if i + 1 not in self.blank_pages]
+        if self.chars_per_page and not content:
+            return "born_digital"
+        return classify(content, self.min_chars)
 
     def pages_to_ocr(self, mode: str) -> int:
         if mode not in MODES:
@@ -50,6 +56,15 @@ def count_chars(text: str) -> int:
     return sum(1 for ch in text if not ch.isspace())
 
 
+def is_blank(page: pymupdf.Page) -> bool:
+    return not page.get_images() and not page.get_drawings()
+
+
 def analyse(path: Path, min_chars: int = 1) -> Analysis:
+    chars, blank = [], set()
     with pymupdf.open(path) as doc:
-        return Analysis(tuple(count_chars(page.get_text("text")) for page in doc), min_chars)
+        for number, page in enumerate(doc, start=1):
+            chars.append(count_chars(page.get_text("text")))
+            if chars[-1] < min_chars and is_blank(page):
+                blank.add(number)
+    return Analysis(tuple(chars), frozenset(blank), min_chars)

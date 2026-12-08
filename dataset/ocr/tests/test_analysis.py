@@ -39,6 +39,16 @@ def test_analysis_pages_to_ocr():
         analysis.pages_to_ocr("strip")
 
 
+def test_blank_pages_do_not_need_ocr():
+    analysis = Analysis((100, 0, 0, 40), blank_pages=frozenset({2}))
+    assert analysis.textless_pages == (3,)
+    assert analysis.classification == "mixed"
+    assert analysis.pages_to_ocr("skip") == 1
+    assert Analysis((100, 0), blank_pages=frozenset({2})).classification == "born_digital"
+    assert Analysis((0, 0), blank_pages=frozenset({1, 2})).classification == "born_digital"
+    assert Analysis((0, 0), blank_pages=frozenset({1})).classification == "scanned"
+
+
 def test_count_chars_ignores_whitespace():
     assert count_chars(" a b\n\tc ") == 3
 
@@ -47,8 +57,11 @@ def test_analyse_synthetic_pdf(tmp_path):
     doc = pymupdf.open()
     doc.new_page().insert_text((72, 72), "Synthetic page")
     doc.new_page()
+    doc.new_page().draw_rect(pymupdf.Rect(10, 10, 100, 100))
     path = tmp_path / "mixed.pdf"
     doc.save(path)
     analysis = analyse(path)
-    assert analysis.chars_per_page == (13, 0)
+    assert analysis.chars_per_page == (13, 0, 0)
+    assert analysis.blank_pages == {2}
+    assert analysis.textless_pages == (3,)
     assert analysis.classification == "mixed"
