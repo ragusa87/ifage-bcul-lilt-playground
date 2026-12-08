@@ -11,7 +11,7 @@ build:
 
 # OCR documents of a source, e.g. `just ocr run --source sonar --language fre --limit 20 --dry-run`
 run *args:
-    {{docker}} $(test -t 1 && echo -it) {{image}} run {{args}}
+    if [ -t 1 ]; then tty=-it; else tty=; fi; {{docker}} $tty {{image}} run {{args}}
 
 # Unit tests on the host (no Docker, no network)
 test *args:
