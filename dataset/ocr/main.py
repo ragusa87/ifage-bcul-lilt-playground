@@ -1,0 +1,156 @@
+import argparse
+import os
+import re
+import sqlite3
+import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from rich.console import Console
+from rich.live import Live
+from rich.table import Table
+
+import state
+from analysis import MODES, analyse
+from fetch import ensure_raw
+from ocr import Outcome, Settings, process, threads_per_job, tool_versions
+from progress import Monitor, Stats, render, summary
+from scheduler import Scheduler
+from selection import Document, Filters, Source, load_source, read_ids_file, select
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+UNITS = {"": 1, "K": 2**10, "M": 2**20, "G": 2**30, "T": 2**40}
+
+
+def parse_size(value: str) -> int:
+    match = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([KMGT]?)B?\s*", value.upper())
+    if not match:
+        raise argparse.ArgumentTypeError(f"invalid size {value!r}")
+    return int(float(match[1]) * UNITS[match[2]])
+
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="ocr")
+    sub = p.add_subparsers(dest="command", required=True)
+    run = sub.add_parser("run", help="OCR documents selected from a source DB")
+    run.add_argument("--source", required=True)
+    run.add_argument("--id", action="append", default=[], dest="ids")
+    run.add_argument("--ids-file", type=Path)
+    run.add_argument("--language")
+    run.add_argument("--kind")
+    run.add_argument("--limit", type=int)
+    run.add_argument("--only", choices=("needs-ocr", "all"), default="needs-ocr")
+    run.add_argument("--mode", choices=MODES, default="skip")
+    run.add_argument("--lang", dest="langs")
+    run.add_argument("--jobs", type=int, default=1)
+    run.add_argument("--min-free-mem", type=parse_size, default=parse_size("2G"))
+    run.add_argument("--force", action="store_true")
+    run.add_argument("--dry-run", action="store_true")
+    return p
+
+
+def filters_from(args: argparse.Namespace) -> Filters:
+    ids = list(args.ids) + (read_ids_file(args.ids_file) if args.ids_file else [])
+    return Filters(ids=tuple(ids), language=args.language, kind=args.kind, limit=args.limit)
+
+
+def pending(docs: list[Document], finished: set[str]) -> list[Document]:
+    return [d for d in docs if d.id not in finished]
+
+
+def outcome_of(doc: Document, result, source: str) -> Outcome:
+    if isinstance(result, Outcome):
+        return result
+    return Outcome(state.Run(source=source, id=doc.id, status="failed", error=f"{type(result).__name__}: {result}"))
+
+
+def dry_run(console: Console, docs: list[Document], source: Source, mode: str, only: str, jobs: int) -> None:
+    def inspect(doc: Document):
+        try:
+            downloaded = ensure_raw(source.raw_dir / f"{doc.id}.pdf", doc.url)
+            return doc, downloaded, analyse(source.raw_dir / f"{doc.id}.pdf"), None
+        except Exception as exc:
+            return doc, False, None, type(exc).__name__
+
+    table = Table("id", "lang", "raw", "pages", "chars", "class", f"pages to OCR ({mode})", "action")
+    classes, pages, to_ocr = Counter(), 0, 0
+    with ThreadPoolExecutor(max(4, jobs)) as pool:
+        for doc, downloaded, analysis, error in pool.map(inspect, docs):
+            if analysis is None:
+                table.add_row(doc.id, doc.language or "-", "error", "-", "-", "-", "-", error)
+                classes["error"] += 1
+                continue
+            skip = only == "needs-ocr" and analysis.classification == "born_digital"
+            n = 0 if skip else analysis.pages_to_ocr(mode)
+            classes[analysis.classification] += 1
+            pages += analysis.pages
+            to_ocr += n
+            table.add_row(
+                doc.id, doc.language or "-", "downloaded" if downloaded else "cached", str(analysis.pages),
+                str(analysis.chars), analysis.classification, str(n), "skip" if skip else "ocr",
+            )
+    console.print(table)
+    split = ", ".join(f"{k} {v}" for k, v in sorted(classes.items()))
+    console.print(f"{len(docs)} documents, {pages} pages, {to_ocr} pages to OCR; {split}")
+
+
+def run_ocr(console: Console, conn: sqlite3.Connection, docs: list[Document], settings: Settings, jobs: int, min_free: int) -> Stats:
+    stats = Stats(total=len(docs))
+    monitor = Monitor()
+    started = time.monotonic()
+
+    def runner(job):
+        return process(
+            job.item, settings,
+            on_pages=lambda pages: setattr(job, "pages", pages),
+            on_start=lambda pid: setattr(job, "pid", pid),
+        )
+
+    def on_result(doc, result):
+        outcome = outcome_of(doc, result, settings.source.name)
+        state.record_run(conn, outcome.run)
+        if outcome.obj:
+            state.record_object(conn, outcome.obj)
+        stats.add(outcome.run)
+        if outcome.run.status == "failed":
+            live.console.print(f"[red]failed[/red] {doc.id}: {(outcome.run.error or '')[:300]}")
+
+    def on_tick(scheduler):
+        now = time.monotonic()
+        live.update(render(stats, now - started, monitor.workers(scheduler.active, now), monitor.system(scheduler.held)))
+
+    with Live(console=console, refresh_per_second=2, transient=False) as live:
+        Scheduler(runner, jobs=jobs, min_free=min_free).run(docs, on_result, on_tick)
+    console.print(summary(stats, time.monotonic() - started))
+    return stats
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parser().parse_args(argv)
+    console = Console()
+    source = load_source(HERE / "sources.toml", args.source, ROOT)
+    conn = sqlite3.connect(source.db, timeout=30)
+    state.init(conn)
+    docs = select(conn, source, filters_from(args))
+    todo = docs if args.force else pending(docs, state.finished_ids(conn, source.name, args.only == "needs-ocr"))
+    console.print(f"selected {len(docs)} documents, {len(docs) - len(todo)} already done, {len(todo)} to process")
+    if args.dry_run:
+        dry_run(console, todo, source, args.mode, args.only, args.jobs)
+        return 0
+    if not todo:
+        return 0
+    ocrmypdf_version, tesseract_version = tool_versions()
+    settings = Settings(
+        source=source, mode=args.mode, only=args.only, langs=args.langs,
+        threads=threads_per_job(os.cpu_count() or 1, args.jobs),
+        ocrmypdf_version=ocrmypdf_version, tesseract_version=tesseract_version,
+    )
+    console.print(f"ocrmypdf {ocrmypdf_version}, tesseract {tesseract_version}, {args.jobs} jobs x {settings.threads} threads")
+    stats = run_ocr(console, conn, todo, settings, args.jobs, args.min_free_mem)
+    return 1 if stats.statuses["failed"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

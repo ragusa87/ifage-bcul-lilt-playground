@@ -1,0 +1,48 @@
+import argparse
+
+import pytest
+
+from main import filters_from, outcome_of, parse_size, parser, pending
+from ocr import Outcome
+from selection import Document
+from state import Run
+
+
+@pytest.mark.parametrize("value, expected", [("2G", 2**31), ("512M", 2**29), ("1.5g", 3 * 2**29), ("100", 100), ("4GB", 2**32)])
+def test_parse_size(value, expected):
+    assert parse_size(value) == expected
+
+
+def test_parse_size_invalid():
+    with pytest.raises(argparse.ArgumentTypeError):
+        parse_size("lots")
+
+
+def test_parser_defaults_and_filters(tmp_path):
+    ids_file = tmp_path / "ids.txt"
+    ids_file.write_text("3\n4\n")
+    args = parser().parse_args(
+        ["run", "--source", "sonar", "--id", "1", "--id", "2", "--ids-file", str(ids_file), "--language", "fre", "--limit", "5"]
+    )
+    assert (args.only, args.mode, args.jobs, args.min_free_mem, args.force, args.dry_run) == ("needs-ocr", "skip", 1, 2**31, False, False)
+    filters = filters_from(args)
+    assert filters.ids == ("1", "2", "3", "4")
+    assert (filters.language, filters.kind, filters.limit) == ("fre", None, 5)
+
+
+def test_parser_rejects_unknown_mode():
+    with pytest.raises(SystemExit):
+        parser().parse_args(["run", "--source", "sonar", "--mode", "strip"])
+
+
+def test_pending_drops_finished():
+    docs = [Document("1", "u", None), Document("2", "u", None)]
+    assert pending(docs, {"1"}) == [docs[1]]
+
+
+def test_outcome_of_wraps_exceptions():
+    doc = Document("1", "u", None)
+    outcome = outcome_of(doc, RuntimeError("boom"), "sonar")
+    assert (outcome.run.status, outcome.run.error) == ("failed", "RuntimeError: boom")
+    ok = Outcome(Run("sonar", "1", "done"))
+    assert outcome_of(doc, ok, "sonar") is ok
