@@ -1,0 +1,18 @@
+[project]
+name = "ocr"
+version = "0.1.0"
+description = "Run OCRmyPDF over documents selected from a source's SQLite DB"
+requires-python = ">=3.12"
+dependencies = ["rich>=13.7", "psutil>=6.0", "pymupdf>=1.25"]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = ["slow: needs ocrmypdf and tesseract (run inside the image)"]
+addopts = "-m 'not slow'"

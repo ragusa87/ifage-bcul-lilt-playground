@@ -1,0 +1,9 @@
+[sonar]
+db = "dataset/sonar.ch/sonar.db"
+table = "documents"
+id_column = "pid"
+url_column = "pdf_url"
+language_column = "language"
+kind_column = "kind"
+raw_dir = "dataset/sonar.ch/pdfs"
+enriched_dir = "dataset/sonar.ch/enriched/pdf"
