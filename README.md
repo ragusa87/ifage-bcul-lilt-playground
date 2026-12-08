@@ -10,6 +10,16 @@ probabilities.
 
 The results are presented to the jury on 22 December 2026.
 
+## Data
+
+| Source | Documents | Role |
+| ------ | --------- | ---- |
+| BCUL DLN monographs (Patrinum, DNLBooks) | ~7,300 labelled, ~200 hand-checked for test | Fine-tuning and evaluation. Private, PDFs pending NDA + API key |
+| [SONAR](https://sonar.ch) | 13,516 non-articles (theses, books, reports) + 1,500 sampled articles | Public augmentation for layout pre-training. 10,054 French records across the whole repository |
+
+The BCUL labelled set is small, so public repositories with clean title, author and date metadata augment it.
+French documents come first, and German and Italian add layout variety.
+
 Agents and contributors: read [AGENTS.md](AGENTS.md) first. It holds the rules (private data, Swiss-only training),
 the data sources, the pipeline and the conventions. [JOURNAL.md](JOURNAL.md) logs each session for the final slides.
 
