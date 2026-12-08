@@ -1,0 +1,104 @@
+# AGENTS.md
+
+BCUL metadata extraction, the IFAGE AI course project. We fine-tune a small model that extracts
+**title**, **publication date** and **author** (optional) from the digital legal deposit (DLN) monographs
+of BCU Lausanne. Each field gets a calibrated confidence score, and a low score sends the document to manual review.
+The course grades fine-tuning on a dataset we prepared ourselves, so the project must not become a wrapper around a general LLM.
+
+## Hard rules
+
+- **Private documents never reach an LLM**, coding agents included. Do not open, print, cat, grep or paste
+  the contents of private PDFs, extracted text, SQLite rows or dataset exports. Work on schemas, counts,
+  metrics and public samples only. When you need to see real data, ask the user to run the command and share
+  an anonymised summary.
+- Training on private data runs only on a Swiss GPU (no Colab). Weights trained on private data stay in Switzerland.
+  Pre-training on public data may run abroad, and its weights may move to Switzerland, never back out.
+- Monitoring logs metrics only and never document text.
+- Never commit secrets. They live in `.env`.
+
+## Layout
+
+Data flows one way: `dataset` → `training` → `inference`. No subproject imports from a later one, and
+artifacts move between them as files (JSONL/HF exports, weights) rather than through imports.
+
+| Folder       | Responsibility                                                                 |
+| ------------ | ------------------------------------------------------------------------------ |
+| `dataset/`   | Harvest MARC, download PDFs, OCR, extract words + boxes, build labels, split, export |
+| `training/`  | Fine-tune LiLT, evaluate, calibrate (temperature scaling)                      |
+| `inference/` | PDF → fields + confidence JSON, comparison against the baselines               |
+
+## Data
+
+- Main source: ~7,300 labelled monographs in the Patrinum (TIND) collection
+  [DNLBooks](https://patrinum.ch/search?c=DNLBooks&cc=DNLBooks&ln=fr). The PDFs are not public. Access is
+  waiting on an NDA and an API key from BCUL.
+- Periodicals are out of scope.
+- About 80% of the documents are born-digital and 20% are scans that need OCR. MARC 336 "Natifs numériques" marks born-digital ones.
+- Public pre-training data comes from HAL, theses.fr, [SONAR](https://sonar.ch/help/oai-pmh), Infoscience EPFL, Serval UNIL and Folia.
+  BiblioPage is used as a benchmark only.
+- Target size: a few thousand auto-labelled documents plus ~200 hand-checked test documents.
+
+### MARC → labels
+
+| Field     | Source                                                                         |
+| --------- | ------------------------------------------------------------------------------ |
+| Title     | 245 $a + $b                                                                    |
+| Author    | 245 $c (natural order; 100 $a is inverted)                                     |
+| Date      | 260 $c, fallback 008 pos 7-10; "[date de publication non identifiée]" → `no date` |
+| Extra     | publisher 260 $b, place 260 $a, language 041, PDF 856 $u (size $s)            |
+| Drop      | staff emails (856 $f, 951)                                                     |
+
+## Model and pipeline
+
+- Primary model: LiLT + XLM-RoBERTa base doing token classification with BIO tags (MIT licence, 8-16 GB VRAM).
+- Fallback model: XLM-R base on text only. Baselines: regex and the existing LLM POC.
+- Pipeline: PDF → OCRmyPDF (`fra+deu+ita`, scans only) → PyMuPDF words + boxes normalised to 0-1000
+  → tokenizer (sub-tokens inherit the word box) → tags → JSON assembled in code, with each field's confidence
+  taken from the softmax → temperature scaling on the validation set → review thresholds.
+- Dates are normalised by rules, not by the model.
+- Input is the first pages plus the imprint page, cut into 512-token windows.
+
+## Storage and reproducibility
+
+- SQLite, keyed by PDF hash, is the source of truth. It is edited locally and replicated to S3.
+- An encrypted Swiss S3 bucket holds the PDFs (stored by hash), frozen dataset exports and the weights.
+- Train/val/test are split by publisher. The test set is the ~200 hand-checked documents.
+- Seeds are fixed, versions pinned and datasets versioned.
+
+## Conventions
+
+- Every command goes through the root `Justfile`. Add a recipe rather than documenting an ad-hoc command.
+- Python tooling is `uv` (`uvx` for one-off tools outside a container).
+- Write small, independently testable units with no hidden global state, and write their tests alongside them
+  in each subproject's `tests/`. Tests use synthetic fixtures, never private data.
+- Keep comments to the strict minimum.
+- Commit each logical step separately, with the ticket number and a short message and no body. Do not push.
+
+## Session journal
+
+The jury slides are built from `JOURNAL.md`. At the end of every session, add an entry at the bottom of
+`JOURNAL.md`, even when the session was short:
+
+```markdown
+## YYYY-MM-DD: short title
+
+- **Problem**: what we tried to solve or understand
+- **Dataset**: sources, sizes, labels, splits, augmentation (say "none" when none)
+- **Difficulties**: what broke or surprised us, and how it was handled
+- **Metrics**: numbers with their units and the split they were measured on
+- **Code**: main files, recipes or commits added
+```
+
+- Leave out any bullet the session did not touch.
+- Write concrete facts: counts, scores, file names, decisions. Do not narrate.
+- The journal follows the hard rules too: never include document text, titles or names from private data.
+
+## Planned recipes
+
+| Area      | Recipes                                                                 |
+| --------- | ----------------------------------------------------------------------- |
+| Sync      | `db-pull` `db-push` `pdfs-sync` `dataset-pull` `dataset-push` `weights-pull` `weights-push` |
+| Dataset   | `harvest` `download` `ocr` `extract` `label` `split` `export`           |
+| Training  | `train` `eval` `calibrate`                                              |
+| Inference | `predict` `compare`                                                     |
+| Infra     | `gpu-up` `gpu-down` `monitor` `check-region`                            |
