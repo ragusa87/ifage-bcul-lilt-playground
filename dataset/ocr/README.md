@@ -19,6 +19,13 @@ image. Results are recorded in the source DB (`ocr_runs`, `objects`).
 container runs with `--network none`. Patrinum reads the `ocr_documents` view (downloaded PDFs joined to their
 record), so its ids are PDF hashes.
 
+## Adding a source
+
+Any source works without code changes: add a `[name]` entry to `sources.toml`. The source must provide a table or
+view with the five configured columns (id, PDF URL, language, kind) and keep its PDFs at
+`$IFAGE_DATA_DIR/<raw_dir>/<id>.pdf`. When the files are not named by the table's id (Patrinum names them by hash),
+expose a view that maps them. Set `fetch = false` for private sources.
+
 ## Usage
 
 ```sh
