@@ -22,7 +22,7 @@ record), so its ids are PDF hashes.
 ## Adding a source
 
 Any source works without code changes: add a `[name]` entry to `sources.toml`. The source must provide a table or
-view with the five configured columns (id, PDF URL, language, kind) and keep its PDFs at
+view with the four configured columns (id, PDF URL, language, kind) and keep its PDFs at
 `$IFAGE_DATA_DIR/<raw_dir>/<id>.pdf`. When the files are not named by the table's id (Patrinum names them by hash),
 expose a view that maps them. Set `fetch = false` for private sources.
 
