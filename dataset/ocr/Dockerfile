@@ -2,7 +2,7 @@ FROM jbarlow83/ocrmypdf-ubuntu:v17.15.1
 
 USER root
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends tesseract-ocr-ita \
+    && apt-get install -y --no-install-recommends ca-certificates tesseract-ocr-ita \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=ghcr.io/astral-sh/uv:0.11.21 /uv /usr/local/bin/uv
 

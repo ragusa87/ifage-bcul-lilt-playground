@@ -72,7 +72,7 @@ def dry_run(console: Console, docs: list[Document], source: Source, mode: str, o
             downloaded = ensure_raw(source.raw_dir / f"{doc.id}.pdf", doc.url)
             return doc, downloaded, analyse(source.raw_dir / f"{doc.id}.pdf"), None
         except Exception as exc:
-            return doc, False, None, type(exc).__name__
+            return doc, False, None, f"{type(exc).__name__}: {exc}"[:80]
 
     table = Table("id", "lang", "raw", "pages", "chars", "class", f"pages to OCR ({mode})", "action")
     classes, pages, to_ocr = Counter(), 0, 0
