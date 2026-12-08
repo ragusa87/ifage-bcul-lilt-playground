@@ -1,0 +1,17 @@
+default:
+    @just --list
+
+# Harvest SONAR metadata + swisscovery MARCXML into sonar.db, e.g. `just sonar harvest --limit 200`
+harvest *args:
+    uv run python main.py harvest {{args}}
+
+# Start the dashboard on http://127.0.0.1:5000
+serve *args:
+    uv run python main.py serve {{args}}
+
+# Rebuild the documents table from raw_records
+reparse *args:
+    uv run python main.py reparse {{args}}
+
+test *args:
+    uv run pytest {{args}}
