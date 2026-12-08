@@ -21,3 +21,9 @@
 - **Difficulties**: French and Italian articles are exhausted below the quota (993/1,000, 124/200) because 802 French articles have no file or an external link; 14 kept document types (e.g. coar:c_998f, coar:R60J-J5BD, habilitation_thesis) are outside the label dict and keep the code as label; SONAR `extent` is filled for 60.5% and parses to pages for 47.3%
 - **Metrics**: field coverage over 14,527 documents: title 100%, subtitle 45.4%, author 99.5%, year 99.6%, pages 47.3%, publisher 25.9%, MARC 2.2%. Over the 323 MARC records: 264 98.1%, 300 97.5%, 100 94.1%, 245 $b 72.1%, 700 8.7%, 041 4.3%, 260 0%
 - **Code**: `dataset/sonar.ch/` (`main.py` harvest/serve/reparse, `sonar_api.py`, `swisscovery.py`, `store.py`, `harvest.py`, `dashboard.py`, `FIELDS.md`, 39 tests); recipes `just sonar harvest|serve|reparse|test`
+
+## 2026-12-08: SONAR series numbers
+
+- **Problem**: a "No 30, 2025" line on a SONAR title page looked like a periodical issue number; checked whether it is usable metadata
+- **Dataset**: it is a series number on a book (SONAR `series[].number`), not a periodical issue (`partOf[].numbering*`, mostly on articles and conference papers). Coverage over 14,527 documents: series 635 (4.4%), series number 530 (3.6%); research reports 346/571, books 140/283, doctoral theses 60/1,508. Decision: store as extra metadata only, not a model field; later use it to tag series lines as `O` so they are not mistaken for title or date
+- **Code**: `series` and `series_number` columns in `documents`, `parse_series` in `sonar_api.py`, column migration in `store.connect`, `FIELDS.md` updated (MARC 490/830 noted as the BCUL candidate), 41 tests; commit "Store SONAR series name and number"
