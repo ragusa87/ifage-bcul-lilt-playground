@@ -14,9 +14,23 @@ run source *args:
     #!/usr/bin/env bash
     set -euo pipefail
     data="${IFAGE_DATA_DIR:?IFAGE_DATA_DIR is not set; see .env.example}"
-    net=$(python3 -I network.py sources.toml {{quote(source)}})
+    net=$(python3 -I source_config.py network sources.toml {{quote(source)}})
     tty=$([ -t 1 ] && echo -it || true)
     {{docker}} -v "$data":/data -e IFAGE_DATA_DIR=/data $net $tty {{image}} run --source {{quote(source)}} {{args}}
+
+# Upload a source's OCR output to its remote and mark the objects uploaded, e.g. `just ocr push sonar`
+push source *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    data="${IFAGE_DATA_DIR:?IFAGE_DATA_DIR is not set; see .env.example}"
+    cfg() { python3 -I source_config.py "$1" sources.toml {{quote(source)}}; }
+    local_dir="$data/$(cfg enriched-dir)"
+    db="{{dataset}}/../$(cfg db)"
+    started=$(date -u +%Y-%m-%dT%H:%M:%S+00:00)
+    rclone copy "$local_dir" "$(cfg push-target)" --include "*.pdf" --s3-no-check-bucket --transfers 8 {{args}}
+    if [[ " {{args}} " == *" --dry-run "* ]]; then exit 0; fi
+    sqlite3 "$db" ".timeout 30000" "UPDATE objects SET uploaded_at = '$started' WHERE source = '{{source}}' AND layer = 'enriched' AND uploaded_at IS NULL"
+    echo "pushed $(cfg enriched-dir) to $(cfg push-target)"
 
 # Unit tests on the host (no Docker, no network)
 test *args:

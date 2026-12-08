@@ -188,7 +188,7 @@ def finish(record: Run, before: Analysis, tmp: Path, source: Source) -> StoredOb
         id=record.id,
         layer="enriched",
         kind="pdf",
-        key=f"{source.name}/enriched/pdf/{record.id}.pdf",
+        key=source.relative(out),
         sha256=record.output_sha256,
         size=out.stat().st_size,
         generator=json.dumps(generator, sort_keys=True),

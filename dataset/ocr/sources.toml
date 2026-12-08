@@ -1,5 +1,6 @@
 # db is relative to the repo root; raw_dir and enriched_dir to $IFAGE_DATA_DIR.
 # fetch = false: never download a missing raw PDF, and `just ocr run` adds --network none.
+# remote: rclone destination root for `just ocr push`; enriched files land at <remote>/<enriched_dir>.
 
 [sonar]
 db = "dataset/sonar.ch/sonar.db"
@@ -11,6 +12,7 @@ kind_column = "kind"
 raw_dir = "sonar.ch/pdf"
 enriched_dir = "sonar.ch/enriched/pdf"
 fetch = true
+remote = "ifage_public:ifage-public"
 
 [patrinum]
 db = "dataset/patrinum/patrinum.db"
@@ -22,3 +24,4 @@ kind_column = "kind"
 raw_dir = "patrinum/pdf"
 enriched_dir = "patrinum/enriched/pdf"
 fetch = false
+remote = "ifage_private:"

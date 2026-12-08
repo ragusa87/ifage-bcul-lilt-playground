@@ -107,7 +107,7 @@ def test_process_scanned_document(tmp_path, source):
     assert (source.raw_dir / "1.pdf").exists()
     out = source.enriched_dir / "1.pdf"
     assert out.exists() and not list(source.enriched_dir.glob(".*"))
-    assert outcome.obj.key == "sonar/enriched/pdf/1.pdf"
+    assert outcome.obj.key == "enriched/pdf/1.pdf"
     assert outcome.obj.sha256 == run.output_sha256
     assert outcome.obj.size == out.stat().st_size
     assert json.loads(outcome.obj.generator) == {"langs": "fra", "mode": "skip", "ocrmypdf": "17", "tesseract": "5"}
