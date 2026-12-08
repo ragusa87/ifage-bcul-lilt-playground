@@ -7,7 +7,7 @@ Status: **in use** · **to investigate** · **benchmark only** · **not pursued*
 
 | Source | Status | Language | Content | Why |
 | ------ | ------ | -------- | ------- | --- |
-| BCUL DLN monographs ([Patrinum DNLBooks](https://patrinum.ch/search?c=DNLBooks&cc=DNLBooks&ln=fr)) | in use | mostly French | ~7,300 labelled monographs, ~80% born-digital | The target task. Private; PDFs pending NDA + API key |
+| BCUL DLN monographs ([Patrinum DNLBooks](https://patrinum.ch/search?c=DNLBooks&cc=DNLBooks&ln=fr)) | in use | mostly French | ~7,300 labelled monographs, ~80% born-digital | The target task. Private; PDFs pending NDA + API key. DNLBooks is a query-defined TIND collection (7,371), not an OAI set: metadata comes from OAI set `Notices_bibliographiques` (14,810) filtered on 983 $b, 972 $a, 037 $a and 856 4_ $u. See `patrinum/README.md` |
 | BCUL DLN periodicals | not pursued | French | ~1,300 periodicals | Out of scope: we target monographs only |
 | [SONAR](https://sonar.ch) | in use | 95% English overall; 10,054 French | 13,516 non-articles (theses, books, reports) + 1,500 sampled articles | REST JSON with PDF links; MARC via swisscovery for some books and theses. See `sonar.ch/FIELDS.md` |
 | [Folia](https://folia.unifr.ch) (Fribourg) | not pursued | French, German | theses, books, articles | Runs on the SONAR platform and its records appear in SONAR under the `unifr` organisation (12,519 documents), so the SONAR harvest already covers it. Verify the overlap |
