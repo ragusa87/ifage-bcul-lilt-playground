@@ -22,7 +22,7 @@
 - **Metrics**: field coverage over 14,527 documents: title 100%, subtitle 45.4%, author 99.5%, year 99.6%, pages 47.3%, publisher 25.9%, MARC 2.2%. Over the 323 MARC records: 264 98.1%, 300 97.5%, 100 94.1%, 245 $b 72.1%, 700 8.7%, 041 4.3%, 260 0%
 - **Code**: `dataset/sonar.ch/` (`main.py` harvest/serve/reparse, `sonar_api.py`, `swisscovery.py`, `store.py`, `harvest.py`, `dashboard.py`, `FIELDS.md`, 39 tests); recipes `just sonar harvest|serve|reparse|test`
 
-## 2026-12-08: SONAR series numbers
+## 2026-12-08: SONAR series, S3 sync and page selection
 
 - **Problem**: a "No 30, 2025" line on a SONAR title page looked like a periodical issue number; checked whether it is usable metadata
 - **Dataset**: PDF size estimated from 389 HEAD requests on a random sample: median 1.6 MB, mean 5.1 MB, p95 16 MB, max 277 MB; about 76 GB for all 14,527 (bachelor ~29 GB, doctoral ~26 GB). Page count missing for 7,656 documents (5,739 without `extent`, 1,917 unparsed). Series: it is a series number on a book (SONAR `series[].number`), not a periodical issue (`partOf[].numbering*`, mostly on articles and conference papers). Coverage over 14,527 documents: series 635 (4.4%), series number 530 (3.6%); research reports 346/571, books 140/283, doctoral theses 60/1,508. Decision: store as extra metadata only, not a model field; later use it to tag series lines as `O` so they are not mistaken for title or date
