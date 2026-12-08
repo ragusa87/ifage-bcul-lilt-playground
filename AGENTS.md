@@ -34,8 +34,8 @@ artifacts move between them as files (JSONL/HF exports, weights) rather than thr
   waiting on an NDA and an API key from BCUL.
 - Periodicals are out of scope.
 - About 80% of the documents are born-digital and 20% are scans that need OCR. MARC 336 "Natifs numériques" marks born-digital ones.
-- Public pre-training data comes from HAL, theses.fr, [SONAR](https://sonar.ch/help/oai-pmh), Infoscience EPFL, Serval UNIL and Folia.
-  BiblioPage is used as a benchmark only.
+- Public pre-training data: every source considered, with its status and the reason, is tracked in
+  [dataset/SOURCES.md](dataset/SOURCES.md). Update that file whenever a source is investigated, adopted or dropped.
 - Target size: a few thousand auto-labelled documents plus ~200 hand-checked test documents.
 
 ### MARC → labels
