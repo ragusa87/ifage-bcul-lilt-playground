@@ -15,6 +15,7 @@ def test_ensure_raw_downloads_once(tmp_path):
     assert ensure_raw(path, "https://x/1.pdf", fetch) is False
     assert calls == ["https://x/1.pdf"]
     assert path.read_bytes() == b"%PDF-1.7 synthetic"
+    assert path.stat().st_mode & 0o777 == 0o644
 
 
 def test_ensure_raw_rejects_non_pdf(tmp_path):
