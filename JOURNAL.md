@@ -42,3 +42,10 @@
 - **Problem**: explore storage and data options, set up the private S3 bucket, inspect the SONAR dataset and prepare local storage for the PDFs
 - **Dataset**: SONAR, 14,527 documents with an open PDF, downloading onto an external drive (~76 GB estimated)
 - **Code**: private S3 bucket set up; external drive prepared as `$IFAGE_DATA_DIR`; download run with `just sonar download`
+
+## 2026-12-09: Patrinum access channels and DLN filter
+
+- **Problem**: find how to get the BCUL DLN monograph metadata and PDFs from Patrinum (TIND), and how to select only BCUL DLN books
+- **Dataset**: Patrinum `BCULausanne` 278,048 records, of which Legal Deposit 276,630: DNLBooks 7,371, articles 267,833, periodicals 1,404, scores 22. OAI sets: `BCULausanne` 278,127, `Notices_bibliographiques` 14,810 (contains the DLN books, no articles). DLN book markers, constant on 4/4 live sampled records and absent from archive records: 983 $b "Dépôt légal numérique", 972 $a vdbcul, 040 $a "Books DLN" + "RNV vdbcul", 037 $a BOOK_B, 336 $a content type + "Natifs numériques". PDF in 856 4_ ($u, $9 file UUID, $s size in bytes); staff email alone in 856 0_ $f. Decision: harvest MARC over OAI `Notices_bibliographiques` and filter at parse time; PDFs later through the TIND API v1 with a token
+- **Difficulties**: `/search`, `/rss` and record exports are disallowed in robots.txt (Crawl-Delay 5) and behind an AWS WAF (403); `/api/v1/search` needs a token; DNLBooks is a query-defined collection with no OAI set and no 980 field; OAI Identify asks harvesters to contact the admins, so the full harvest waits for BCUL's OK; PDF links return 403 without the key
+- **Code**: `dataset/patrinum/` (`oai.py`, `marc.py`, `store.py`, `harvest.py`, `http_client.py`, `main.py`, README with filter and field mapping, 28 tests on synthetic MARCXML); tables `documents`, `raw_records`, `rejects`, `harvest_log`, `record_files`, `pdf_files` (sha256 key); recipes `just patrinum harvest|reparse|stats|test|db-push|db-pull` (private encrypted remote only)
