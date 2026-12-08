@@ -36,3 +36,9 @@
 - **Difficulties**: `jbarlow83/ocrmypdf-ubuntu:v17.15.1` ships fra/deu/eng but not ita, and has no CA certificates (HTTPS downloads failed); both added with apt. `ocrmypdf --skip-text` on 299638 exited 4 (output invalid: 14 undecodable JPXDecode streams already in the input), recorded as failed. `$(test -t 1)` in a just recipe is always false, so the TTY check moved out of the substitution. The only network code in OCRmyPDF 17 is the RapidOCR model download, so `--ocr-engine tesseract` is pinned
 - **Metrics**: `--jobs 2` (8 threads each, 16-CPU host) on 4 needs-OCR documents: 3 done, 1 failed, 489 pages in 3 min 55 s, 2.07 pages/s, 0.59 s/page, peak RSS 1,249 MB. Scanned 291 pages: 212.8 s, 1,406 CPU s (4.8 CPU s/page), peak RSS 701 MB; scanned 36 pages with rotate + deskew: 60.0 s, 301 CPU s, 1,249 MB. Redo of the 36-page scan alone (16 threads, `--mode redo`): 17.6 s, 2.04 pages/s, 153 CPU s, 1,498 MB, 66,422 chars after vs 0 before. Unit tests 69, integration test 1 (image-only PDF, inside the image)
 - **Code**: `dataset/ocr/` (`main.py`, `selection.py`, `analysis.py`, `fetch.py`, `ocr.py`, `procs.py`, `scheduler.py`, `state.py`, `progress.py`, `sources.toml`, `Dockerfile`, tests); tables `ocr_runs` and `objects` in `sonar.db`; outputs in `dataset/sonar.ch/enriched/pdf/` (gitignored); recipes `just ocr build|run|test|test-slow`
+
+## 2026-12-08: 21:30-23:30, storage setup and SONAR PDF download
+
+- **Problem**: explore storage and data options, set up the private S3 bucket, inspect the SONAR dataset and prepare local storage for the PDFs
+- **Dataset**: SONAR, 14,527 documents with an open PDF, downloading onto an external drive (~76 GB estimated)
+- **Code**: private S3 bucket set up; external drive prepared as `$IFAGE_DATA_DIR`; download run with `just sonar download`
