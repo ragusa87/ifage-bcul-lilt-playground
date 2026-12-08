@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}SONAR dataset{% endblock %}</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root { --fg: #1d1d1f; --muted: #6b6b70; --line: #e3e3e8; --bg: #fafafa; --card: #fff; --accent: #2a6fdb; }
+* { box-sizing: border-box; }
+body { font: 14px/1.45 system-ui, sans-serif; color: var(--fg); background: var(--bg); margin: 0; }
+header { background: var(--card); border-bottom: 1px solid var(--line); padding: 10px 20px; display: flex; gap: 20px; align-items: center; }
+header a { color: var(--fg); text-decoration: none; font-weight: 600; }
+main { padding: 20px; max-width: 1400px; margin: 0 auto; }
+a { color: var(--accent); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 16px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.filters label { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); }
+.filters select, .filters input { padding: 4px 6px; font: inherit; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.big { font-size: 28px; font-weight: 600; }
+.muted { color: var(--muted); }
+.bar { background: var(--accent); height: 8px; border-radius: 4px; }
+pre { background: #f3f3f6; padding: 10px; overflow: auto; max-height: 600px; font-size: 12px; }
+.pager { display: flex; gap: 10px; align-items: center; margin: 10px 0; }
+.button { display: inline-block; padding: 6px 12px; border: 1px solid var(--accent); border-radius: 6px; text-decoration: none; margin-right: 6px; }
+canvas { max-height: 320px; }
+</style>
+</head>
+<body>
+<header><a href="{{ url_for('overview') }}">SONAR dataset</a><a href="{{ url_for('documents') }}">Documents</a></header>
+<main>{% block content %}{% endblock %}</main>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<form class="card filters" method="get">
+  <label>Kind
+    <select name="kind">
+      <option value="">all</option>
+      {% for code, label in options.kinds %}<option value="{{ code }}" {{ 'selected' if args.get('kind') == code }}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Language
+    <select name="language">
+      <option value="">all</option>
+      {% for lang in options.languages %}<option {{ 'selected' if args.get('language') == lang }}>{{ lang }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Organisation
+    <select name="organisation">
+      <option value="">all</option>
+      {% for org in options.organisations %}<option {{ 'selected' if args.get('organisation') == org }}>{{ org }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Year from <input type="number" name="year_from" value="{{ args.get('year_from', '') }}" style="width:90px"></label>
+  <label>Year to <input type="number" name="year_to" value="{{ args.get('year_to', '') }}" style="width:90px"></label>
+  <label>MARC
+    <select name="has_marc">
+      <option value="">any</option>
+      <option value="1" {{ 'selected' if args.get('has_marc') == '1' }}>with MARC</option>
+      <option value="0" {{ 'selected' if args.get('has_marc') == '0' }}>without MARC</option>
+    </select>
+  </label>
+  <label>Articles
+    <select name="article">
+      <option value="">any</option>
+      <option value="0" {{ 'selected' if args.get('article') == '0' }}>non-articles</option>
+      <option value="1" {{ 'selected' if args.get('article') == '1' }}>articles</option>
+    </select>
+  </label>
+  {% if search %}<label>Search <input type="search" name="q" value="{{ args.get('q', '') }}" placeholder="title, author or pid"></label>{% endif %}
+  <button type="submit">Apply</button>
+  <a href="?">reset</a>
+</form>

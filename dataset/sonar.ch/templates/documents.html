@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Documents · SONAR dataset{% endblock %}
+{% block content %}
+{% set search = true %}
+{% include "_filters.html" %}
+<div class="pager">
+  <span>{{ "{:,}".format(total) }} documents · page {{ page }} / {{ pages }}</span>
+  {% if page > 1 %}<a href="{{ query_with(page=page - 1) }}">previous</a>{% endif %}
+  {% if page < pages %}<a href="{{ query_with(page=page + 1) }}">next</a>{% endif %}
+</div>
+<table class="card">
+  <tr><th>pid</th><th>Kind</th><th>Title</th><th>Authors</th><th>Lang</th><th class="num">Year</th><th class="num">Pages</th><th>Org</th><th>MARC</th></tr>
+  {% for row in rows %}
+  <tr>
+    <td><a href="{{ url_for('document', pid=row.pid) }}">{{ row.pid }}</a></td>
+    <td>{{ row.kind_label }}</td>
+    <td>{{ row.title or '' }}</td>
+    <td>{{ row.authors | json_list }}</td>
+    <td>{{ row.language or '' }}</td>
+    <td class="num">{{ row.year or '' }}</td>
+    <td class="num">{{ row.pages or '' }}</td>
+    <td>{{ row.organisations | json_list }}</td>
+    <td>{{ 'yes' if row.has_marc else '' }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}
