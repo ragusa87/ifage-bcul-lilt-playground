@@ -25,7 +25,7 @@ db-push:
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     sqlite3 sonar.db "VACUUM INTO '$tmp/sonar.db'"
-    rclone copyto "$tmp/sonar.db" "{{db_remote}}" --progress
+    rclone copyto "$tmp/sonar.db" "{{db_remote}}" --s3-no-check-bucket --progress
 
 # Download sonar.db from the public bucket, replacing the local copy
 db-pull:
