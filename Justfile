@@ -1,3 +1,5 @@
+set dotenv-load
+
 mod sonar 'dataset/sonar.ch/justfile'
 
 default:
