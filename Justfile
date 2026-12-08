@@ -1,3 +1,5 @@
+mod sonar 'dataset/sonar.ch/justfile'
+
 default:
     @just --list
 
