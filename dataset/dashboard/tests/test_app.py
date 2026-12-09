@@ -110,3 +110,14 @@ def test_labels_cache_refreshes_when_locate_writes(sources, tmp_path):
     conn.execute("INSERT INTO label_docs VALUES ('sonar', '5', 'located', 't4')")
     conn.commit()
     assert labels_data([sources["sonar"]], cache)["found"]["title"]["found"] == 0
+
+
+def test_labels_page_has_a_coverage_grid_per_field(client):
+    html = client.get("/labels?source=sonar").get_data(as_text=True)
+    assert html.count("<th>first N</th>") == 4
+    assert "100.0%" in html and "50.0%" in html
+
+
+def test_shade():
+    from app import shade
+    assert shade(0, 0) == 0.0 and shade(80, 100) == 0.0 and shade(100, 100) == 0.45

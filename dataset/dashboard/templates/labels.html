@@ -42,13 +42,21 @@
 
 {% if window %}
 <div class="card">
-  <h2>All found labels covered by the first N + last M pages</h2>
-  <table>
-    <tr><th>first N</th>{% for m in last_m %}<th class="num">+ last {{ m }}</th>{% endfor %}</tr>
-    {% for n in first_n %}
-    <tr><td>{{ n }}</td>{% for m in last_m %}{% set c = window.get((n, m), {}) %}<td class="num">{{ pct(c.covered or 0, c.found or 0) }}</td>{% endfor %}</tr>
+  <h2>Found labels covered by the first N + last M pages</h2>
+  <p class="muted">Share of documents whose first match of the field lies in pages 1..N or in the last M pages; "all" needs every found field covered.</p>
+  <div class="grid">
+    {% for f in window_fields %}
+    <div>
+      <div class="muted">{{ f }}</div>
+      <table>
+        <tr><th>first N</th>{% for m in last_m %}<th class="num">+ last {{ m }}</th>{% endfor %}</tr>
+        {% for n in first_n %}
+        <tr><td>{{ n }}</td>{% for m in last_m %}{% set c = window.get((f, n, m), {}) %}<td class="num" style="background: rgba(42, 111, 219, {{ shade(c.covered or 0, c.found or 0) }})">{{ pct(c.covered or 0, c.found or 0) }}</td>{% endfor %}</tr>
+        {% endfor %}
+      </table>
+    </div>
     {% endfor %}
-  </table>
+  </div>
 </div>
 {% endif %}
 

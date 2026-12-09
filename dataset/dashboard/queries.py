@@ -3,6 +3,7 @@ import sqlite3
 from collections import Counter
 
 FIELDS = ("title", "author", "date")
+WINDOW_FIELDS = ("all", *FIELDS)
 HEATMAP_CELLS = 10
 
 
@@ -87,10 +88,9 @@ def histogram(conn: sqlite3.Connection, view: str, column: str, source: str) -> 
     return result
 
 
-def window(conn: sqlite3.Connection, source: str, field: str = "all") -> dict[tuple[int, int], Counter]:
-    rows = conn.execute(
-        "SELECT first_n, last_m, found, covered FROM label_window WHERE source = ? AND field = ?", (source, field))
-    return {(n, m): Counter(found=found or 0, covered=covered or 0) for n, m, found, covered in rows}
+def window(conn: sqlite3.Connection, source: str) -> dict[tuple[str, int, int], Counter]:
+    rows = conn.execute("SELECT field, first_n, last_m, found, covered FROM label_window WHERE source = ?", (source,))
+    return {(f, n, m): Counter(found=found or 0, covered=covered or 0) for f, n, m, found, covered in rows}
 
 
 def heatmap(conn: sqlite3.Connection, source: str, cells: int = HEATMAP_CELLS) -> dict[str, Counter]:

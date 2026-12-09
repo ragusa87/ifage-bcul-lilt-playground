@@ -48,7 +48,10 @@ def test_label_queries(tmp_path):
     assert queries.has_label_views(conn)
     assert queries.found_rates(conn, "sonar")["date"] == Counter(labelled=2, found=1)
     assert queries.histogram(conn, "label_first_page", "page", "sonar") == {"title": Counter({1: 2}), "date": Counter({3: 1})}
-    assert queries.window(conn, "sonar") == {(1, 0): Counter(found=2, covered=1), (1, 1): Counter(found=2, covered=2)}
+    assert queries.window(conn, "sonar") == {
+        ("all", 1, 0): Counter(found=2, covered=1), ("all", 1, 1): Counter(found=2, covered=2),
+        ("title", 1, 0): Counter(found=2, covered=2),
+    }
     heat = queries.heatmap(conn, "sonar")
     assert heat["title"] == Counter({(1, 5): 1, (1, 4): 1})
     assert heat["date"] == Counter({(9, 4): 1})

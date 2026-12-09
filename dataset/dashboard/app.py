@@ -20,6 +20,10 @@ def pct(part, whole) -> str:
     return f"{100 * part / whole:.1f}%" if whole else "-"
 
 
+def shade(part, whole, floor: float = 0.8) -> float:
+    return round(max(0.0, (part / whole - floor) / (1 - floor)) * 0.45, 3) if whole else 0.0
+
+
 def selected(sources: dict[str, Source], name: str | None) -> list[Source]:
     if name and name in sources:
         return [sources[name]]
@@ -90,7 +94,7 @@ def labels_data(sources: list[Source], cache: dict | None = None) -> dict:
     heat_max = max((c for counts in merged["heatmap"].values() for c in counts.values()), default=0)
     return {
         **merged, "statuses": statuses, "without_views": without_views, "heat_max": heat_max,
-        "first_n": sorted({n for n, _ in merged["window"]}), "last_m": sorted({m for _, m in merged["window"]}),
+        "first_n": sorted({n for _, n, _ in merged["window"]}), "last_m": sorted({m for _, _, m in merged["window"]}),
     }
 
 
@@ -101,7 +105,7 @@ def create_app(sources: dict[str, Source], data_dir: Path | None) -> Flask:
     @app.context_processor
     def helpers():
         current = request.args.get("source")
-        return {"pct": pct, "sources": sources, "current": current if current in sources else None,
+        return {"pct": pct, "shade": shade, "window_fields": queries.WINDOW_FIELDS, "sources": sources, "current": current if current in sources else None,
                 "fields": queries.FIELDS, "data_dir": data_dir}
 
     @app.route("/")
