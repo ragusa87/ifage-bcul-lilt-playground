@@ -3,6 +3,7 @@ import sqlite3
 import pytest
 
 from app import create_app, labels_data
+from ifage_common.window import PageWindow
 from sources import CONFIG, connect, load_sources
 from tests.fixtures import make_db, write_config
 
@@ -124,3 +125,10 @@ def test_labels_page_has_a_coverage_grid_per_field(client):
 def test_shade():
     from app import shade
     assert shade(0, 0) == 0.0 and shade(80, 100) == 0.0 and shade(100, 100) == 0.45
+
+
+def test_labels_page_outlines_the_configured_window(sources, tmp_path):
+    client = create_app(sources, None, PageWindow(1, 1)).test_client()
+    html = client.get("/labels?source=sonar").get_data(as_text=True)
+    assert html.count('class="num chosen"') == 4
+    assert "first 1 + last 1" in html

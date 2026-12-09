@@ -5,7 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 from flask import Flask, abort, render_template, request, send_file
-from ifage_common import datadir
+from ifage_common import datadir, window
 
 import queries
 from sources import Source, connect, load_sources
@@ -100,7 +100,7 @@ def labels_data(sources: list[Source], cache: dict | None = None) -> dict:
     }
 
 
-def create_app(sources: dict[str, Source], data_dir: Path | None) -> Flask:
+def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: window.PageWindow = window.PageWindow()) -> Flask:
     app = Flask(__name__)
     label_cache: dict = {}
 
@@ -108,7 +108,7 @@ def create_app(sources: dict[str, Source], data_dir: Path | None) -> Flask:
     def helpers():
         current = request.args.get("source")
         return {"pct": pct, "shade": shade, "window_fields": queries.WINDOW_FIELDS, "sources": sources, "current": current if current in sources else None,
-                "fields": queries.FIELDS, "data_dir": data_dir}
+                "fields": queries.FIELDS, "data_dir": data_dir, "page_window": page_window}
 
     @app.route("/")
     def pipeline():
@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
     except datadir.DataDirError as error:
         print(f"PDF links disabled: {error}")
         data_dir = None
-    create_app(load_sources(), data_dir).run(host=args.host, port=args.port, debug=args.debug)
+    create_app(load_sources(), data_dir, window.from_env()).run(host=args.host, port=args.port, debug=args.debug)
     return 0
 
 
