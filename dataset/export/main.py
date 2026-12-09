@@ -117,8 +117,11 @@ def cmd_locate(args, console: Console) -> int:
     conn = store.connect(str(source.db))
     thresholds = Thresholds(title=args.title_threshold, author=args.author_threshold)
     params = {"version": PARAMS_VERSION, **asdict(thresholds)}
-    todo = select(source_docs(conn, source, data_dir), store.located_ids(conn, source.name), args.limit, args.seed,
-                  args.force)
+    docs = source_docs(conn, source, data_dir)
+    pruned = store.prune(conn, source.name, {d.key for d in docs})
+    if pruned:
+        console.print(f"removed {pruned} stale document layers")
+    todo = select(docs, store.located_ids(conn, source.name), args.limit, args.seed, args.force)
     ready = [d for d in todo if d.pdf]
     for doc in todo:
         if not doc.pdf:

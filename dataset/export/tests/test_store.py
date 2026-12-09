@@ -42,3 +42,16 @@ def test_connect_migrates_single_layer_tables(tmp_path):
     assert store.primary_key(conn, "label_docs") == ["source", "id", "layer"]
     assert conn.execute("SELECT name FROM sqlite_master WHERE type = 'view'").fetchall() == []
     store.connect(str(path))
+
+
+def test_prune_drops_layers_that_no_longer_apply():
+    conn = store.connect(":memory:")
+    loc = Location("title", "title", 1, 0, 1, 99.0, (0, 0, 1, 1))
+    store.save(conn, "sonar", "1", "located", pages=2, layer="raw", locations=[loc])
+    store.save(conn, "sonar", "1", "skipped", layer="enriched", reason="ocr_pending")
+    store.save(conn, "other", "1", "skipped", layer="enriched", reason="ocr_pending")
+    conn.commit()
+    assert store.prune(conn, "sonar", {("1", "raw")}) == 1
+    assert store.located_ids(conn, "sonar") == {("1", "raw")}
+    assert conn.execute("SELECT COUNT(*) FROM label_docs").fetchone()[0] == 2
+    assert conn.execute("SELECT COUNT(*) FROM label_locations").fetchone()[0] == 1

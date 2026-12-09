@@ -100,3 +100,12 @@ def save(
         [(source, doc_id, layer, loc.field, loc.target, loc.page, pages - loc.page + 1, *loc.box, round(loc.score, 1),
           loc.word_start, loc.word_end) for loc in locations],
     )
+
+
+def prune(conn: sqlite3.Connection, source: str, keep: set[tuple[str, str]]) -> int:
+    stored = conn.execute("SELECT id, layer FROM label_docs WHERE source = ?", (source,)).fetchall()
+    stale = [(source, r[0], r[1]) for r in stored if (r[0], r[1]) not in keep]
+    conn.executemany("DELETE FROM label_locations WHERE source = ? AND id = ? AND layer = ?", stale)
+    conn.executemany("DELETE FROM label_docs WHERE source = ? AND id = ? AND layer = ?", stale)
+    conn.commit()
+    return len(stale)
