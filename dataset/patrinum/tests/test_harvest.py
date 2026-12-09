@@ -103,3 +103,5 @@ def test_ocr_view_lists_downloaded_pdfs_by_hash(conn):
     assert rows == [("abc", "fre", "Brochures", "1")]
     labels = conn.execute("SELECT id, kind, language, title IS NOT NULL, year IS NOT NULL FROM label_documents")
     assert [tuple(r) for r in labels] == [("abc", "Brochures", "fre", 1, 1)]
+    meta = conn.execute("SELECT id, institution, year IS NOT NULL FROM split_metadata")
+    assert [tuple(r) for r in meta] == [("abc", None, 1)]

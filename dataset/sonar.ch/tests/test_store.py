@@ -49,6 +49,13 @@ def test_label_documents_view(conn):
     assert rows == [(doc["pid"], doc["kind_label"], doc["language"], doc["title"], json.dumps(doc["authors"]), doc["year"])]
 
 
+def test_split_metadata_view(conn):
+    doc = add(conn)
+    row = conn.execute("SELECT id, publisher, institution, series, year FROM split_metadata").fetchone()
+    assert row["id"] == doc["pid"] and row["year"] == doc["year"]
+    assert row["institution"] == (doc["organisations"][0] if doc["organisations"] else None)
+
+
 def test_upsert_is_idempotent(conn):
     add(conn)
     add(conn, title=[{"mainTitle": [{"value": "Autre"}]}])

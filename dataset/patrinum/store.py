@@ -80,6 +80,10 @@ CREATE VIEW IF NOT EXISTS label_documents AS
   SELECT p.sha256 AS id, d.content_type AS kind, d.language, d.title, d.subtitle, d.authors, d.year
   FROM pdf_files p JOIN documents d ON d.recid = p.recid
   WHERE p.error IS NULL;
+CREATE VIEW IF NOT EXISTS split_metadata AS
+  SELECT p.sha256 AS id, d.publisher, NULL AS institution, d.series, d.year
+  FROM pdf_files p JOIN documents d ON d.recid = p.recid
+  WHERE p.error IS NULL;
 CREATE INDEX IF NOT EXISTS documents_year ON documents(year);
 CREATE INDEX IF NOT EXISTS rejects_reason ON rejects(reason);
 """

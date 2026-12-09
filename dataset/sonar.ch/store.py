@@ -64,6 +64,8 @@ CREATE INDEX IF NOT EXISTS documents_language ON documents(language);
 CREATE INDEX IF NOT EXISTS documents_year ON documents(year);
 CREATE VIEW IF NOT EXISTS label_documents AS
   SELECT pid AS id, kind_label AS kind, language, title, subtitle, authors, year FROM documents;
+CREATE VIEW IF NOT EXISTS split_metadata AS
+  SELECT pid AS id, publisher, json_extract(organisations, '$[0]') AS institution, series, year FROM documents;
 """
 
 DOCUMENT_COLUMNS = (
