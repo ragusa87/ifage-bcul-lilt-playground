@@ -3,6 +3,7 @@ import argparse
 from rich.console import Console
 
 import config
+import evaluate
 import fetch
 import train
 import weights
@@ -27,6 +28,11 @@ def parser(sources: list[str]) -> argparse.ArgumentParser:
     t.add_argument("--max-steps", type=int, default=-1)
     t.add_argument("--seed", type=int, default=42)
     t.add_argument("--workers", type=int, default=2)
+    e = sub.add_parser("eval", help="extract fields on a split and score them against the DB labels")
+    e.add_argument("run")
+    e.add_argument("--source", choices=sources, required=True)
+    e.add_argument("--export", required=True)
+    e.add_argument("--split", choices=("val", "test"), default="test")
     w = sub.add_parser("weights-push", help="upload a run (public or private remote from its run.json)")
     w.add_argument("run")
     w = sub.add_parser("weights-pull", help="download a run")
@@ -52,6 +58,16 @@ def cmd_train(args, sources, root, console: Console) -> int:
     return 0
 
 
+def cmd_eval(args, sources, root, console: Console) -> int:
+    metrics = evaluate.evaluate(args.run, sources[args.source], args.export, args.split, root)
+    for subset in ("all", "pinned"):
+        for field, values in metrics[subset].items():
+            if values["labelled"]:
+                console.print(f"{subset:6} {field:6} accuracy {values['accuracy']:.3f}  precision "
+                              f"{values['precision'] or 0:.3f}  ({values['correct']}/{values['labelled']})")
+    return 0
+
+
 def cmd_weights_push(args, sources, root, console: Console) -> int:
     console.print(f"pushed {args.run} to {weights.push(args.run, root)}")
     return 0
@@ -62,7 +78,7 @@ def cmd_weights_pull(args, sources, root, console: Console) -> int:
     return 0
 
 
-COMMANDS = {"data-pull": cmd_data_pull, "train": cmd_train, "weights-push": cmd_weights_push, "weights-pull": cmd_weights_pull}
+COMMANDS = {"data-pull": cmd_data_pull, "train": cmd_train, "eval": cmd_eval, "weights-push": cmd_weights_push, "weights-pull": cmd_weights_pull}
 
 
 def main(argv: list[str] | None = None) -> int:

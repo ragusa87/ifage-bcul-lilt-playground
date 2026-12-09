@@ -13,6 +13,10 @@ data-pull source export:
 train run *args:
     uv run python main.py train {{run}} {{args}}
 
+# Score a run on an export's test (or val) split against the DB labels, e.g. `just training eval stage1 --source sonar --export s1`
+eval run *args:
+    uv run python main.py eval {{run}} {{args}}
+
 # Upload a run's weights; the remote (public or encrypted private) follows run.json, e.g. `just training weights-push stage1`
 weights-push run:
     uv run python main.py weights-push {{run}}
