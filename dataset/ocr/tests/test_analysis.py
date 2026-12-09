@@ -1,7 +1,9 @@
+import os
+
 import pymupdf
 import pytest
 
-from analysis import Analysis, analyse, classify, count_chars, needs_ocr
+from analysis import Analysis, analyse, analyse_isolated, classify, count_chars, isolated, needs_ocr
 
 
 @pytest.mark.parametrize(
@@ -61,7 +63,13 @@ def test_analyse_synthetic_pdf(tmp_path):
     path = tmp_path / "mixed.pdf"
     doc.save(path)
     analysis = analyse(path)
+    assert analyse_isolated(path) == analysis
     assert analysis.chars_per_page == (13, 0, 0)
     assert analysis.blank_pages == {2}
     assert analysis.textless_pages == (3,)
     assert analysis.classification == "mixed"
+
+
+def test_isolated_turns_a_worker_crash_into_an_error():
+    with pytest.raises(RuntimeError, match="abort crashed"):
+        isolated(os.abort)

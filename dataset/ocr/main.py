@@ -13,7 +13,7 @@ from rich.table import Table
 
 import datadir
 import state
-from analysis import MODES, analyse
+from analysis import MODES, analyse_isolated
 from fetch import obtain_raw
 from ocr import Outcome, Settings, process, threads_per_job, tool_versions
 from progress import Monitor, Stats, render, summary
@@ -72,7 +72,7 @@ def dry_run(console: Console, docs: list[Document], source: Source, mode: str, o
     def inspect(doc: Document):
         try:
             downloaded = obtain_raw(source.raw_dir / f"{doc.id}.pdf", doc.url, source.fetch)
-            return doc, downloaded, analyse(source.raw_dir / f"{doc.id}.pdf"), None
+            return doc, downloaded, analyse_isolated(source.raw_dir / f"{doc.id}.pdf"), None
         except Exception as exc:
             return doc, False, None, f"{type(exc).__name__}: {exc}"[:80]
 

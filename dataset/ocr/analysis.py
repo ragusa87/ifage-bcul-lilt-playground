@@ -1,3 +1,7 @@
+import multiprocessing
+from collections.abc import Callable
+from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -68,3 +72,15 @@ def analyse(path: Path, min_chars: int = 1) -> Analysis:
             if chars[-1] < min_chars and is_blank(page):
                 blank.add(number)
     return Analysis(tuple(chars), frozenset(blank), min_chars)
+
+
+def isolated(fn: Callable, *args):
+    with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as pool:
+        try:
+            return pool.submit(fn, *args).result()
+        except BrokenProcessPool as exc:
+            raise RuntimeError(f"{fn.__name__} crashed its worker process") from exc
+
+
+def analyse_isolated(path: Path, min_chars: int = 1) -> Analysis:
+    return isolated(analyse, path, min_chars)

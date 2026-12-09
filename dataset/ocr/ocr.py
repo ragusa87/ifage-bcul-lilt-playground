@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from analysis import Analysis, analyse, needs_ocr
+from analysis import Analysis, analyse_isolated, needs_ocr
 from fetch import download, obtain_raw
 from procs import tree_rss
 from selection import Document, Source
@@ -137,7 +137,7 @@ def process(
     try:
         raw = source.raw_dir / f"{doc.id}.pdf"
         obtain_raw(raw, doc.url, source.fetch, fetch or download)
-        before = analyse(raw)
+        before = analyse_isolated(raw)
         on_pages(before.pages)
         record.classification = before.classification
         record.pages = before.pages
@@ -169,7 +169,7 @@ def process(
 
 
 def finish(record: Run, before: Analysis, tmp: Path, source: Source) -> StoredObject:
-    after = analyse(tmp)
+    after = analyse_isolated(tmp)
     out = source.enriched_dir / f"{record.id}.pdf"
     os.replace(tmp, out)
     record.status = "done"
