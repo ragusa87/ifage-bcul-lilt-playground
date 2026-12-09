@@ -39,7 +39,7 @@ just ocr test-slow   # inside the image, offline
 ```
 
 Options: `--id`/`--ids-file`, `--language`, `--kind`, `--limit`, `--only needs-ocr|all`, `--mode skip|redo|force`,
-`--lang`, `--jobs`, `--min-free-mem`, `--force`, `--retry-failed`, `--dry-run`. Done, skipped and failed documents
+`--lang`, `--jobs`, `--min-free-mem`, `--optimize 0-3`, `--force`, `--retry-failed`, `--dry-run`. Done, skipped and failed documents
 are not redone on later runs; `--retry-failed` redoes the failed ones, `--force` redoes everything selected.
 
 Non-born-digital documents run with `--rotate-pages --deskew`. Each done run stores the pages OCRmyPDF turned, found

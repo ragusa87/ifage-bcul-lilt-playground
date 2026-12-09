@@ -67,6 +67,13 @@ def test_build_args_no_deskew_for_born_digital():
     assert "--deskew" not in args and "--rotate-pages" not in args
 
 
+def test_build_args_optimize_only_when_set():
+    default = build_args(Path("a"), Path("b"), mode="skip", langs="fra", threads=1, classification="mixed")
+    off = build_args(Path("a"), Path("b"), mode="skip", langs="fra", threads=1, classification="mixed", optimize=0)
+    assert "--optimize" not in default
+    assert off[off.index("--optimize") + 1] == "0"
+
+
 def test_tool_versions():
     outputs = {"ocrmypdf": "17.15.1\n", "tesseract": "tesseract 5.5.0\n leptonica-1.85\n"}
     assert tool_versions(lambda args: outputs[args[0]]) == ("17.15.1", "5.5.0")

@@ -51,6 +51,8 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--jobs", type=int, default=1)
     run.add_argument("--min-free-mem", type=parse_size, default=parse_size("2G"))
     run.add_argument("--force", action="store_true")
+    run.add_argument("--optimize", type=int, choices=(0, 1, 2, 3),
+                     help="ocrmypdf --optimize level; 0 skips image optimisation (jbig2, broken image streams)")
     run.add_argument("--retry-failed", action="store_true", help="also redo documents whose last run failed")
     run.add_argument("--dry-run", action="store_true")
     rotations = sub.add_parser("rotations", help="Record rotated pages for done runs that lack them")
@@ -185,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
     ocrmypdf_version, tesseract_version = tool_versions()
     settings = Settings(
         source=source, mode=args.mode, only=args.only, langs=args.langs,
-        threads=threads_per_job(os.cpu_count() or 1, args.jobs),
+        threads=threads_per_job(os.cpu_count() or 1, args.jobs), optimize=args.optimize,
         ocrmypdf_version=ocrmypdf_version, tesseract_version=tesseract_version,
     )
     console.print(f"ocrmypdf {ocrmypdf_version}, tesseract {tesseract_version}, {args.jobs} jobs x {settings.threads} threads")

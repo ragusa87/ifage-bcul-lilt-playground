@@ -31,7 +31,9 @@ def threads_per_job(cpu_count: int, jobs: int) -> int:
     return max(1, cpu_count // max(1, jobs))
 
 
-def build_args(src: Path, dst: Path, *, mode: str, langs: str, threads: int, classification: str) -> list[str]:
+def build_args(
+    src: Path, dst: Path, *, mode: str, langs: str, threads: int, classification: str, optimize: int | None = None,
+) -> list[str]:
     args = [
         "ocrmypdf",
         "--ocr-engine", "tesseract",
@@ -40,6 +42,8 @@ def build_args(src: Path, dst: Path, *, mode: str, langs: str, threads: int, cla
         "--language", langs,
         MODE_FLAGS[mode],
     ]
+    if optimize is not None:
+        args += ["--optimize", str(optimize)]
     if classification != "born_digital" and mode != "redo":
         args += ["--rotate-pages", "--deskew"]
     return [*args, str(src), str(dst)]
@@ -100,6 +104,7 @@ class Settings:
     only: str = "needs-ocr"
     langs: str | None = None
     threads: int = 1
+    optimize: int | None = None
     ocrmypdf_version: str = ""
     tesseract_version: str = ""
 
@@ -151,7 +156,7 @@ def process(
             return Outcome(record)
         record.langs = settings.langs or langs_for(doc.language)
         args = build_args(
-            raw, tmp, mode=settings.mode, langs=record.langs, threads=settings.threads,
+            raw, tmp, mode=settings.mode, langs=record.langs, threads=settings.threads, optimize=settings.optimize,
             classification=before.classification,
         )
         record.args = json.dumps(args)
