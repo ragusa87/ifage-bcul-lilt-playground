@@ -55,3 +55,34 @@ def test_prune_drops_layers_that_no_longer_apply():
     assert store.located_ids(conn, "sonar") == {("1", "raw")}
     assert conn.execute("SELECT COUNT(*) FROM label_docs").fetchone()[0] == 2
     assert conn.execute("SELECT COUNT(*) FROM label_locations").fetchone()[0] == 1
+
+
+def test_export_documents_lifecycle():
+    conn = store.connect(":memory:")
+    store.create_export(conn, "sonar", "s1", input_version="v1", strategy="group", params={"a": 1}, seed=42,
+                        assignments=[store.Assignment("2", "train", "g1", "raw", 3),
+                                     store.Assignment("10", "test", "g2", "enriched", None, True)])
+    assert store.get_export(conn, "sonar", "s1")["input_version"] == "v1"
+    assert [r["id"] for r in store.export_documents(conn, "sonar", "s1", "pending")] == ["2", "10"]
+    store.mark_built(conn, "sonar", "s1", "2", file="f/2.parquet", sha256="x", pages=3, windows=4)
+    store.mark_failed(conn, "sonar", "s1", "10", "boom")
+    store.mark_export_uploaded(conn, "sonar", "s1")
+    rows = {r["id"]: r for r in store.export_documents(conn, "sonar", "s1")}
+    assert (rows["2"]["status"], rows["2"]["windows"], rows["2"]["uploaded_at"] is not None) == ("built", 4, True)
+    assert (rows["10"]["status"], rows["10"]["pinned"], rows["10"]["uploaded_at"]) == ("failed", 1, None)
+
+
+def test_pins():
+    conn = store.connect(":memory:")
+    store.add_pins(conn, "sonar", ["1", "2"], "hand-checked")
+    store.remove_pins(conn, "sonar", ["2"])
+    assert store.pinned_ids(conn, "sonar") == {"1"}
+
+
+def test_connect_drops_single_file_exports(tmp_path):
+    path = tmp_path / "old.db"
+    conn = sqlite3.connect(path)
+    conn.execute("CREATE TABLE exports (source TEXT, name TEXT, path TEXT)")
+    conn.close()
+    conn = store.connect(str(path))
+    assert "input_version" in {r[1] for r in conn.execute("PRAGMA table_info(exports)")}

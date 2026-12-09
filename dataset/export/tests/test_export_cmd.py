@@ -2,9 +2,11 @@ import sqlite3
 
 import pyarrow.parquet as pq
 import pytest
+from ifage_common.window import PageWindow
 
 import export_cmd
 import main
+import split_cmd
 from labels import Labels
 from sources import Doc, Source, best_layers
 from tests.fixtures import make_db, make_pdf
@@ -22,51 +24,81 @@ def test_best_layers_prefers_ocr_then_raw():
 
 
 @pytest.mark.parametrize(("remote", "expected"), [
-    ("ifage_public:ifage-public", "ifage_public:ifage-public/sonar.ch/export/v1"),
-    ("ifage_private:", "ifage_private:sonar.ch/export/v1"),
+    ("ifage_public:ifage-public", "ifage_public:ifage-public/sonar.ch/model-input/v1"),
+    ("ifage_private:", "ifage_private:sonar.ch/model-input/v1"),
 ])
 def test_remote_dir(remote, expected):
     assert export_cmd.remote_dir(Source("sonar", None, "sonar.ch/pdf", "t", remote), "v1") == expected
 
 
-def test_in_order_emits_in_submission_order():
-    out = []
-    ordered = export_cmd.InOrder(["a", "b", "c"], out.append)
-    ordered.put("b", 2)
-    ordered.put("c", 3)
-    assert out == []
-    ordered.put("a", 1)
-    assert out == [1, 2, 3]
+def test_input_version_changes_with_params():
+    a = split_cmd.input_version(PageWindow(5, 3), "tok", 512, 128)
+    assert a.startswith("p5-3-t512-s128-") and a == split_cmd.input_version(PageWindow(5, 3), "tok", 512, 128)
+    assert a != split_cmd.input_version(PageWindow(5, 3), "other", 512, 128)
+
+
+@pytest.fixture
+def corpus(tmp_path, monkeypatch):
+    db = tmp_path / "sonar.db"
+    rows = [{"pid": str(i), "title": f"Titre numero {i}", "authors": ["Marie Curie"], "year": 1990 + i,
+             "ocr": ("skipped", None)} for i in range(1, 13)]
+    rows.append({"pid": "99", "title": "Absent", "ocr": ("failed", None)})
+    make_db(str(db), rows).close()
+    for i in range(1, 13):
+        make_pdf(tmp_path / f"sonar.ch/pdf/{i}.pdf", [[(100, f"Titre numero {i}"), (150, "Marie Curie")]] * 3)
+    monkeypatch.setitem(main.SOURCES, "sonar", Source("sonar", db, "sonar.ch/pdf", "label_documents", "x:"))
+    monkeypatch.setenv("IFAGE_FIRST_PAGES", "1")
+    monkeypatch.setenv("IFAGE_LAST_PAGES", "1")
+    return tmp_path, db
+
+
+def split_args(tmp_path, name, *extra):
+    return ["split", "--source", "sonar", "--name", name, "--data-dir", str(tmp_path), "--jobs", "1", *extra]
+
+
+def test_split_records_assignments_and_pins(corpus):
+    tmp_path, db = corpus
+    assert main.main(["pin", "--source", "sonar", "3", "--note", "hand-checked"]) == 0
+    assert main.main(split_args(tmp_path, "s1", "--ratios", "0.6,0.2,0.2")) == 0
+    assert main.main(split_args(tmp_path, "s1")) == 2
+    conn = sqlite3.connect(db)
+    rows = dict(conn.execute("SELECT id, split FROM export_documents WHERE export = 's1'").fetchall())
+    assert len(rows) == 12 and "99" not in rows and rows["3"] == "test"
+    assert set(rows.values()) == {"train", "val", "test"}
+    assert conn.execute("SELECT pinned FROM export_documents WHERE id = '3'").fetchone() == (1,)
+    assert conn.execute("SELECT strategy, input_version FROM exports").fetchone()[1].startswith("p1-1-")
+
+
+def test_random_split_uses_one_group_per_document(corpus):
+    tmp_path, db = corpus
+    assert main.main(split_args(tmp_path, "r1", "--strategy", "random")) == 0
+    groups = sqlite3.connect(db).execute("SELECT COUNT(DISTINCT group_id) FROM export_documents").fetchone()
+    assert groups == (12,)
 
 
 @pytest.fixture
 def tokenizer_available():
     try:
-        export_cmd.load_tokenizer(export_cmd.TOKENIZER)
+        export_cmd.load_tokenizer(split_cmd.TOKENIZER)
     except Exception:
         pytest.skip("tokenizer not cached and no network")
 
 
-def test_build_end_to_end(tmp_path, monkeypatch, tokenizer_available):
-    db = tmp_path / "sonar.db"
-    conn = make_db(str(db), [
-        {"pid": "1", "title": "Les oiseaux du lac", "authors": ["Marie Curie"], "year": 2019, "ocr": ("skipped", None)},
-        {"pid": "2", "title": "Absent", "ocr": ("failed", None)},
-    ])
-    conn.close()
-    make_pdf(tmp_path / "sonar.ch/pdf/1.pdf", [[(100, "Les oiseaux du lac"), (150, "Marie Curie")]] * 4)
-    (tmp_path / "sonar.ch/pdf/2.pdf").write_bytes(b"%PDF-broken")
-    monkeypatch.setitem(main.SOURCES, "sonar", Source("sonar", db, "sonar.ch/pdf", "label_documents", "x:"))
-    monkeypatch.setenv("IFAGE_FIRST_PAGES", "1")
-    monkeypatch.setenv("IFAGE_LAST_PAGES", "1")
-
-    args = ["build", "--source", "sonar", "--data-dir", str(tmp_path), "--name", "t", "--jobs", "1"]
-    assert main.main(args) == 0
-    assert main.main(args) == 2
-
-    table = pq.read_table(tmp_path / "sonar.ch/export/t/pages.parquet").to_pylist()
-    assert [(r["id"], r["page"]) for r in table] == [("1", 1), ("1", 4)]
-    assert table[0]["tags"][:4] == ["B-TITLE", "I-TITLE", "I-TITLE", "I-TITLE"]
-    assert table[0]["windows"][0]["input_ids"][0] == 0
-    row = sqlite3.connect(db).execute("SELECT documents, pages, failed, skipped FROM exports").fetchone()
-    assert row == (1, 2, 1, 0)
+def test_build_writes_and_reuses_files(corpus, tokenizer_available):
+    tmp_path, db = corpus
+    assert main.main(split_args(tmp_path, "s1")) == 0
+    assert main.main(split_args(tmp_path, "s2", "--strategy", "random")) == 0
+    build = ["build", "--source", "sonar", "--data-dir", str(tmp_path), "--jobs", "1", "--name"]
+    assert main.main([*build, "s1"]) == 0
+    conn = sqlite3.connect(db)
+    version = conn.execute("SELECT input_version FROM exports WHERE name = 's1'").fetchone()[0]
+    files = sorted((tmp_path / f"sonar.ch/model-input/{version}").glob("*.parquet"))
+    assert len(files) == 12
+    table = pq.read_table(files[0]).to_pylist()
+    assert [r["page"] for r in table] == [1, 3] and table[0]["tags"][:3] == ["B-TITLE", "I-TITLE", "I-TITLE"]
+    assert conn.execute("SELECT COUNT(*) FROM export_documents WHERE export = 's1' AND status = 'built'"
+                        ).fetchone() == (12,)
+    assert conn.execute("SELECT built_at IS NOT NULL FROM exports WHERE name = 's1'").fetchone() == (1,)
+    assert main.main([*build, "s2"]) == 0
+    sha = "SELECT sha256 FROM export_documents WHERE export = ? ORDER BY id"
+    assert conn.execute(sha, ("s1",)).fetchall() == conn.execute(sha, ("s2",)).fetchall()

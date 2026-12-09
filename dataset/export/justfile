@@ -12,11 +12,21 @@ locate source *args:
 stats source:
     uv run python main.py stats --source {{source}}
 
-# Export pages (IFAGE_FIRST_PAGES + IFAGE_LAST_PAGES) with words, boxes, BIO tags and XLM-R windows to Parquet,
-# e.g. `just export build sonar --limit 50` (smoke) or `just export build sonar --jobs 8`
-build source *args:
-    uv run python main.py build --source {{source}} {{args}}
+# Create an export and assign its documents to train / val / test (window from IFAGE_FIRST_PAGES / IFAGE_LAST_PAGES),
+# e.g. `just export split sonar s1 --jobs 8` or `just export split sonar smoke --limit 50`; `--strategy random` for the
+# leakage baseline
+split source name *args:
+    uv run python main.py split --source {{source}} --name {{name}} {{args}}
 
-# Upload an export to the source's remote, e.g. `just export push sonar 20261209-p5-3`
-push source name:
-    uv run python main.py push --source {{source}} --name {{name}}
+# Pin documents to the test split of future exports, e.g. `just export pin sonar 301086 --note hand-checked`,
+# `just export pin sonar --file ids.txt` or `just export pin sonar 301086 --remove`
+pin source *args:
+    uv run python main.py pin --source {{source}} {{args}}
+
+# Write one model-input Parquet file per document of an export (resumable), e.g. `just export build sonar s1 --jobs 8`
+build source name *args:
+    uv run python main.py build --source {{source}} --name {{name}} {{args}}
+
+# Upload an export's model-input files to the source's remote, e.g. `just export push sonar s1 [--dry-run]`
+push source name *args:
+    uv run python main.py push --source {{source}} --name {{name}} {{args}}

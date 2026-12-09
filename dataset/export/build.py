@@ -7,6 +7,7 @@ from ifage_common.window import PageWindow
 
 from bio import tags_for
 from labels import Labels, Thresholds, locate
+from parquet_out import sha256_of, write_document
 from windows import load_tokenizer, windows
 
 
@@ -21,19 +22,20 @@ class Settings:
 
 @dataclass(frozen=True)
 class BuildTask:
-    source: str
     id: str
     layer: str
     pdf: Path
     labels: Labels
-    kind: str | None
-    language: str | None
     settings: Settings
+    out: Path
+    metadata: dict
 
 
 @dataclass(frozen=True)
 class BuildResult:
-    rows: list[dict]
+    pages: int = 0
+    windows: int = 0
+    sha256: str | None = None
     error: str | None = None
 
 
@@ -46,9 +48,7 @@ def page_rows(task: BuildTask, pages: list[Page], count: int, tokenizer) -> list
     for page in pages:
         tags = tags_for(len(page.words), by_page[page.number])
         rows.append({
-            "source": task.source, "id": task.id, "layer": task.layer, "kind": task.kind, "language": task.language,
-            "title": task.labels.title, "subtitle": task.labels.subtitle, "authors": list(task.labels.authors),
-            "year": task.labels.year, "page": page.number, "page_count": count, "width": page.width,
+            "id": task.id, "layer": task.layer, "page": page.number, "page_count": count, "width": page.width,
             "height": page.height, "words": list(page.words), "bboxes": [list(b) for b in page.boxes], "tags": tags,
             "windows": windows(tokenizer, list(page.words), list(page.boxes), tags, s.max_length, s.stride),
         })
@@ -59,6 +59,8 @@ def run(task: BuildTask) -> BuildResult:
     try:
         count = page_count(task.pdf)
         pages = list(extract(task.pdf, task.settings.window.pages(count)))
-        return BuildResult(page_rows(task, pages, count, load_tokenizer(task.settings.tokenizer)))
+        rows = page_rows(task, pages, count, load_tokenizer(task.settings.tokenizer))
+        windows = write_document(task.out, rows, task.metadata)
+        return BuildResult(len(rows), windows, sha256_of(task.out))
     except Exception as exc:
-        return BuildResult([], f"{type(exc).__name__}: {exc}"[:300])
+        return BuildResult(error=f"{type(exc).__name__}: {exc}"[:300])

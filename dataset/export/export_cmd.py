@@ -1,53 +1,49 @@
+import json
 import os
-import random
 import subprocess
+import tempfile
 import time
 from dataclasses import asdict
-from datetime import UTC, datetime
 from pathlib import Path
 
-from ifage_common import datadir, window
+from ifage_common import datadir
 from ifage_common.pool import run_tolerant
+from ifage_common.window import PageWindow
 from rich.console import Console
 from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeElapsedColumn, TimeRemainingColumn
 
 import build
 import store
 from bio import LABELS
-from parquet_out import PageWriter, sha256_of
-from sources import Source, best_layers, doc_meta, source_docs
+from parquet_out import count_windows, sha256_of
+from sources import Source, source_docs
 from windows import load_tokenizer
 
-TOKENIZER = "nielsr/lilt-xlm-roberta-base"
-FILE_NAME = "pages.parquet"
+INPUT_DIR = "model-input"
 
 
 def add_parsers(sub, sources: list[str]) -> None:
-    b = sub.add_parser("build", help="export words, boxes, BIO tags and token windows of the page window to Parquet")
+    b = sub.add_parser("build", help="write one model-input Parquet file per document of an export")
     b.add_argument("--source", choices=sources, required=True)
+    b.add_argument("--name", required=True)
     b.add_argument("--data-dir", default=os.environ.get(datadir.ENV_VAR))
-    b.add_argument("--name", help="export name, default <date>-p<first>-<last>")
-    b.add_argument("--tokenizer", default=TOKENIZER)
-    b.add_argument("--max-length", type=int, default=512)
-    b.add_argument("--stride", type=int, default=128)
     b.add_argument("--jobs", type=int, default=4)
-    b.add_argument("--limit", type=int, help="seeded random sample of this many documents (smoke test)")
-    b.add_argument("--seed", type=int, default=42)
-    b.add_argument("--force", action="store_true", help="overwrite an existing export with the same name")
-    p = sub.add_parser("push", help="upload an export to the source's remote")
+    b.add_argument("--retry-failed", action="store_true")
+    p = sub.add_parser("push", help="upload the built files of an export to the source's remote")
     p.add_argument("--source", choices=sources, required=True)
-    p.add_argument("--data-dir", default=os.environ.get(datadir.ENV_VAR))
     p.add_argument("--name", required=True)
+    p.add_argument("--data-dir", default=os.environ.get(datadir.ENV_VAR))
+    p.add_argument("--dry-run", action="store_true")
 
 
-def export_dir(data_dir: Path, source: Source, name: str) -> Path:
-    return data_dir / source.data_root / "export" / name
+def input_dir(source: Source, version: str) -> str:
+    return f"{source.data_root}/{INPUT_DIR}/{version}"
 
 
-def remote_dir(source: Source, name: str) -> str:
+def remote_dir(source: Source, version: str) -> str:
     remote = source.remote or ""
     joiner = "" if remote.endswith((":", "/")) else "/"
-    return f"{remote}{joiner}{source.data_root}/export/{name}"
+    return f"{remote}{joiner}{input_dir(source, version)}"
 
 
 def git_commit() -> str | None:
@@ -57,75 +53,77 @@ def git_commit() -> str | None:
         return None
 
 
-class InOrder:
-    def __init__(self, order: list[str], emit):
-        self.order, self.emit, self.ready, self.next = order, emit, {}, 0
-
-    def put(self, key: str, value) -> None:
-        self.ready[key] = value
-        while self.next < len(self.order) and self.order[self.next] in self.ready:
-            self.emit(self.ready.pop(self.order[self.next]))
-            self.next += 1
+def settings_of(params: dict) -> build.Settings:
+    return build.Settings(PageWindow(**params["window"]), params["tokenizer"], params["max_length"], params["stride"])
 
 
 def cmd_build(args, sources: dict[str, Source], console: Console) -> int:
     try:
         data_dir = datadir.resolve(args.data_dir)
-        page_window = window.from_env()
-    except (datadir.DataDirError, ValueError) as error:
+    except datadir.DataDirError as error:
         console.print(f"[red]{error}")
         return 2
     source = sources[args.source]
-    name = args.name or f"{datetime.now(UTC):%Y%m%d}-p{page_window.first}-{page_window.last}"
-    out_dir = export_dir(data_dir, source, name)
-    path = out_dir / FILE_NAME
-    if path.exists() and not args.force:
-        console.print(f"[red]{path} exists; pick another --name or pass --force")
-        return 2
     conn = store.connect(str(source.db))
-    chosen, skipped = best_layers(source_docs(conn, source, data_dir))
-    if args.limit:
-        chosen = random.Random(args.seed).sample(chosen, min(args.limit, len(chosen)))
-    chosen.sort(key=lambda d: (len(d.id), d.id))
-    meta = doc_meta(conn, source)
-    settings = build.Settings(page_window, args.tokenizer, args.max_length, args.stride)
-    load_tokenizer(args.tokenizer)
-    params = {"window": asdict(page_window), "tokenizer": args.tokenizer, "max_length": args.max_length,
-              "stride": args.stride, "thresholds": asdict(settings.thresholds), "labels": list(LABELS),
-              "layers": "enriched if OCR done, else raw", "limit": args.limit, "seed": args.seed,
-              "git_commit": git_commit()}
-    console.print(f"{len(chosen)} documents, {len(skipped)} skipped, pages {page_window.first} first + "
-                  f"{page_window.last} last -> {path}")
-    out_dir.mkdir(parents=True, exist_ok=True)
-    part = path.with_suffix(".parquet.part")
-    writer = PageWriter(part, {"source": source.name, "name": name, **params})
-    failed: dict[str, str] = {}
-    tasks = [build.BuildTask(source.name, d.id, d.layer, d.pdf, d.labels, *meta.get(d.id, (None, None)), settings)
-             for d in chosen]
+    export = store.get_export(conn, source.name, args.name)
+    if not export:
+        console.print(f"[red]no export {args.name} for {source.name}; run `just export split` first")
+        return 2
+    params = json.loads(export["params"])
+    settings = settings_of(params)
+    version = export["input_version"]
+    todo = store.export_documents(conn, source.name, args.name, "pending")
+    if args.retry_failed:
+        todo += store.export_documents(conn, source.name, args.name, "failed")
+    docs = {d.key: d for d in source_docs(conn, source, data_dir)}
+    metadata = {"source": source.name, "input_version": version, "window": params["window"],
+                "tokenizer": params["tokenizer"], "max_length": params["max_length"], "stride": params["stride"],
+                "thresholds": asdict(settings.thresholds), "labels": list(LABELS), "git_commit": git_commit()}
+    tasks, counts = [], {"built": 0, "reused": 0, "failed": 0}
+    for row in todo:
+        rel = f"{input_dir(source, version)}/{row['id']}.parquet"
+        out = data_dir / rel
+        doc = docs.get((row["id"], row["layer"]))
+        if out.exists():
+            pages, windows = count_windows(out)
+            store.mark_built(conn, source.name, args.name, row["id"], file=rel, sha256=sha256_of(out), pages=pages,
+                             windows=windows)
+            counts["reused"] += 1
+        elif doc is None or doc.pdf is None:
+            store.mark_failed(conn, source.name, args.name, row["id"], "missing_pdf")
+            counts["failed"] += 1
+        else:
+            tasks.append((rel, build.BuildTask(row["id"], row["layer"], doc.pdf, doc.labels, settings, out, metadata)))
+    conn.commit()
+    if tasks:
+        load_tokenizer(settings.tokenizer)
+    console.print(f"{len(todo)} documents to build: {counts['reused']} reused, {len(tasks)} to write -> "
+                  f"{data_dir / input_dir(source, version)}")
+    rel_of = {t.id: rel for rel, t in tasks}
     started = time.monotonic()
     columns = (TextColumn("{task.description}"), BarColumn(), MofNCompleteColumn(), TimeElapsedColumn(),
                TimeRemainingColumn())
     with Progress(*columns, console=console) as progress:
         bar = progress.add_task("build", total=len(tasks))
-        ordered = InOrder([t.id for t in tasks], writer.write)
 
         def done(task: build.BuildTask, result: build.BuildResult) -> None:
             if result.error:
-                failed[task.id] = result.error
-            ordered.put(task.id, result.rows)
+                store.mark_failed(conn, source.name, args.name, task.id, result.error)
+                counts["failed"] += 1
+            else:
+                store.mark_built(conn, source.name, args.name, task.id, file=rel_of[task.id], sha256=result.sha256,
+                                 pages=result.pages, windows=result.windows)
+                counts["built"] += 1
+            conn.commit()
             progress.advance(bar)
 
-        run_tolerant(build.run, tasks, key=lambda t: t.id, workers=args.jobs, on_result=done,
-                     on_crash=lambda t, e: done(t, build.BuildResult([], str(e))))
-    writer.close()
-    part.replace(path)
-    documents = len(tasks) - len(failed)
-    store.record_export(conn, source.name, name, path=str(path.relative_to(data_dir)), params=params,
-                        documents=documents, pages=writer.rows, windows=writer.windows, failed=len(failed),
-                        skipped=len(skipped), size=path.stat().st_size, sha256=sha256_of(path))
+        run_tolerant(build.run, [t for _, t in tasks], key=lambda t: t.id, workers=args.jobs, on_result=done,
+                     on_crash=lambda t, e: done(t, build.BuildResult(error=str(e))))
+    if not store.export_documents(conn, source.name, args.name, "pending"):
+        store.mark_export_built(conn, source.name, args.name)
     conn.commit()
-    console.print(f"{documents} documents, {writer.rows} pages, {writer.windows} windows, {len(failed)} failed, "
-                  f"{path.stat().st_size / 1e6:.1f} MB in {time.monotonic() - started:.0f} s")
+    console.print(f"built {counts['built']}, reused {counts['reused']}, failed {counts['failed']} "
+                  f"in {time.monotonic() - started:.0f} s")
     return 0
 
 
@@ -136,15 +134,24 @@ def cmd_push(args, sources: dict[str, Source], console: Console) -> int:
         console.print(f"[red]{error}")
         return 2
     source = sources[args.source]
-    local = export_dir(data_dir, source, args.name)
-    if not (local / FILE_NAME).exists() or not source.remote:
-        console.print(f"[red]nothing to push: {local / FILE_NAME} missing or no remote for {source.name}")
-        return 2
-    target = remote_dir(source, args.name)
-    subprocess.run(["rclone", "copy", str(local), target, "--include", FILE_NAME, "--s3-no-check-bucket",
-                    "--progress"], check=True)
     conn = store.connect(str(source.db))
+    export = store.get_export(conn, source.name, args.name)
+    built = store.export_documents(conn, source.name, args.name, "built")
+    if not export or not built or not source.remote:
+        console.print(f"[red]nothing to push: export {args.name} missing, not built, or no remote for {source.name}")
+        return 2
+    version = export["input_version"]
+    local, target = data_dir / input_dir(source, version), remote_dir(source, version)
+    with tempfile.NamedTemporaryFile("w", suffix=".txt") as listing:
+        listing.write("".join(f"{Path(r['file']).name}\n" for r in built))
+        listing.flush()
+        command = ["rclone", "copy", str(local), target, "--files-from", listing.name, "--s3-no-check-bucket",
+                   "--transfers", "16", "--progress"]
+        subprocess.run(command + (["--dry-run"] if args.dry_run else []), check=True)
+    if args.dry_run:
+        return 0
     store.mark_export_uploaded(conn, source.name, args.name)
     conn.commit()
-    console.print(f"pushed {local} to {target}")
+    console.print(f"pushed {len(built)} files to {target}; now push the DB (`just {source.name} db-push`) so "
+                  "training sees the split")
     return 0
