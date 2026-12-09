@@ -106,8 +106,8 @@ def record_object(conn: sqlite3.Connection, obj: StoredObject) -> None:
     _upsert(conn, "objects", obj)
 
 
-def finished_ids(conn: sqlite3.Connection, source: str, include_skipped: bool) -> set[str]:
-    statuses = ("done", "skipped") if include_skipped else ("done",)
+def finished_ids(conn: sqlite3.Connection, source: str, include_skipped: bool, include_failed: bool = False) -> set[str]:
+    statuses = ("done",) + (("skipped",) if include_skipped else ()) + (("failed",) if include_failed else ())
     rows = conn.execute(
         f"SELECT id FROM ocr_runs WHERE source = ? AND status IN ({', '.join('?' for _ in statuses)})",
         (source, *statuses),

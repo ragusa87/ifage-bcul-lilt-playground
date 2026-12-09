@@ -43,6 +43,7 @@ def test_finished_ids(conn):
     record_run(conn, Run(source="other", id="4", status="done"))
     assert finished_ids(conn, "sonar", include_skipped=False) == {"1"}
     assert finished_ids(conn, "sonar", include_skipped=True) == {"1", "2"}
+    assert finished_ids(conn, "sonar", include_skipped=True, include_failed=True) == {"1", "2", "3"}
 
 
 def test_init_adds_rotation_columns_to_an_old_table():

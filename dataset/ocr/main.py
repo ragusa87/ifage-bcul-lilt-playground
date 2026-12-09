@@ -51,6 +51,7 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--jobs", type=int, default=1)
     run.add_argument("--min-free-mem", type=parse_size, default=parse_size("2G"))
     run.add_argument("--force", action="store_true")
+    run.add_argument("--retry-failed", action="store_true", help="also redo documents whose last run failed")
     run.add_argument("--dry-run", action="store_true")
     rotations = sub.add_parser("rotations", help="Record rotated pages for done runs that lack them")
     rotations.add_argument("--source", required=True)
@@ -166,7 +167,8 @@ def main(argv: list[str] | None = None) -> int:
             console.print(f"[yellow]skipped {len(missing)}[/yellow], raw or OCR file not found: {', '.join(missing)}")
         return 1 if counts["failed"] else 0
     docs = select(conn, source, filters_from(args))
-    todo = docs if args.force else pending(docs, state.finished_ids(conn, source.name, args.only == "needs-ocr"))
+    todo = docs if args.force else pending(
+        docs, state.finished_ids(conn, source.name, args.only == "needs-ocr", include_failed=not args.retry_failed))
     console.print(f"selected {len(docs)} documents, {len(docs) - len(todo)} already done, {len(todo)} to process")
     if args.dry_run:
         dry_run(console, todo, source, args.mode, args.only, args.jobs)
