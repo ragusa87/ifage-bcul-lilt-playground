@@ -11,3 +11,12 @@ locate source *args:
 # Print where labels were found (SQL views in the source DB), e.g. `just export stats sonar`
 stats source:
     uv run python main.py stats --source {{source}}
+
+# Export pages (IFAGE_FIRST_PAGES + IFAGE_LAST_PAGES) with words, boxes, BIO tags and XLM-R windows to Parquet,
+# e.g. `just export build sonar --limit 50` (smoke) or `just export build sonar --jobs 8`
+build source *args:
+    uv run python main.py build --source {{source}} {{args}}
+
+# Upload an export to the source's remote, e.g. `just export push sonar 20261209-p5-3`
+push source name:
+    uv run python main.py push --source {{source}} --name {{name}}

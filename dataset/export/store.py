@@ -30,6 +30,24 @@ CREATE TABLE IF NOT EXISTS label_locations (
   word_end      INTEGER NOT NULL
 );
 """
+EXPORTS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS exports (
+  source      TEXT NOT NULL,
+  name        TEXT NOT NULL,
+  path        TEXT NOT NULL,
+  params      TEXT NOT NULL,
+  documents   INTEGER NOT NULL,
+  pages       INTEGER NOT NULL,
+  windows     INTEGER NOT NULL,
+  failed      INTEGER NOT NULL,
+  skipped     INTEGER NOT NULL,
+  size        INTEGER NOT NULL,
+  sha256      TEXT NOT NULL,
+  created_at  TEXT NOT NULL,
+  uploaded_at TEXT,
+  PRIMARY KEY (source, name)
+);
+"""
 INDEXES = "CREATE INDEX IF NOT EXISTS label_locations_doc ON label_locations(source, id, layer, field);"
 VIEWS = ("label_first", "label_found", "label_first_page", "label_last_page", "label_window", "label_first_position",
          "label_match_counts")
@@ -46,6 +64,7 @@ def connect(path: str) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=WAL")
     migrate_to_layers(conn)
     conn.executescript(SCHEMA)
+    conn.executescript(EXPORTS_SCHEMA)
     conn.executescript(INDEXES)
     return conn
 
@@ -109,3 +128,13 @@ def prune(conn: sqlite3.Connection, source: str, keep: set[tuple[str, str]]) -> 
     conn.executemany("DELETE FROM label_docs WHERE source = ? AND id = ? AND layer = ?", stale)
     conn.commit()
     return len(stale)
+
+
+def record_export(conn: sqlite3.Connection, source: str, name: str, **values) -> None:
+    columns = ["source", "name", *values, "created_at"]
+    row = [source, name, *(json.dumps(v, sort_keys=True) if isinstance(v, dict) else v for v in values.values()), now()]
+    conn.execute(f"INSERT OR REPLACE INTO exports ({', '.join(columns)}) VALUES ({', '.join('?' * len(row))})", row)
+
+
+def mark_export_uploaded(conn: sqlite3.Connection, source: str, name: str) -> None:
+    conn.execute("UPDATE exports SET uploaded_at = ? WHERE source = ? AND name = ?", (now(), source, name))

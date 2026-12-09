@@ -17,6 +17,7 @@ from rich.progress import (
 )
 from rich.table import Table
 
+import export_cmd
 import stats
 import store
 from labels import Thresholds
@@ -39,6 +40,7 @@ def parser() -> argparse.ArgumentParser:
     loc.add_argument("--force", action="store_true", help="redo documents already located")
     loc.add_argument("--title-threshold", type=float, default=90)
     loc.add_argument("--author-threshold", type=float, default=90)
+    export_cmd.add_parsers(sub, sorted(SOURCES))
     st = sub.add_parser("stats", help="print where labels were found (views in the source DB)")
     st.add_argument("--source", choices=sorted(SOURCES), required=True)
     return p
@@ -158,6 +160,10 @@ def cmd_locate(args, console: Console) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     console = Console()
+    if args.command == "build":
+        return export_cmd.cmd_build(args, SOURCES, console)
+    if args.command == "push":
+        return export_cmd.cmd_push(args, SOURCES, console)
     return {"locate": cmd_locate, "stats": cmd_stats}[args.command](args, console)
 
 

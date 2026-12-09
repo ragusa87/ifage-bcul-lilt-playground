@@ -19,6 +19,11 @@ class Source:
     db: Path
     raw_dir: str
     labels_table: str
+    remote: str | None = None
+
+    @property
+    def data_root(self) -> str:
+        return Path(self.raw_dir).parent.as_posix()
 
     @property
     def meta_sql(self) -> str:
@@ -48,7 +53,7 @@ def load_sources(config: Path = CONFIG, root: Path = ROOT) -> dict[str, Source]:
             continue
         if not IDENTIFIER.match(entry["labels_table"]):
             raise ValueError(f"invalid labels_table for {name}: {entry['labels_table']!r}")
-        sources[name] = Source(name, root / entry["db"], entry["raw_dir"], entry["labels_table"])
+        sources[name] = Source(name, root / entry["db"], entry["raw_dir"], entry["labels_table"], entry.get("remote"))
     return sources
 
 
@@ -97,3 +102,22 @@ def source_docs(conn: sqlite3.Connection, source: Source, data_dir: Path) -> lis
         for layer, pdf, reason in layers_for(row["status"], row["output_path"], raw, data_dir):
             docs.append(Doc(doc_id, labels, pdf, layer, reason))
     return docs
+
+
+def best_layers(docs: list[Doc]) -> tuple[list[Doc], dict[str, str]]:
+    by_id: dict[str, dict[str, Doc]] = {}
+    for doc in docs:
+        by_id.setdefault(doc.id, {})[doc.layer] = doc
+    chosen, skipped = [], {}
+    for doc_id, layers in by_id.items():
+        best = next((layers[name] for name in ("enriched", "raw") if name in layers and layers[name].pdf), None)
+        if best:
+            chosen.append(best)
+        else:
+            skipped[doc_id] = next(d.reason for d in layers.values() if d.reason)
+    return chosen, skipped
+
+
+def doc_meta(conn: sqlite3.Connection, source: Source) -> dict[str, tuple[str | None, str | None]]:
+    rows = conn.execute(f"SELECT id, kind, language FROM {source.labels_table}")
+    return {str(r[0]): (r[1], r[2]) for r in rows}
