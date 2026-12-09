@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-import datadir
+from ifage_common import datadir
 
 
 def test_resolve_accepts_writable_dir(tmp_path):

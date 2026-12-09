@@ -5,6 +5,7 @@ description = "Harvest SONAR (sonar.ch) metadata and swisscovery MARCXML into SQ
 requires-python = ">=3.12"
 dependencies = [
     "flask>=3.0",
+    "ifage-common",
     "pymupdf>=2.2",
     "rich>=13.7",
 ]
@@ -14,6 +15,9 @@ dev = ["pytest>=8.0"]
 
 [tool.uv]
 package = false
+
+[tool.uv.sources]
+ifage-common = { path = "../common", editable = true }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
