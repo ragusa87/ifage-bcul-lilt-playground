@@ -147,11 +147,16 @@ def main(argv: list[str] | None = None) -> int:
     conn = sqlite3.connect(source.db, timeout=30)
     state.init(conn)
     if args.command == "rotations":
-        counts = backfill_rotations(conn, source, on_error=lambda id, exc: console.print(f"[red]failed[/red] {id}: {exc}"))
+        missing = []
+        counts = backfill_rotations(
+            conn, source, on_error=lambda id, exc: console.print(f"[red]failed[/red] {id}: {exc}"), on_missing=missing.append,
+        )
         console.print(
             f"{counts['documents']} documents checked, {counts['rotated_documents']} with rotated pages, "
             f"{counts['rotated_pages']} pages rotated, {counts['failed']} failed"
         )
+        if missing:
+            console.print(f"[yellow]skipped {len(missing)}[/yellow], raw or OCR file not found: {', '.join(missing)}")
         return 1 if counts["failed"] else 0
     docs = select(conn, source, filters_from(args))
     todo = docs if args.force else pending(docs, state.finished_ids(conn, source.name, args.only == "needs-ocr"))

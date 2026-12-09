@@ -5,7 +5,7 @@ import pytest
 
 from analysis import (
     Analysis, analyse, analyse_isolated, classify, count_chars, isolated, needs_ocr, page_rotations,
-    page_rotations_isolated, rotated_pages,
+    rotated_pages, rotation_change, rotation_change_isolated,
 )
 
 
@@ -87,8 +87,12 @@ def test_page_rotations(tmp_path):
     path = tmp_path / "rotated.pdf"
     doc.save(path)
     assert page_rotations(path) == (0, 180)
-    assert page_rotations_isolated(path) == (0, 180)
     assert analyse(path).rotations == (0, 180)
+    doc[0].set_rotation(90)
+    turned = tmp_path / "turned.pdf"
+    doc.save(turned)
+    assert rotation_change(path, turned) == [(1, 90)]
+    assert rotation_change_isolated(path, turned) == [(1, 90)]
 
 
 def test_isolated_turns_a_worker_crash_into_an_error():

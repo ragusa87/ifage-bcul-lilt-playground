@@ -97,5 +97,9 @@ def analyse_isolated(path: Path, min_chars: int = 1) -> Analysis:
     return isolated(analyse, path, min_chars)
 
 
-def page_rotations_isolated(path: Path) -> tuple[int, ...]:
-    return isolated(page_rotations, path)
+def rotation_change(before: Path, after: Path) -> list[tuple[int, int]]:
+    return rotated_pages(page_rotations(before), page_rotations(after))
+
+
+def rotation_change_isolated(before: Path, after: Path) -> list[tuple[int, int]]:
+    return isolated(rotation_change, before, after)

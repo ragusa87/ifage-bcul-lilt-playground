@@ -202,16 +202,22 @@ def test_process_without_fetch_fails_on_missing_raw(source):
 def test_backfill_rotations(source):
     conn = sqlite3.connect(":memory:")
     state.init(conn)
-    for id in ("1", "2", "3"):
+    for id in ("1", "2", "3", "4"):
         state.record_run(conn, state.Run(source="sonar", id=id, status="done", output_path=f"enriched/pdf/{id}.pdf"))
-    angles = {"raw/1.pdf": (0, 0), "enriched/pdf/1.pdf": (0, 270), "raw/2.pdf": (0,), "enriched/pdf/2.pdf": (0,)}
+    for id in ("1", "2", "3"):
+        for path in (source.raw_dir / f"{id}.pdf", source.enriched_dir / f"{id}.pdf"):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+    changes = {"1": [(2, 270)], "2": []}
 
-    def rotations(path):
-        return angles[source.relative(path)]
+    def change(raw, out):
+        return changes[raw.stem]
 
-    errors = []
-    counts = backfill_rotations(conn, source, rotations, on_error=lambda id, exc: errors.append(id))
-    assert counts == {"documents": 2, "rotated_documents": 1, "rotated_pages": 1, "failed": 1}
-    assert errors == ["3"]
+    errors, missing = [], []
+    counts = backfill_rotations(
+        conn, source, change, on_error=lambda id, exc: errors.append(id), on_missing=missing.append,
+    )
+    assert counts == {"documents": 2, "rotated_documents": 1, "rotated_pages": 1, "failed": 1, "missing": 1}
+    assert (errors, missing) == (["3"], ["4"])
     rows = conn.execute("SELECT id, pages_rotated, rotated_pages FROM ocr_runs ORDER BY id").fetchall()
-    assert rows == [("1", 1, "[[2, 270]]"), ("2", 0, "[]"), ("3", None, None)]
+    assert rows == [("1", 1, "[[2, 270]]"), ("2", 0, "[]"), ("3", None, None), ("4", None, None)]

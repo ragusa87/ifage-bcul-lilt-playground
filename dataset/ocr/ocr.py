@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import state
-from analysis import Analysis, analyse_isolated, needs_ocr, page_rotations_isolated, rotated_pages
+from analysis import Analysis, analyse_isolated, needs_ocr, rotated_pages, rotation_change_isolated
 from fetch import download, obtain_raw
 from procs import tree_rss
 from selection import Document, Source
@@ -204,13 +204,19 @@ def finish(record: Run, before: Analysis, tmp: Path, source: Source) -> StoredOb
 def backfill_rotations(
     conn: sqlite3.Connection,
     source: Source,
-    rotations: Callable[[Path], tuple[int, ...]] = page_rotations_isolated,
+    change: Callable[[Path, Path], list[tuple[int, int]]] = rotation_change_isolated,
     on_error: Callable[[str, Exception], None] = lambda id, exc: None,
+    on_missing: Callable[[str], None] = lambda id: None,
 ) -> Counter:
     counts = Counter()
     for id, output_path in state.runs_missing_rotation(conn, source.name):
+        raw, out = source.raw_dir / f"{id}.pdf", source.data_root / output_path
+        if not (raw.exists() and out.exists()):
+            counts["missing"] += 1
+            on_missing(id)
+            continue
         try:
-            rotated = rotated_pages(rotations(source.raw_dir / f"{id}.pdf"), rotations(source.data_root / output_path))
+            rotated = change(raw, out)
         except Exception as exc:
             counts["failed"] += 1
             on_error(id, exc)
