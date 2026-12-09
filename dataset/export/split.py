@@ -77,10 +77,9 @@ def dedup_key(doc: DocInfo) -> str | None:
 
 
 def layout_key(doc: DocInfo) -> str | None:
-    meta = [norm(doc.institution or ""), norm(doc.series or ""), doc.producer or ""]
-    if doc.cluster is None and not any(meta):
+    if doc.cluster is None:
         return None
-    return "|".join([str(doc.cluster), *meta])
+    return "|".join([str(doc.cluster), norm(doc.institution or ""), norm(doc.series or ""), doc.producer or ""])
 
 
 class UnionFind:

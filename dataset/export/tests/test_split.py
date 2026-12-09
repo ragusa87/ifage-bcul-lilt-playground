@@ -43,14 +43,22 @@ def test_groups_join_duplicates_and_shared_layouts():
         DocInfo("1", "Les Oiseaux", "Marie Curie", cluster=0),
         DocInfo("2", "les oiseaux!", "marie curie"),
         DocInfo("3", "Autre", cluster=0),
-        DocInfo("4", "Seul", institution="UNIL", producer="pdftex"),
-        DocInfo("5", "Encore", institution="unil", producer="pdftex"),
+        DocInfo("4", "Seul", institution="UNIL", producer="pdftex", cluster=1),
+        DocInfo("5", "Encore", institution="unil", producer="pdftex", cluster=1),
         DocInfo("6", "Isolé"),
+        DocInfo("7", "Ailleurs", institution="UNIL", producer="pdftex", cluster=2),
     ]
     groups = split.group_ids(docs)
     assert groups["1"] == groups["2"] == groups["3"] == "g1"
     assert groups["4"] == groups["5"] == "g4"
-    assert groups["6"] == "g6"
+    assert groups["6"] == "g6" and groups["7"] == "g7"
+
+
+def test_metadata_alone_does_not_join_unclustered_documents():
+    docs = [DocInfo("1", "A", institution="UNIL", producer="pdftex"),
+            DocInfo("2", "B", institution="UNIL", producer="pdftex")]
+    groups = split.group_ids(docs)
+    assert groups["1"] != groups["2"]
 
 
 def make_corpus(n=2000, group_size=4):
