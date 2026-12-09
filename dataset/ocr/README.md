@@ -43,6 +43,12 @@ Options: `--id`/`--ids-file`, `--language`, `--kind`, `--limit`, `--only needs-o
 `--lang`, `--jobs`, `--min-free-mem`, `--optimize 0-3`, `--force`, `--retry-failed`, `--dry-run`. Done, skipped and failed documents
 are not redone on later runs; `--retry-failed` redoes the failed ones, `--force` redoes everything selected.
 
+`just ocr blacklist <source> --failed [--dry-run]` adds every failed document to the source's `blacklist` table
+(`source`, `id`, `reason`, `detail`, `added_at`); `--id X --reason R` adds single documents. The reason defaults to
+the ocrmypdf exit code: 4 `ocr_output_invalid` (broken streams in the input PDF), 15 `ocr_worker_crashed`. Blacklisted
+documents are never selected again, even with `--force` or `--retry-failed`, and locate records them as
+`skipped` with reason `blacklisted:<reason>`.
+
 Non-born-digital documents run with `--rotate-pages --deskew`. Each done run stores the pages OCRmyPDF turned, found
 by comparing every page's `/Rotate` before and after: `pages_rotated` (count) and `rotated_pages` (JSON
 `[[page, degrees], ...]`, clockwise). Deskew redraws the image without changing `/Rotate`, so it is not counted.

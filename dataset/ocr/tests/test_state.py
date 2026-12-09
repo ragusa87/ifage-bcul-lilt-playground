@@ -3,7 +3,7 @@ import sqlite3
 import pytest
 
 from state import (
-    Run, StoredObject, finished_ids, init, record_object, record_rotation, record_run, runs_missing_rotation,
+    Run, StoredObject, blacklist, blacklisted_ids, failed_runs, failure_reason, finished_ids, init, record_object, record_rotation, record_run, runs_missing_rotation,
 )
 
 
@@ -65,3 +65,25 @@ def test_runs_missing_rotation(conn):
     record_rotation(conn, "sonar", "1", 1, "[[2, 90]]")
     assert runs_missing_rotation(conn, "sonar") == []
     assert conn.execute("SELECT pages_rotated, rotated_pages FROM ocr_runs WHERE id = '1'").fetchone() == (1, "[[2, 90]]")
+
+
+@pytest.mark.parametrize(("error", "reason"), [
+    ("OcrError: ocrmypdf exited with 4: broken stream", "ocr_output_invalid"),
+    ("OcrError: ocrmypdf exited with 15: Traceback", "ocr_worker_crashed"),
+    ("OcrError: ocrmypdf exited with 7: x", "ocr_exit_7"),
+    ("RuntimeError: analyse crashed its worker process", "ocr_failed"),
+    (None, "ocr_failed"),
+])
+def test_failure_reason(error, reason):
+    assert failure_reason(error) == reason
+
+
+def test_blacklist_upserts_per_source(conn):
+    record_run(conn, Run(source="sonar", id="1", status="failed", error="exited with 4"))
+    record_run(conn, Run(source="sonar", id="2", status="done"))
+    assert failed_runs(conn, "sonar") == [("1", "exited with 4")]
+    blacklist(conn, "sonar", [("1", "ocr_output_invalid", "exited with 4")])
+    blacklist(conn, "sonar", [("1", "manual", None)])
+    blacklist(conn, "other", [("9", "manual", None)])
+    assert blacklisted_ids(conn, "sonar") == {"1"}
+    assert conn.execute("SELECT reason FROM blacklist WHERE source = 'sonar'").fetchall() == [("manual",)]

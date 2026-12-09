@@ -1,4 +1,6 @@
+import re
 import sqlite3
+from datetime import UTC, datetime
 from dataclasses import asdict, dataclass, fields
 
 SCHEMA = """
@@ -19,7 +21,12 @@ CREATE TABLE IF NOT EXISTS objects (
   generator TEXT, uploaded_at TEXT,
   PRIMARY KEY (source, id, layer, kind)
 );
+CREATE TABLE IF NOT EXISTS blacklist (
+  source TEXT NOT NULL, id TEXT NOT NULL, reason TEXT NOT NULL, detail TEXT, added_at TEXT NOT NULL,
+  PRIMARY KEY (source, id)
+);
 """
+FAILURE_REASONS = {4: "ocr_output_invalid", 15: "ocr_worker_crashed"}
 ADDED_COLUMNS = {"ocr_runs": {"pages_rotated": "INTEGER", "rotated_pages": "TEXT"}}
 
 
@@ -113,3 +120,28 @@ def finished_ids(conn: sqlite3.Connection, source: str, include_skipped: bool, i
         (source, *statuses),
     )
     return {r[0] for r in rows}
+
+
+def failure_reason(error: str | None) -> str:
+    match = re.search(r"exited with (\d+)", error or "")
+    if match:
+        return FAILURE_REASONS.get(int(match[1]), f"ocr_exit_{match[1]}")
+    return "ocr_failed"
+
+
+def failed_runs(conn: sqlite3.Connection, source: str) -> list[tuple[str, str | None]]:
+    rows = conn.execute("SELECT id, error FROM ocr_runs WHERE source = ? AND status = 'failed' ORDER BY id", (source,))
+    return rows.fetchall()
+
+
+def blacklist(conn: sqlite3.Connection, source: str, entries: list[tuple[str, str, str | None]]) -> None:
+    added_at = datetime.now(UTC).isoformat(timespec="seconds")
+    conn.executemany(
+        "INSERT OR REPLACE INTO blacklist (source, id, reason, detail, added_at) VALUES (?, ?, ?, ?, ?)",
+        [(source, id, reason, detail, added_at) for id, reason, detail in entries],
+    )
+    conn.commit()
+
+
+def blacklisted_ids(conn: sqlite3.Connection, source: str) -> set[str]:
+    return {r[0] for r in conn.execute("SELECT id FROM blacklist WHERE source = ?", (source,))}

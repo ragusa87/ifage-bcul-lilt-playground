@@ -59,6 +59,13 @@ def parser() -> argparse.ArgumentParser:
     rotations.add_argument("--source", required=True)
     rotations.add_argument("--data-dir", default=os.environ.get(datadir.ENV_VAR))
     rotations.add_argument("--force", action="store_true", help="recompute every done run")
+    black = sub.add_parser("blacklist", help="Exclude documents from every later step, with a reason")
+    black.add_argument("--source", required=True)
+    black.add_argument("--data-dir", default=os.environ.get(datadir.ENV_VAR))
+    black.add_argument("--failed", action="store_true", help="every document whose OCR failed")
+    black.add_argument("--id", action="append", default=[], dest="ids")
+    black.add_argument("--reason", help="reason code; default derived from the OCR error")
+    black.add_argument("--dry-run", action="store_true")
     return p
 
 
@@ -147,6 +154,33 @@ def exit_on_sigterm() -> None:
     signal.signal(signal.SIGTERM, signal.default_int_handler)
 
 
+def without_blacklisted(docs: list[Document], excluded: set[str]) -> list[Document]:
+    return [d for d in docs if d.id not in excluded]
+
+
+def blacklist_entries(failed: list[tuple[str, str | None]], ids: list[str], reason: str | None) -> list[tuple]:
+    errors = dict(failed)
+    chosen = list(dict.fromkeys([*errors, *ids]))
+    return [(id, reason or state.failure_reason(errors.get(id)), (errors.get(id) or "")[:300] or None) for id in chosen]
+
+
+def cmd_blacklist(console: Console, conn: sqlite3.Connection, source: str, args) -> int:
+    if not args.failed and not args.ids:
+        console.print("[red]error:[/red] pass --failed and/or --id")
+        return 2
+    if args.ids and not args.failed and not args.reason:
+        console.print("[red]error:[/red] --reason is required with --id")
+        return 2
+    failed = state.failed_runs(conn, source) if args.failed else []
+    entries = blacklist_entries(failed, args.ids, args.reason)
+    reasons = Counter(reason for _, reason, _ in entries)
+    console.print(f"{'would blacklist' if args.dry_run else 'blacklisted'} {len(entries)}: "
+                  + ", ".join(f"{r} {n}" for r, n in reasons.most_common()))
+    if not args.dry_run:
+        state.blacklist(conn, source, entries)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     console = Console()
@@ -161,6 +195,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     conn = sqlite3.connect(source.db, timeout=30)
     state.init(conn)
+    if args.command == "blacklist":
+        return cmd_blacklist(console, conn, source.name, args)
     if args.command == "rotations":
         missing = []
         counts = backfill_rotations(
@@ -176,9 +212,14 @@ def main(argv: list[str] | None = None) -> int:
             console.print(f"[yellow]skipped {len(missing)}[/yellow], raw or OCR file not found: {', '.join(missing)}")
         return 1 if counts["failed"] else 0
     docs = select(conn, source, filters_from(args))
-    todo = docs if args.force else pending(
-        docs, state.finished_ids(conn, source.name, args.only == "needs-ocr", include_failed=not args.retry_failed))
-    console.print(f"selected {len(docs)} documents, {len(docs) - len(todo)} already done, {len(todo)} to process")
+    excluded = state.blacklisted_ids(conn, source.name)
+    allowed = without_blacklisted(docs, excluded)
+    todo = allowed if args.force else pending(
+        allowed, state.finished_ids(conn, source.name, args.only == "needs-ocr", include_failed=not args.retry_failed))
+    console.print(
+        f"selected {len(docs)} documents, {len(docs) - len(allowed)} blacklisted, "
+        f"{len(allowed) - len(todo)} already done, {len(todo)} to process"
+    )
     if args.dry_run:
         dry_run(console, todo, source, args.mode, args.only, args.jobs)
         return 0

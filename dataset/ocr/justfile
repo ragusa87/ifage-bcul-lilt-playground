@@ -27,6 +27,10 @@ rotations source *args:
     tty=$([ -t 1 ] && echo -it || true)
     {{docker}} -v "$data":/data -e IFAGE_DATA_DIR=/data --network none $tty {{image}} rotations --source {{quote(source)}} {{args}}
 
+# Exclude documents from OCR, locate and export with a reason, e.g. `just ocr blacklist sonar --failed --dry-run`
+blacklist source *args:
+    uv run python main.py blacklist --source {{quote(source)}} {{args}}
+
 # Upload a source's OCR output to its remote and mark the objects uploaded, e.g. `just ocr push sonar`
 push source *args:
     #!/usr/bin/env bash

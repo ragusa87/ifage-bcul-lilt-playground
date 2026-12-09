@@ -5,7 +5,7 @@ import signal
 import pytest
 
 import main
-from main import filters_from, outcome_of, parse_size, parser, pending
+from main import blacklist_entries, filters_from, outcome_of, parse_size, parser, pending, without_blacklisted
 from ocr import Outcome
 from selection import Document
 from state import Run
@@ -75,3 +75,22 @@ def test_exit_on_sigterm_raises_keyboard_interrupt():
             os.kill(os.getpid(), signal.SIGTERM)
     finally:
         signal.signal(signal.SIGTERM, previous)
+
+
+def test_without_blacklisted():
+    docs = [Document("1", "u", None), Document("2", "u", None)]
+    assert without_blacklisted(docs, {"2"}) == [docs[0]]
+
+
+def test_blacklist_entries():
+    failed = [("1", "OcrError: ocrmypdf exited with 4: x" * 20), ("2", "OcrError: ocrmypdf exited with 15: y")]
+    entries = blacklist_entries(failed, [], None)
+    assert [(i, r) for i, r, _ in entries] == [("1", "ocr_output_invalid"), ("2", "ocr_worker_crashed")]
+    assert len(entries[0][2]) == 300
+    assert blacklist_entries(failed, ["2", "3"], "manual") == [
+        ("1", "manual", failed[0][1][:300]), ("2", "manual", failed[1][1]), ("3", "manual", None)]
+
+
+def test_parser_blacklist():
+    args = parser().parse_args(["blacklist", "--source", "sonar", "--failed", "--id", "7", "--dry-run"])
+    assert (args.command, args.failed, args.ids, args.dry_run, args.reason) == ("blacklist", True, ["7"], True, None)
