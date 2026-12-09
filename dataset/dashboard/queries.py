@@ -121,3 +121,11 @@ def merge(parts: list[dict[str, Counter]]) -> dict[str, Counter]:
         for key, counts in part.items():
             merged.setdefault(key, Counter()).update(counts)
     return merged
+
+
+def blacklisted_documents(conn: sqlite3.Connection, source: str, limit: int = 500) -> list[dict]:
+    if not has_table(conn, "blacklist"):
+        return []
+    rows = conn.execute(
+        "SELECT id, reason, detail, added_at FROM blacklist WHERE source = ? ORDER BY reason, id LIMIT ?", (source, limit))
+    return [{**dict(r), "source": source} for r in rows]

@@ -42,9 +42,12 @@ def test_rotated_documents_and_failures(tmp_path):
     assert [(f["id"], f["error"], f["source"], f["blacklisted"]) for f in failed] == [
         ("4", "OcrError: boom", "sonar", "ocr_output_invalid")]
     assert queries.blacklist_reasons(conn, "sonar") == Counter(ocr_output_invalid=1)
+    assert [(b["id"], b["reason"], b["detail"]) for b in queries.blacklisted_documents(conn, "sonar")] == [
+        ("4", "ocr_output_invalid", "exited with 4")]
     conn.execute("DROP TABLE blacklist")
     assert queries.failures(conn, "sonar")[0]["blacklisted"] is None
     assert queries.blacklist_reasons(conn, "sonar") == Counter()
+    assert queries.blacklisted_documents(conn, "sonar") == []
 
 
 def test_label_queries(tmp_path):

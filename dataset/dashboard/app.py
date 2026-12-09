@@ -41,7 +41,7 @@ def each_db(sources: list[Source]):
 
 
 def pipeline_data(sources: list[Source]) -> dict:
-    rows, rotated, failed = [], [], []
+    rows, rotated, failed, blacklisted = [], [], [], []
     for source, conn in each_db(sources):
         if conn is None:
             rows.append({"source": source.name, "missing": True})
@@ -52,6 +52,7 @@ def pipeline_data(sources: list[Source]) -> dict:
                      "blacklist": queries.blacklist_reasons(conn, source.name)})
         rotated += queries.rotated_documents(conn, source.name)
         failed += queries.failures(conn, source.name)
+        blacklisted += queries.blacklisted_documents(conn, source.name)
     present = [r for r in rows if not r["missing"]]
     totals = {
         "documents": sum(r["documents"] for r in present),
@@ -61,7 +62,7 @@ def pipeline_data(sources: list[Source]) -> dict:
     }
     rotated.sort(key=lambda r: (-r["pages_rotated"], r["source"], r["id"]))
     failed.sort(key=lambda r: r["finished_at"] or "", reverse=True)
-    return {"rows": rows, "totals": totals, "rotated": rotated, "failures": failed}
+    return {"rows": rows, "totals": totals, "rotated": rotated, "failures": failed, "blacklisted": blacklisted}
 
 
 def source_label_parts(conn, source: str) -> dict:

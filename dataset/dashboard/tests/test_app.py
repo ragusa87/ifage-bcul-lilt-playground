@@ -52,6 +52,8 @@ def test_pipeline_all_sources(client):
     assert "p1 90°, p4 270°" in html
     assert "just ocr rotations" in html
     assert "ocr_output_invalid 2" in html
+    assert "Blacklisted documents (2)" in html
+    assert "Blacklisted documents (1)" in client.get("/?source=sonar").get_data(as_text=True)
 
 
 def test_pipeline_filtered_by_source(client):

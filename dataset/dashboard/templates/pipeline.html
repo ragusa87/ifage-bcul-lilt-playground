@@ -1,5 +1,16 @@
 {% extends "base.html" %}
-{% block title %}Pipeline{% endblock %}
+{% block title %}Pipeline<div class="card">
+  <h2>Blacklisted documents ({{ blacklisted|length }})</h2>
+  {% if blacklisted %}
+  <table>
+    <tr><th>source</th><th>id</th><th>reason</th><th>detail</th><th>added</th></tr>
+    {% for b in blacklisted %}
+    <tr><td>{{ b.source }}</td><td>{{ b.id }}</td><td>{{ b.reason }}</td><td class="error">{{ (b.detail or '')[:300] }}</td><td class="muted">{{ b.added_at }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">Nothing blacklisted.</p>{% endif %}
+</div>
+{% endblock %}
 {% block content %}
 {% set t = totals %}
 <div class="card tiles">
@@ -63,5 +74,16 @@
     {% endfor %}
   </table>
   {% else %}<p class="muted">No failures.</p>{% endif %}
+</div>
+<div class="card">
+  <h2>Blacklisted documents ({{ blacklisted|length }})</h2>
+  {% if blacklisted %}
+  <table>
+    <tr><th>source</th><th>id</th><th>reason</th><th>detail</th><th>added</th></tr>
+    {% for b in blacklisted %}
+    <tr><td>{{ b.source }}</td><td>{{ b.id }}</td><td>{{ b.reason }}</td><td class="error">{{ (b.detail or '')[:300] }}</td><td class="muted">{{ b.added_at }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">Nothing blacklisted.</p>{% endif %}
 </div>
 {% endblock %}
