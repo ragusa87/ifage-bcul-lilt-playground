@@ -3,3 +3,7 @@ default:
 
 test *args:
     uv run pytest {{args}}
+
+# Find every title/author/year match in a source's PDFs, e.g. `just export locate sonar --limit 200 --jobs 2`
+locate source *args:
+    uv run python main.py locate --source {{source}} {{args}}

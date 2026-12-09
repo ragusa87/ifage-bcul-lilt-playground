@@ -1,0 +1,93 @@
+import argparse
+import os
+import random
+import time
+from dataclasses import asdict
+
+from ifage_common import datadir
+from ifage_common.pool import run_tolerant
+from rich.console import Console
+from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeElapsedColumn, TimeRemainingColumn
+
+import store
+from labels import Thresholds
+from sources import SOURCES, sonar_docs
+from worker import Task, run
+
+PARAMS_VERSION = 1
+
+
+def parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description=__doc__)
+    sub = p.add_subparsers(dest="command", required=True)
+    loc = sub.add_parser("locate", help="find every title, author and year match in each PDF")
+    loc.add_argument("--source", choices=sorted(SOURCES), required=True)
+    loc.add_argument("--data-dir", default=os.environ.get(datadir.ENV_VAR))
+    loc.add_argument("--limit", type=int, help="seeded random sample of this many pending documents")
+    loc.add_argument("--seed", type=int, default=42)
+    loc.add_argument("--jobs", type=int, default=2)
+    loc.add_argument("--force", action="store_true", help="redo documents already located")
+    loc.add_argument("--title-threshold", type=float, default=90)
+    loc.add_argument("--author-threshold", type=float, default=90)
+    return p
+
+
+def select(docs, done: set[str], limit: int | None, seed: int, force: bool):
+    todo = [d for d in docs if force or d.id not in done]
+    if limit:
+        todo = random.Random(seed).sample(todo, min(limit, len(todo)))
+    return todo
+
+
+def cmd_locate(args, console: Console) -> int:
+    try:
+        data_dir = datadir.resolve(args.data_dir)
+    except datadir.DataDirError as error:
+        console.print(f"[red]{error}")
+        return 2
+    source = SOURCES[args.source]
+    conn = store.connect(str(source.db))
+    thresholds = Thresholds(title=args.title_threshold, author=args.author_threshold)
+    params = {"version": PARAMS_VERSION, **asdict(thresholds)}
+    todo = select(sonar_docs(conn, source, data_dir), store.located_ids(conn, source.name), args.limit, args.seed,
+                  args.force)
+    ready = [d for d in todo if d.pdf]
+    for doc in todo:
+        if not doc.pdf:
+            store.save(conn, source.name, doc.id, "skipped", reason=doc.reason, layer=doc.layer)
+    conn.commit()
+    console.print(f"{len(todo)} documents selected, {len(ready)} with a PDF, {len(todo) - len(ready)} skipped")
+    layers = {d.id: d.layer for d in ready}
+    counts = {"located": 0, "failed": 0}
+    started = time.monotonic()
+    columns = (TextColumn("{task.description}"), BarColumn(), MofNCompleteColumn(), TimeElapsedColumn(),
+               TimeRemainingColumn())
+    with Progress(*columns, console=console) as progress:
+        bar = progress.add_task("locate", total=len(ready))
+
+        def record(task: Task, status: str, result=None, reason=None):
+            store.save(conn, source.name, task.id, status, reason=reason, pages=result.pages if result else None,
+                       layer=layers[task.id], params=params, locations=result.locations if result else [])
+            counts[status] += 1
+            if sum(counts.values()) % 50 == 0:
+                conn.commit()
+            progress.advance(bar)
+
+        run_tolerant(
+            run, [Task(d.id, d.pdf, d.labels, thresholds) for d in ready], key=lambda t: t.id, workers=args.jobs,
+            on_result=lambda t, r: record(t, "failed" if r.error else "located", r, r.error),
+            on_crash=lambda t, e: record(t, "failed", reason=str(e)),
+        )
+    conn.commit()
+    console.print(f"located {counts['located']}, failed {counts['failed']} in {time.monotonic() - started:.0f} s")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parser().parse_args(argv)
+    console = Console()
+    return {"locate": cmd_locate}[args.command](args, console)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
