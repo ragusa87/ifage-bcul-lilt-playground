@@ -101,3 +101,5 @@ def test_ocr_view_lists_downloaded_pdfs_by_hash(conn):
     )
     rows = [tuple(r) for r in conn.execute("SELECT id, language, kind, recid FROM ocr_documents")]
     assert rows == [("abc", "fre", "Brochures", "1")]
+    labels = conn.execute("SELECT id, kind, language, title IS NOT NULL, year IS NOT NULL FROM label_documents")
+    assert [tuple(r) for r in labels] == [("abc", "Brochures", "fre", 1, 1)]

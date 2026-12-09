@@ -62,6 +62,8 @@ INDEXES = """
 CREATE INDEX IF NOT EXISTS documents_kind ON documents(kind);
 CREATE INDEX IF NOT EXISTS documents_language ON documents(language);
 CREATE INDEX IF NOT EXISTS documents_year ON documents(year);
+CREATE VIEW IF NOT EXISTS label_documents AS
+  SELECT pid AS id, kind_label AS kind, language, title, subtitle, authors, year FROM documents;
 """
 
 DOCUMENT_COLUMNS = (

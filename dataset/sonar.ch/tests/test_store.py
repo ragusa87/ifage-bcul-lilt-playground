@@ -43,6 +43,12 @@ def test_connect_adds_missing_columns(tmp_path):
     assert set(store.DOCUMENT_COLUMNS) <= columns
 
 
+def test_label_documents_view(conn):
+    doc = add(conn)
+    rows = [tuple(r) for r in conn.execute("SELECT id, kind, language, title, authors, year FROM label_documents")]
+    assert rows == [(doc["pid"], doc["kind_label"], doc["language"], doc["title"], json.dumps(doc["authors"]), doc["year"])]
+
+
 def test_upsert_is_idempotent(conn):
     add(conn)
     add(conn, title=[{"mainTitle": [{"value": "Autre"}]}])
