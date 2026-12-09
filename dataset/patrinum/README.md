@@ -102,4 +102,6 @@ just patrinum api-smoke 3          # token check: 3 PDFs, prints no content
    `born_digital = 0` against the OCR classifier.
 6. **Labels and test set**: build title/author/date labels from `documents` (see the MARC → labels table in
    `AGENTS.md`), measure where the title and year first appear in the PDFs, and pick the ~200 hand-checked
-   test documents, split by publisher.
+   test documents (`just export pin patrinum --file ids.txt --note hand-checked`), then
+   `just export split patrinum <name>`. The `split_metadata` view has no `institution` (DLN books have no
+   institution field), so grouping relies on duplicates, layout clusters, publisher series and the PDF producer.

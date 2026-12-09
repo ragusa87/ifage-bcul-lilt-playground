@@ -69,7 +69,12 @@ artifacts move between them as files (JSONL/HF exports, weights) rather than thr
 - Mark every source under NDA `private = true` in `dataset/sources.toml` (a missing key counts as private): its OCR
   runs offline and the dashboard never serves its PDFs.
 - An encrypted Swiss S3 bucket holds the PDFs (stored by hash), frozen dataset exports and the weights.
-- Train/val/test are split by publisher. The test set is the ~200 hand-checked documents.
+- Train/val/test live in the source DB (`exports`, `export_documents`), split by group (same work, layout cluster,
+  institution, series, PDF producer) so near-identical documents never sit on both sides. The ~200 hand-checked
+  documents are pinned to test (`test_pins`). Model-input files hold one document each and never contain the
+  document labels; training reads labels from the DB only to score predictions.
+- Training on a private source, or from weights trained on one, runs only where `IFAGE_SWISS_HOST=1`; such weights
+  go only to the encrypted private remote.
 - Seeds are fixed, versions pinned and datasets versioned.
 
 ## Conventions
@@ -108,8 +113,8 @@ The jury slides are built from `JOURNAL.md`. At the end of every session, add an
 
 | Area      | Recipes                                                                 |
 | --------- | ----------------------------------------------------------------------- |
-| Sync      | `db-pull` `db-push` `pdfs-sync` `dataset-pull` `dataset-push` `weights-pull` `weights-push` |
-| Dataset   | `harvest` `download` `ocr` `extract` `label` `split` `export`           |
-| Training  | `train` `eval` `calibrate`                                              |
+| Sync      | `db-pull` `db-push` `pdfs-sync`                                         |
+| Dataset   | `harvest` `download` `ocr` `extract` `label`                            |
+| Training  | `calibrate`                                                             |
 | Inference | `predict` `compare`                                                     |
 | Infra     | `gpu-up` `gpu-down` `monitor` `check-region`                            |
