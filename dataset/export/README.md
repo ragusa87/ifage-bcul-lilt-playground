@@ -45,22 +45,43 @@ punctuation, ligatures and hyphenated line breaks do not matter. Every match is 
 A label that is not found stays in the data: its words will be tagged `O`, so the model learns not to output a
 field that is not printed.
 
-## build and push (training export)
+## Training export: split, build, push
 
-`just export build sonar [--jobs 8 --name N --limit 50]` writes one Parquet file,
-`$IFAGE_DATA_DIR/<source dir>/export/<name>/pages.parquet` (default name `<date>-p<first>-<last>`):
+An export is a named list of documents in the source DB, each assigned to `train`, `val` or `test`. Its model input is
+one Parquet file per document; the doc-level labels (title, subtitle, authors, year) are never written to those files
+and stay in the DB, where training reads them only to score predictions.
 
-- Pages: `ifage_common.window` (`IFAGE_FIRST_PAGES` first + `IFAGE_LAST_PAGES` last) of the best PDF: the OCR PDF
-  when OCR is done, else the original. Blacklisted documents and documents without a PDF are skipped.
-- One row per page, in document id order: `source, id, layer, kind, language, title, subtitle, authors, year,
-  page, page_count, width, height`, word level `words`, `bboxes` (0-1000), `tags` (BIO), and `windows`, the page
-  tokenized with the LiLT tokenizer (`nielsr/lilt-xlm-roberta-base`, 512 tokens, stride 128):
-  `input_ids`, `bbox` per token (sub-tokens inherit the word box, special tokens `[0,0,0,0]`), `labels`
-  (tag id on a word's first sub-token, `-100` elsewhere) and `word_ids` (`-1` for special tokens).
-- Tags `O, B-/I-TITLE, B-/I-AUTHOR, B-/I-DATE`: every match of `locate`'s rules on the exported pages, title over
-  author over date on overlaps. A label that is not printed leaves its words `O`. No train/val split yet.
-- The Parquet schema metadata (`ifage` key) and the `exports` table in the source DB keep the parameters (window,
-  tokenizer, thresholds, label list, git commit), counts, size and sha256.
+1. `just export split sonar s1 [--strategy group|random --ratios 0.8,0.1,0.1 --test-cap 0.05 --seed 42 --jobs 8
+   --limit 50]` picks the best layer of every usable document (OCR PDF when OCR is done, else the original;
+   blacklisted and PDF-less documents left out), groups them and writes `exports` + `export_documents`.
+2. `just export build sonar s1 [--jobs 8 --retry-failed]` writes the pending documents' files; resumable.
+3. `just export push sonar s1 [--dry-run]` uploads the built files, then `just sonar db-push` publishes the split.
 
-`just export push sonar <name>` copies the file to the source's `remote` from `dataset/sources.toml`
-(`<remote>/<source dir>/export/<name>/`) and sets `exports.uploaded_at`.
+Grouping (`split.py`, `--strategy group`), so near-identical documents never sit on both sides of the split:
+
+- Same work: normalised title + first author; editions and versions of one work share a group.
+- Same layout: the first page's word boxes on a 16×16 occupancy grid plus the page aspect ratio, clustered with
+  HDBSCAN (`--min-cluster-size 10`). Refined by the `split_metadata` view (`institution`, `series`) and the original
+  PDF's creator/producer with versions stripped (`pdftex`, `microsoft word`). Documents in no cluster and without any
+  of these stay alone.
+- Groups are then assigned whole: pinned documents pull their group into `test`; groups larger than `--test-cap` of
+  the test size go to `train`; the rest are split with `StratifiedGroupKFold` (20 folds) on the publication decade.
+- `--strategy random` splits per document with the same ratios: training on both and comparing test scores measures
+  how much the grouping removes leakage.
+
+`just export pin sonar <id>... [--note hand-checked | --file ids.txt | --remove]` fills `test_pins`: those documents
+and their groups always land in `test` of later exports (meant for the ~200 hand-checked documents).
+
+Model-input files: `$IFAGE_DATA_DIR/<source dir>/model-input/<input_version>/<id>.parquet`, on the remote under the
+same path. `input_version` (`p5-3-t512-s128-<hash>`) is derived from the page window, tokenizer, max length and stride,
+so exports with the same parameters (a `group` and a `random` split) share files and `build` reuses them. One row per
+page of the window: `id, layer, page, page_count, width, height`, word level `words`, `bboxes` (0-1000), `tags` (BIO),
+and `windows`, the page tokenized with the LiLT tokenizer (`nielsr/lilt-xlm-roberta-base`, 512 tokens, stride 128):
+`input_ids`, `bbox` per token (sub-tokens inherit the word box, special tokens `[0,0,0,0]`), `labels` (tag id on a
+word's first sub-token, `-100` elsewhere) and `word_ids` (`-1` for special tokens). Tags `O, B-/I-TITLE, B-/I-AUTHOR,
+B-/I-DATE` mark every match of `locate`'s rules, title over author over date on overlaps; a label that is not printed
+leaves its words `O`. The schema metadata (`ifage` key) keeps the window, tokenizer, thresholds, label list and git
+commit.
+
+Tables: `exports` (name, input version, strategy, params, seed, built/uploaded time), `export_documents` (split,
+group, layout cluster, pinned, layer, build status, file, sha256, pages, windows, uploaded time), `test_pins`.
