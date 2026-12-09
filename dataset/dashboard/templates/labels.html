@@ -16,6 +16,13 @@
 </div>
 {% endmacro %}
 {% block content %}
+<div class="card toggle">
+  <span class="muted">PDF</span>
+  {% for value, label in views.items() %}
+  <a href="{{ url_for('labels', source=current, view=value) }}" class="{{ 'on' if value == view }}">{{ label }}</a>
+  {% endfor %}
+  <span class="muted">Compare "OCR PDF" with "Original PDF, OCRed documents only" to see what OCR adds on the same documents.</span>
+</div>
 <div class="card tiles">
   <div class="tile"><div class="muted">Located</div><div class="big">{{ statuses.located }}</div></div>
   <div class="tile"><div class="muted">Skipped (no text layer yet)</div><div class="big">{{ statuses.skipped }}</div></div>

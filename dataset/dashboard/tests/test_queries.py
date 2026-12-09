@@ -52,7 +52,8 @@ def test_rotated_documents_and_failures(tmp_path):
 
 def test_label_queries(tmp_path):
     conn = make_db(tmp_path / "s.db")
-    assert queries.label_statuses(conn, "sonar") == Counter(located=2, skipped=1)
+    assert queries.label_statuses(conn, "sonar") == Counter(located=3, skipped=1)
+    assert queries.label_statuses(conn, "sonar", "enriched") == Counter(located=1)
     assert queries.has_label_views(conn)
     assert queries.found_rates(conn, "sonar")["date"] == Counter(labelled=2, found=1)
     assert queries.histogram(conn, "label_first_page", "page", "sonar") == {"title": Counter({1: 2}), "date": Counter({3: 1})}
@@ -73,3 +74,14 @@ def test_label_views_missing(tmp_path):
 def test_merge():
     merged = queries.merge([{"title": Counter(found=1)}, {"title": Counter(found=2), "date": Counter(found=1)}])
     assert merged == {"title": Counter(found=3), "date": Counter(found=1)}
+
+
+def test_views_compare_original_and_ocr(tmp_path):
+    conn = make_db(tmp_path / "s.db")
+    assert queries.found_rates(conn, "sonar", "raw")["title"] == Counter(labelled=2, found=1)
+    assert queries.found_rates(conn, "sonar", "raw_ocred")["title"] == Counter(labelled=1, found=0)
+    assert queries.found_rates(conn, "sonar", "enriched")["title"] == Counter(labelled=1, found=1)
+    assert queries.window(conn, "sonar", "raw_ocred") == {("all", 1, 0): Counter(found=0, covered=0)}
+    assert queries.heatmap(conn, "sonar", "raw") == {"title": Counter({(1, 5): 1}), "date": Counter({(9, 4): 1})}
+    assert queries.heatmap(conn, "sonar", "enriched") == {"title": Counter({(1, 4): 1})}
+    assert queries.view_filter("raw_ocred", "f.") == (" AND f.layer = ? AND f.has_ocr = ?", ["raw", 1])

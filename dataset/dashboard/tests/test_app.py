@@ -111,7 +111,7 @@ def test_labels_cache_refreshes_when_locate_writes(sources, tmp_path):
     conn.execute("UPDATE label_found SET found = 0 WHERE field = 'title'")
     conn.commit()
     assert labels_data([sources["sonar"]], cache)["found"]["title"]["found"] == 2
-    conn.execute("INSERT INTO label_docs VALUES ('sonar', '5', 'located', 't4')")
+    conn.execute("INSERT INTO label_docs VALUES ('sonar', '5', 'raw', 'located', 't4')")
     conn.commit()
     assert labels_data([sources["sonar"]], cache)["found"]["title"]["found"] == 0
 
@@ -132,3 +132,9 @@ def test_labels_page_outlines_the_configured_window(sources, tmp_path):
     html = client.get("/labels?source=sonar").get_data(as_text=True)
     assert html.count('class="num chosen"') == 4
     assert "first 1 + last 1" in html
+
+
+def test_labels_view_toggle(client):
+    html = client.get("/labels?source=sonar&view=raw_ocred").get_data(as_text=True)
+    assert 'class="on">Original PDF, OCRed documents only' in html
+    assert client.get("/labels?view=nonsense").status_code == 200

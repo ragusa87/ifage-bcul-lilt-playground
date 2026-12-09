@@ -65,31 +65,31 @@ def pipeline_data(sources: list[Source]) -> dict:
     return {"rows": rows, "totals": totals, "rotated": rotated, "failures": failed, "blacklisted": blacklisted}
 
 
-def source_label_parts(conn, source: str) -> dict:
+def source_label_parts(conn, source: str, view: str = queries.DEFAULT_VIEW) -> dict:
     return {
-        "found": queries.found_rates(conn, source),
-        "first_page": queries.histogram(conn, "label_first_page", "page", source),
-        "last_page": queries.histogram(conn, "label_last_page", "from_end", source),
-        "position": queries.histogram(conn, "label_first_position", "band", source),
-        "window": queries.window(conn, source),
-        "heatmap": queries.heatmap(conn, source),
+        "found": queries.found_rates(conn, source, view),
+        "first_page": queries.histogram(conn, "label_first_page", "page", source, view),
+        "last_page": queries.histogram(conn, "label_last_page", "from_end", source, view),
+        "position": queries.histogram(conn, "label_first_position", "band", source, view),
+        "window": queries.window(conn, source, view),
+        "heatmap": queries.heatmap(conn, source, view),
     }
 
 
-def labels_data(sources: list[Source], cache: dict | None = None) -> dict:
+def labels_data(sources: list[Source], cache: dict | None = None, view: str = queries.DEFAULT_VIEW) -> dict:
     cache = {} if cache is None else cache
     parts = {k: [] for k in ("found", "first_page", "last_page", "window", "position", "heatmap")}
     without_views, statuses = [], Counter()
     for source, conn in each_db(sources):
         if conn is None:
             continue
-        statuses += queries.label_statuses(conn, source.name)
+        statuses += queries.label_statuses(conn, source.name, view)
         if not queries.has_label_views(conn):
             without_views.append(source.name)
             continue
-        key = (source.name, queries.label_stamp(conn, source.name))
+        key = (source.name, view, queries.label_stamp(conn, source.name))
         if key not in cache:
-            cache[key] = source_label_parts(conn, source.name)
+            cache[key] = source_label_parts(conn, source.name, view)
         for name, value in cache[key].items():
             parts[name].append(value)
     merged = {k: queries.merge(v) for k, v in parts.items()}
@@ -116,8 +116,11 @@ def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: w
 
     @app.route("/labels")
     def labels():
+        view = request.args.get("view")
+        view = view if view in queries.VIEWS else queries.DEFAULT_VIEW
         return render_template(
-            "labels.html", **labels_data(selected(sources, request.args.get("source")), label_cache),
+            "labels.html", **labels_data(selected(sources, request.args.get("source")), label_cache, view),
+            view=view, views={k: v[0] for k, v in queries.VIEWS.items()},
             first_buckets=FIRST_PAGE_BUCKETS, last_buckets=LAST_PAGE_BUCKETS, bands=BANDS,
             cells=range(queries.HEATMAP_CELLS),
         )

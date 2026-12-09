@@ -67,10 +67,27 @@ def blacklist_reasons(conn: sqlite3.Connection, source: str) -> Counter:
     return Counter(dict(rows.fetchall()))
 
 
-def label_statuses(conn: sqlite3.Connection, source: str) -> Counter:
+VIEWS = {
+    "best": ("Model input (OCR when available)", {"best": 1}),
+    "raw": ("Original PDF", {"layer": "raw"}),
+    "enriched": ("OCR PDF", {"layer": "enriched"}),
+    "raw_ocred": ("Original PDF, OCRed documents only", {"layer": "raw", "has_ocr": 1}),
+}
+DEFAULT_VIEW = "best"
+
+
+def view_filter(view: str, prefix: str = "") -> tuple[str, list]:
+    conditions = VIEWS[view][1]
+    return "".join(f" AND {prefix}{column} = ?" for column in conditions), list(conditions.values())
+
+
+def label_statuses(conn: sqlite3.Connection, source: str, view: str = DEFAULT_VIEW) -> Counter:
     if not has_table(conn, "label_docs"):
         return Counter()
-    rows = conn.execute("SELECT status, COUNT(*) FROM label_docs WHERE source = ? GROUP BY status", (source,))
+    layer = VIEWS[view][1].get("layer")
+    where, params = (" AND layer = ?", [layer]) if layer else ("", [])
+    rows = conn.execute(f"SELECT status, COUNT(*) FROM label_docs WHERE source = ?{where} GROUP BY status",
+                        (source, *params))
     return Counter(dict(rows.fetchall()))
 
 
@@ -80,35 +97,53 @@ def label_stamp(conn: sqlite3.Connection, source: str) -> tuple:
     return tuple(conn.execute("SELECT COUNT(*), MAX(located_at) FROM label_docs WHERE source = ?", (source,)).fetchone())
 
 
+LABEL_VIEWS = ("label_found", "label_first_page", "label_last_page", "label_window", "label_first_position")
+
+
 def has_label_views(conn: sqlite3.Connection) -> bool:
-    return all(has_table(conn, v) for v in ("label_found", "label_first_page", "label_last_page", "label_window",
-                                            "label_first_position"))
+    return all(has_table(conn, v) and {"layer", "best", "has_ocr"} <= columns(conn, v) for v in LABEL_VIEWS)
 
 
-def found_rates(conn: sqlite3.Connection, source: str) -> dict[str, Counter]:
+def found_rates(conn: sqlite3.Connection, source: str, view: str = DEFAULT_VIEW) -> dict[str, Counter]:
+    where, params = view_filter(view)
     rows = conn.execute(
-        "SELECT field, SUM(labelled), SUM(found) FROM label_found WHERE source = ? GROUP BY field", (source,))
+        f"SELECT field, SUM(labelled), SUM(found) FROM label_found WHERE source = ?{where} GROUP BY field",
+        (source, *params))
     return {field: Counter(labelled=labelled or 0, found=found or 0) for field, labelled, found in rows}
 
 
-def histogram(conn: sqlite3.Connection, view: str, column: str, source: str) -> dict[str, Counter]:
+def histogram(
+    conn: sqlite3.Connection, table: str, column: str, source: str, view: str = DEFAULT_VIEW
+) -> dict[str, Counter]:
     result: dict[str, Counter] = {}
-    for field, bucket, docs in conn.execute(f"SELECT field, {column}, docs FROM {view} WHERE source = ?", (source,)):
+    where, params = view_filter(view)
+    rows = conn.execute(f"SELECT field, {column}, docs FROM {table} WHERE source = ?{where}", (source, *params))
+    for field, bucket, docs in rows:
         result.setdefault(field, Counter())[bucket] += docs
     return result
 
 
-def window(conn: sqlite3.Connection, source: str) -> dict[tuple[str, int, int], Counter]:
-    rows = conn.execute("SELECT field, first_n, last_m, found, covered FROM label_window WHERE source = ?", (source,))
-    return {(f, n, m): Counter(found=found or 0, covered=covered or 0) for f, n, m, found, covered in rows}
+def window(conn: sqlite3.Connection, source: str, view: str = DEFAULT_VIEW) -> dict[tuple[str, int, int], Counter]:
+    where, params = view_filter(view)
+    rows = conn.execute(
+        f"SELECT field, first_n, last_m, found, covered FROM label_window WHERE source = ?{where}", (source, *params))
+    result: dict[tuple[str, int, int], Counter] = {}
+    for f, n, m, found, covered in rows:
+        result.setdefault((f, n, m), Counter()).update(found=found or 0, covered=covered or 0)
+    return result
 
 
-def heatmap(conn: sqlite3.Connection, source: str, cells: int = HEATMAP_CELLS) -> dict[str, Counter]:
+def heatmap(
+    conn: sqlite3.Connection, source: str, view: str = DEFAULT_VIEW, cells: int = HEATMAP_CELLS
+) -> dict[str, Counter]:
     if not has_table(conn, "label_locations"):
         return {}
+    where, params = view_filter(view, "f.")
     rows = conn.execute(
-        "SELECT field, MIN((y0 + y1) * ? / 2000, ? - 1), MIN((x0 + x1) * ? / 2000, ? - 1), COUNT(*) "
-        "FROM label_locations WHERE source = ? GROUP BY 1, 2, 3", (cells, cells, cells, cells, source))
+        "SELECT l.field, MIN((l.y0 + l.y1) * ? / 2000, ? - 1), MIN((l.x0 + l.x1) * ? / 2000, ? - 1), COUNT(*) "
+        "FROM label_locations l JOIN label_first f ON f.source = l.source AND f.id = l.id AND f.layer = l.layer "
+        f"AND f.field = l.field WHERE l.source = ?{where} GROUP BY 1, 2, 3",
+        (cells, cells, cells, cells, source, *params))
     result: dict[str, Counter] = {}
     for field, row, col, count in rows:
         result.setdefault(field, Counter())[(row, col)] += count
