@@ -47,3 +47,12 @@ def test_window_coverage(conn):
     assert date[(10, 0)] == (2, 0) and date[(10, 1)] == (2, 1) and date[(15, 1)] == (2, 2)
     every = stats.window(conn, "sonar", "all")
     assert every[(1, 1)] == (3, 1) and every[(3, 1)] == (3, 2) and every[(15, 1)] == (3, 3)
+
+
+def test_views_split_by_layer(conn):
+    rows = conn.execute("SELECT layer, field, page, docs FROM label_first_page ORDER BY layer, field").fetchall()
+    assert [tuple(r) for r in rows] == [("enriched", "title", 3, 1), ("raw", "author", 1, 1), ("raw", "date", 11, 2),
+                                        ("raw", "title", 1, 1)]
+    window = conn.execute(
+        "SELECT layer, found, covered FROM label_window WHERE field = 'title' AND first_n = 1 AND last_m = 0 ORDER BY layer")
+    assert [tuple(r) for r in window] == [("enriched", 1, 0), ("raw", 1, 1)]

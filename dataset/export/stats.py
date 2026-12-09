@@ -29,50 +29,50 @@ FROM label_first GROUP BY source, field, layer, kind, language;
 
 DROP VIEW IF EXISTS label_first_page;
 CREATE VIEW label_first_page AS
-SELECT source, field, MIN(first_page, 11) AS page, COUNT(*) AS docs
-FROM label_first WHERE labelled AND first_page IS NOT NULL GROUP BY source, field, MIN(first_page, 11);
+SELECT source, field, layer, MIN(first_page, 11) AS page, COUNT(*) AS docs
+FROM label_first WHERE labelled AND first_page IS NOT NULL GROUP BY source, field, layer, MIN(first_page, 11);
 
 DROP VIEW IF EXISTS label_last_page;
 CREATE VIEW label_last_page AS
-SELECT source, field, MIN(first_from_end, 6) AS from_end, COUNT(*) AS docs
-FROM label_first WHERE labelled AND first_from_end IS NOT NULL GROUP BY source, field, MIN(first_from_end, 6);
+SELECT source, field, layer, MIN(first_from_end, 6) AS from_end, COUNT(*) AS docs
+FROM label_first WHERE labelled AND first_from_end IS NOT NULL GROUP BY source, field, layer, MIN(first_from_end, 6);
 
 DROP VIEW IF EXISTS label_window;
 CREATE VIEW label_window AS
 WITH firsts(n) AS (VALUES {first}), lasts(m) AS (VALUES {last}),
 per_doc AS (
-  SELECT f.source, f.id, f.field, w.n, w.m, f.labelled, f.first_page IS NOT NULL AS found,
+  SELECT f.source, f.id, f.layer, f.field, w.n, w.m, f.labelled, f.first_page IS NOT NULL AS found,
          (f.first_page <= w.n OR f.first_from_end <= w.m) AS covered
   FROM label_first f CROSS JOIN (SELECT n, m FROM firsts CROSS JOIN lasts) w
 ),
 all_fields AS (
-  SELECT source, id, 'all' AS field, n, m, 1 AS labelled, MAX(found) AS found,
+  SELECT source, id, layer, 'all' AS field, n, m, 1 AS labelled, MAX(found) AS found,
          MIN(CASE WHEN found THEN covered ELSE 1 END) AS covered
-  FROM per_doc WHERE labelled GROUP BY source, id, n, m
+  FROM per_doc WHERE labelled GROUP BY source, id, layer, n, m
 )
-SELECT source, field, n AS first_n, m AS last_m, SUM(labelled) AS labelled, SUM(labelled AND found) AS found,
+SELECT source, field, layer, n AS first_n, m AS last_m, SUM(labelled) AS labelled, SUM(labelled AND found) AS found,
        SUM(labelled AND found AND covered) AS covered
 FROM (SELECT * FROM per_doc UNION ALL SELECT * FROM all_fields)
-GROUP BY source, field, n, m;
+GROUP BY source, field, layer, n, m;
 
 DROP VIEW IF EXISTS label_first_position;
 CREATE VIEW label_first_position AS
 WITH first_box AS (
-  SELECT l.source, l.id, l.field, MIN(l.y0) AS y0
+  SELECT l.source, l.id, l.field, f.layer, MIN(l.y0) AS y0
   FROM label_locations l JOIN label_first f
     ON f.source = l.source AND f.id = l.id AND f.field = l.field AND f.first_page = l.page
   GROUP BY l.source, l.id, l.field
 )
-SELECT source, field, CASE WHEN y0 < 333 THEN 'top' WHEN y0 < 667 THEN 'middle' ELSE 'bottom' END AS band,
+SELECT source, field, layer, CASE WHEN y0 < 333 THEN 'top' WHEN y0 < 667 THEN 'middle' ELSE 'bottom' END AS band,
        COUNT(*) AS docs
-FROM first_box GROUP BY source, field, band;
+FROM first_box GROUP BY source, field, layer, band;
 
 DROP VIEW IF EXISTS label_match_counts;
 CREATE VIEW label_match_counts AS
-SELECT source, field,
+SELECT source, field, layer,
        CASE WHEN matches = 1 THEN '1' WHEN matches = 2 THEN '2' WHEN matches <= 5 THEN '3-5'
             WHEN matches <= 20 THEN '6-20' ELSE '>20' END AS matches, COUNT(*) AS docs
-FROM label_first WHERE labelled AND matches > 0 GROUP BY source, field, 3;
+FROM label_first WHERE labelled AND matches > 0 GROUP BY source, field, layer, 4;
 """
 
 
@@ -89,12 +89,14 @@ def found_rates(conn, source: str, by: str | None = None) -> list[dict]:
 
 def histogram(conn, view: str, column: str, source: str) -> dict[str, dict[int, int]]:
     result: dict[str, dict[int, int]] = {}
-    for field, bucket, docs in conn.execute(f"SELECT field, {column}, docs FROM {view} WHERE source = ?", (source,)):
+    rows = conn.execute(f"SELECT field, {column}, SUM(docs) FROM {view} WHERE source = ? GROUP BY field, {column}", (source,))
+    for field, bucket, docs in rows:
         result.setdefault(field, {})[bucket] = docs
     return result
 
 
 def window(conn, source: str, field: str) -> dict[tuple[int, int], tuple[int, int]]:
     rows = conn.execute(
-        "SELECT first_n, last_m, found, covered FROM label_window WHERE source = ? AND field = ?", (source, field))
+        "SELECT first_n, last_m, SUM(found), SUM(covered) FROM label_window WHERE source = ? AND field = ? "
+        "GROUP BY first_n, last_m", (source, field))
     return {(n, m): (found, covered) for n, m, found, covered in rows}
