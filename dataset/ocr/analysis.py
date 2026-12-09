@@ -15,6 +15,7 @@ class Analysis:
     chars_per_page: tuple[int, ...]
     blank_pages: frozenset[int] = frozenset()
     min_chars: int = 1
+    rotations: tuple[int, ...] = ()
 
     @property
     def pages(self) -> int:
@@ -52,6 +53,10 @@ def classify(chars_per_page: tuple[int, ...] | list[int], min_chars: int = 1) ->
     return "mixed"
 
 
+def rotated_pages(before: tuple[int, ...], after: tuple[int, ...]) -> list[tuple[int, int]]:
+    return [(i, (b - a) % 360) for i, (a, b) in enumerate(zip(before, after), start=1) if a != b]
+
+
 def needs_ocr(classification: str) -> bool:
     return classification != "born_digital"
 
@@ -65,13 +70,19 @@ def is_blank(page: pymupdf.Page) -> bool:
 
 
 def analyse(path: Path, min_chars: int = 1) -> Analysis:
-    chars, blank = [], set()
+    chars, blank, rotations = [], set(), []
     with pymupdf.open(path) as doc:
         for number, page in enumerate(doc, start=1):
             chars.append(count_chars(page.get_text("text")))
+            rotations.append(page.rotation)
             if chars[-1] < min_chars and is_blank(page):
                 blank.add(number)
-    return Analysis(tuple(chars), frozenset(blank), min_chars)
+    return Analysis(tuple(chars), frozenset(blank), min_chars, tuple(rotations))
+
+
+def page_rotations(path: Path) -> tuple[int, ...]:
+    with pymupdf.open(path) as doc:
+        return tuple(page.rotation for page in doc)
 
 
 def isolated(fn: Callable, *args):
@@ -84,3 +95,7 @@ def isolated(fn: Callable, *args):
 
 def analyse_isolated(path: Path, min_chars: int = 1) -> Analysis:
     return isolated(analyse, path, min_chars)
+
+
+def page_rotations_isolated(path: Path) -> tuple[int, ...]:
+    return isolated(page_rotations, path)

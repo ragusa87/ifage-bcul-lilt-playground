@@ -33,12 +33,19 @@ just ocr build
 just ocr run sonar --language fre --limit 20 --dry-run
 just ocr run sonar --language fre --limit 20 --jobs 2
 just ocr run patrinum --dry-run
+just ocr rotations sonar
 just ocr test        # host, no Docker
 just ocr test-slow   # inside the image, offline
 ```
 
 Options: `--id`/`--ids-file`, `--language`, `--kind`, `--limit`, `--only needs-ocr|all`, `--mode skip|redo|force`,
 `--lang`, `--jobs`, `--min-free-mem`, `--force`, `--dry-run`. Finished documents are skipped on later runs.
+
+Non-born-digital documents run with `--rotate-pages --deskew`. Each done run stores the pages OCRmyPDF turned, found
+by comparing every page's `/Rotate` before and after: `pages_rotated` (count) and `rotated_pages` (JSON
+`[[page, degrees], ...]`, clockwise). Deskew redraws the image without changing `/Rotate`, so it is not counted.
+`just ocr rotations <source>` fills both columns for done runs that predate them; it is safe to run during an OCR run
+and again afterwards.
 
 Runs from before the move to `$IFAGE_DATA_DIR` wrote to `dataset/sonar.ch/pdfs` and `dataset/sonar.ch/enriched/pdf`,
 and their `ocr_runs.output_path` is repo-relative. Move those files to `$IFAGE_DATA_DIR/sonar.ch/{pdf,enriched/pdf}`

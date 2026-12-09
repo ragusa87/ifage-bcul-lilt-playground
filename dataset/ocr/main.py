@@ -15,7 +15,7 @@ import datadir
 import state
 from analysis import MODES, analyse_isolated
 from fetch import obtain_raw
-from ocr import Outcome, Settings, process, threads_per_job, tool_versions
+from ocr import Outcome, Settings, backfill_rotations, process, threads_per_job, tool_versions
 from progress import Monitor, Stats, render, summary
 from scheduler import Scheduler
 from selection import Document, Filters, Source, load_source, read_ids_file, select
@@ -50,6 +50,9 @@ def parser() -> argparse.ArgumentParser:
     run.add_argument("--min-free-mem", type=parse_size, default=parse_size("2G"))
     run.add_argument("--force", action="store_true")
     run.add_argument("--dry-run", action="store_true")
+    rotations = sub.add_parser("rotations", help="Record rotated pages for done runs that lack them")
+    rotations.add_argument("--source", required=True)
+    rotations.add_argument("--data-dir", default=os.environ.get(datadir.ENV_VAR))
     return p
 
 
@@ -143,6 +146,13 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     conn = sqlite3.connect(source.db, timeout=30)
     state.init(conn)
+    if args.command == "rotations":
+        counts = backfill_rotations(conn, source, on_error=lambda id, exc: console.print(f"[red]failed[/red] {id}: {exc}"))
+        console.print(
+            f"{counts['documents']} documents checked, {counts['rotated_documents']} with rotated pages, "
+            f"{counts['rotated_pages']} pages rotated, {counts['failed']} failed"
+        )
+        return 1 if counts["failed"] else 0
     docs = select(conn, source, filters_from(args))
     todo = docs if args.force else pending(docs, state.finished_ids(conn, source.name, args.only == "needs-ocr"))
     console.print(f"selected {len(docs)} documents, {len(docs) - len(todo)} already done, {len(todo)} to process")

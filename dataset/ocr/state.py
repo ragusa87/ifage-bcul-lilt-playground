@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS ocr_runs (
   duration_s REAL, cpu_s REAL, peak_rss_mb REAL,
   ocrmypdf_version TEXT, tesseract_version TEXT, args TEXT,
   output_path TEXT, output_sha256 TEXT, error TEXT,
-  started_at TEXT, finished_at TEXT,
+  started_at TEXT, finished_at TEXT, pages_rotated INTEGER, rotated_pages TEXT,
   PRIMARY KEY (source, id)
 );
 CREATE TABLE IF NOT EXISTS objects (
@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS objects (
   PRIMARY KEY (source, id, layer, kind)
 );
 """
+ADDED_COLUMNS = {"ocr_runs": {"pages_rotated": "INTEGER", "rotated_pages": "TEXT"}}
 
 
 @dataclass
@@ -45,6 +46,8 @@ class Run:
     error: str | None = None
     started_at: str | None = None
     finished_at: str | None = None
+    pages_rotated: int | None = None
+    rotated_pages: str | None = None
 
 
 @dataclass
@@ -62,6 +65,28 @@ class StoredObject:
 
 def init(conn: sqlite3.Connection) -> None:
     conn.executescript(SCHEMA)
+    for table, columns in ADDED_COLUMNS.items():
+        existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+        for name, kind in columns.items():
+            if name not in existing:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}")
+    conn.commit()
+
+
+def runs_missing_rotation(conn: sqlite3.Connection, source: str) -> list[tuple[str, str]]:
+    rows = conn.execute(
+        "SELECT id, output_path FROM ocr_runs WHERE source = ? AND status = 'done' AND pages_rotated IS NULL ORDER BY id",
+        (source,),
+    )
+    return rows.fetchall()
+
+
+def record_rotation(conn: sqlite3.Connection, source: str, id: str, pages_rotated: int, rotated_pages: str) -> None:
+    conn.execute(
+        "UPDATE ocr_runs SET pages_rotated = ?, rotated_pages = ? WHERE source = ? AND id = ?",
+        (pages_rotated, rotated_pages, source, id),
+    )
+    conn.commit()
 
 
 def _upsert(conn: sqlite3.Connection, table: str, row) -> None:

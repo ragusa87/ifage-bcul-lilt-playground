@@ -3,7 +3,10 @@ import os
 import pymupdf
 import pytest
 
-from analysis import Analysis, analyse, analyse_isolated, classify, count_chars, isolated, needs_ocr
+from analysis import (
+    Analysis, analyse, analyse_isolated, classify, count_chars, isolated, needs_ocr, page_rotations,
+    page_rotations_isolated, rotated_pages,
+)
 
 
 @pytest.mark.parametrize(
@@ -68,6 +71,24 @@ def test_analyse_synthetic_pdf(tmp_path):
     assert analysis.blank_pages == {2}
     assert analysis.textless_pages == (3,)
     assert analysis.classification == "mixed"
+    assert analysis.rotations == (0, 0, 0)
+
+
+def test_rotated_pages():
+    assert rotated_pages((0, 0, 90, 0), (0, 90, 90, 270)) == [(2, 90), (4, 270)]
+    assert rotated_pages((90,), (0,)) == [(1, 270)]
+    assert rotated_pages((0, 0), (0, 0)) == []
+
+
+def test_page_rotations(tmp_path):
+    doc = pymupdf.open()
+    doc.new_page()
+    doc.new_page().set_rotation(180)
+    path = tmp_path / "rotated.pdf"
+    doc.save(path)
+    assert page_rotations(path) == (0, 180)
+    assert page_rotations_isolated(path) == (0, 180)
+    assert analyse(path).rotations == (0, 180)
 
 
 def test_isolated_turns_a_worker_crash_into_an_error():

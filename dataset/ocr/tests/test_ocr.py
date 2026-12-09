@@ -1,13 +1,17 @@
 import dataclasses
 import json
 import shutil
+import sqlite3
 import sys
 from pathlib import Path
 
 import pymupdf
 import pytest
 
-from ocr import Measure, Settings, build_args, execute, langs_for, process, threads_per_job, tool_versions
+import state
+from ocr import (
+    Measure, Settings, backfill_rotations, build_args, execute, langs_for, process, threads_per_job, tool_versions,
+)
 from selection import Document, Source
 
 
@@ -111,6 +115,21 @@ def test_process_scanned_document(tmp_path, source):
     assert outcome.obj.sha256 == run.output_sha256
     assert outcome.obj.size == out.stat().st_size
     assert json.loads(outcome.obj.generator) == {"langs": "fra", "mode": "skip", "ocrmypdf": "17", "tesseract": "5"}
+    assert (run.pages_rotated, run.rotated_pages) == (0, "[]")
+
+
+def test_process_records_rotated_pages(tmp_path, source):
+    pdf = make_pdf(tmp_path / "src.pdf", [False, False])
+
+    def rotating_ocr(args, on_start):
+        make_pdf(Path(args[-1]), [True, True])
+        doc = pymupdf.open(args[-1])
+        doc[1].set_rotation(90)
+        doc.saveIncr()
+        return Measure(0, 1.0, 1.0, 100.0, "")
+
+    run = process(Document("1", "https://x/1.pdf", "fre"), Settings(source=source), fetch=lambda url: pdf, run=rotating_ocr).run
+    assert (run.status, run.pages_rotated, json.loads(run.rotated_pages)) == ("done", 1, [[2, 90]])
 
 
 def test_process_skips_born_digital(tmp_path, source):
@@ -178,3 +197,21 @@ def test_process_without_fetch_fails_on_missing_raw(source):
     outcome = process(Document("1", "u", "fre"), Settings(source=private), fetch=no_network, run=fake_ocr())
     assert outcome.run.status == "failed"
     assert outcome.run.error.startswith("MissingRawError")
+
+
+def test_backfill_rotations(source):
+    conn = sqlite3.connect(":memory:")
+    state.init(conn)
+    for id in ("1", "2", "3"):
+        state.record_run(conn, state.Run(source="sonar", id=id, status="done", output_path=f"enriched/pdf/{id}.pdf"))
+    angles = {"raw/1.pdf": (0, 0), "enriched/pdf/1.pdf": (0, 270), "raw/2.pdf": (0,), "enriched/pdf/2.pdf": (0,)}
+
+    def rotations(path):
+        return angles[source.relative(path)]
+
+    errors = []
+    counts = backfill_rotations(conn, source, rotations, on_error=lambda id, exc: errors.append(id))
+    assert counts == {"documents": 2, "rotated_documents": 1, "rotated_pages": 1, "failed": 1}
+    assert errors == ["3"]
+    rows = conn.execute("SELECT id, pages_rotated, rotated_pages FROM ocr_runs ORDER BY id").fetchall()
+    assert rows == [("1", 1, "[[2, 270]]"), ("2", 0, "[]"), ("3", None, None)]

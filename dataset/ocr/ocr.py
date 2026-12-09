@@ -1,15 +1,18 @@
 import hashlib
 import json
 import os
+import sqlite3
 import subprocess
 import tempfile
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from analysis import Analysis, analyse_isolated, needs_ocr
+import state
+from analysis import Analysis, analyse_isolated, needs_ocr, page_rotations_isolated, rotated_pages
 from fetch import download, obtain_raw
 from procs import tree_rss
 from selection import Document, Source
@@ -175,6 +178,9 @@ def finish(record: Run, before: Analysis, tmp: Path, source: Source) -> StoredOb
     record.status = "done"
     record.pages_ocred = before.pages_to_ocr(record.mode)
     record.chars_after = after.chars
+    rotated = rotated_pages(before.rotations, after.rotations)
+    record.pages_rotated = len(rotated)
+    record.rotated_pages = json.dumps(rotated)
     record.output_path = source.relative(out)
     record.output_sha256 = sha256_of(out)
     generator = {
@@ -193,3 +199,24 @@ def finish(record: Run, before: Analysis, tmp: Path, source: Source) -> StoredOb
         size=out.stat().st_size,
         generator=json.dumps(generator, sort_keys=True),
     )
+
+
+def backfill_rotations(
+    conn: sqlite3.Connection,
+    source: Source,
+    rotations: Callable[[Path], tuple[int, ...]] = page_rotations_isolated,
+    on_error: Callable[[str, Exception], None] = lambda id, exc: None,
+) -> Counter:
+    counts = Counter()
+    for id, output_path in state.runs_missing_rotation(conn, source.name):
+        try:
+            rotated = rotated_pages(rotations(source.raw_dir / f"{id}.pdf"), rotations(source.data_root / output_path))
+        except Exception as exc:
+            counts["failed"] += 1
+            on_error(id, exc)
+            continue
+        state.record_rotation(conn, source.name, id, len(rotated), json.dumps(rotated))
+        counts["documents"] += 1
+        counts["rotated_documents"] += bool(rotated)
+        counts["rotated_pages"] += len(rotated)
+    return counts
