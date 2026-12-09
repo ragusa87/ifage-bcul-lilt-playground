@@ -61,6 +61,11 @@ artifacts move between them as files (JSONL/HF exports, weights) rather than thr
 ## Storage and reproducibility
 
 - SQLite, keyed by PDF hash, is the source of truth. It is edited locally and replicated to S3.
+- Each source (SONAR, Patrinum, ...) has its own DB, listed in `dataset/sources.toml`. Keep their schemas aligned:
+  a pipeline step (OCR, locate, ...) owns its tables and creates or migrates them identically in every source DB,
+  and source-specific columns are mapped through a view with shared column names (`ocr_documents`,
+  `label_documents`) rather than special-cased in the step. When a source cannot provide something, say so in
+  its README instead of diverging silently.
 - An encrypted Swiss S3 bucket holds the PDFs (stored by hash), frozen dataset exports and the weights.
 - Train/val/test are split by publisher. The test set is the ~200 hand-checked documents.
 - Seeds are fixed, versions pinned and datasets versioned.
