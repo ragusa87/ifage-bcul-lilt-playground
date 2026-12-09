@@ -3,7 +3,17 @@ name = "export"
 version = "0.1.0"
 description = "Locate labels in source PDFs and export words, boxes and BIO tags for LiLT"
 requires-python = ">=3.12"
-dependencies = ["ifage-common", "pymupdf>=1.25", "pyarrow>=18", "rapidfuzz>=3.9", "rich>=13.7", "sentencepiece>=0.2", "transformers>=4.46,<5"]
+dependencies = [
+    "ifage-common",
+    "pymupdf>=1.25",
+    "pyarrow>=18",
+    "rapidfuzz>=3.9",
+    "rich>=13.7",
+    "sentencepiece>=0.2",
+    "transformers>=4.46,<5",
+    "scikit-learn>=1.5",
+    "numpy>=2",
+]
 
 [dependency-groups]
 dev = ["pytest>=8.0"]
