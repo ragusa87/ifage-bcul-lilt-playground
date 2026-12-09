@@ -55,6 +55,7 @@ just patrinum harvest --max-pages 2   # smoke run, 200 records
 just patrinum harvest                 # ~149 pages, ~12 min at 5 s per request
 just patrinum stats
 just patrinum test
+just patrinum api-smoke 3          # token check: 3 PDFs, prints no content
 ```
 
 ## Next steps

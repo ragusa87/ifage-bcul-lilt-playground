@@ -34,3 +34,8 @@ db-pull:
     rclone copyto "{{db_remote}}" patrinum.db.part --progress
     rm -f patrinum.db-wal patrinum.db-shm
     mv patrinum.db.part patrinum.db
+
+# Check the TIND API token: search DNLBooks, list files and download N PDFs into $IFAGE_DATA_DIR/patrinum/pdf;
+# prints status codes, field names, sizes and page counts only
+api-smoke n="3":
+    uv run --no-project --with pymupdf python -I api_smoke.py {{n}}
