@@ -39,7 +39,12 @@ def test_rotated_documents_and_failures(tmp_path):
     rotated = queries.rotated_documents(conn, "sonar")
     assert [(d["id"], d["pages_rotated"], d["rotated_pages"]) for d in rotated] == [("1", 2, [[1, 90], [4, 270]])]
     failed = queries.failures(conn, "sonar")
-    assert [(f["id"], f["error"], f["source"]) for f in failed] == [("4", "OcrError: boom", "sonar")]
+    assert [(f["id"], f["error"], f["source"], f["blacklisted"]) for f in failed] == [
+        ("4", "OcrError: boom", "sonar", "ocr_output_invalid")]
+    assert queries.blacklist_reasons(conn, "sonar") == Counter(ocr_output_invalid=1)
+    conn.execute("DROP TABLE blacklist")
+    assert queries.failures(conn, "sonar")[0]["blacklisted"] is None
+    assert queries.blacklist_reasons(conn, "sonar") == Counter()
 
 
 def test_label_queries(tmp_path):

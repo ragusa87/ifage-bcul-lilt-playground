@@ -51,10 +51,20 @@ def rotated_documents(conn: sqlite3.Connection, source: str, limit: int = 200) -
 def failures(conn: sqlite3.Connection, source: str, limit: int = 200) -> list[dict]:
     if not has_table(conn, "ocr_runs"):
         return []
+    blacklisted = has_table(conn, "blacklist")
+    reason = "b.reason" if blacklisted else "NULL"
+    join = "LEFT JOIN blacklist b ON b.source = r.source AND b.id = r.id " if blacklisted else ""
     rows = conn.execute(
-        "SELECT id, classification, pages, error, finished_at FROM ocr_runs WHERE source = ? AND status = 'failed' "
-        "ORDER BY finished_at DESC, id LIMIT ?", (source, limit))
+        f"SELECT r.id, r.classification, r.pages, r.error, r.finished_at, {reason} AS blacklisted FROM ocr_runs r "
+        f"{join}WHERE r.source = ? AND r.status = 'failed' ORDER BY r.finished_at DESC, r.id LIMIT ?", (source, limit))
     return [{**dict(r), "source": source} for r in rows]
+
+
+def blacklist_reasons(conn: sqlite3.Connection, source: str) -> Counter:
+    if not has_table(conn, "blacklist"):
+        return Counter()
+    rows = conn.execute("SELECT reason, COUNT(*) FROM blacklist WHERE source = ? GROUP BY reason", (source,))
+    return Counter(dict(rows.fetchall()))
 
 
 def label_statuses(conn: sqlite3.Connection, source: str) -> Counter:

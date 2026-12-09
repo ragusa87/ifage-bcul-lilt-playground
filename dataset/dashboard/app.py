@@ -48,13 +48,14 @@ def pipeline_data(sources: list[Source]) -> dict:
             continue
         summary = queries.ocr_summary(conn, source.name, source.table)
         rows.append({"source": source.name, "missing": False, **summary,
-                     "labels": queries.label_statuses(conn, source.name)})
+                     "labels": queries.label_statuses(conn, source.name),
+                     "blacklist": queries.blacklist_reasons(conn, source.name)})
         rotated += queries.rotated_documents(conn, source.name)
         failed += queries.failures(conn, source.name)
     present = [r for r in rows if not r["missing"]]
     totals = {
         "documents": sum(r["documents"] for r in present),
-        **{k: sum((r[k] for r in present), Counter()) for k in ("statuses", "classes", "labels")},
+        **{k: sum((r[k] for r in present), Counter()) for k in ("statuses", "classes", "labels", "blacklist")},
         **{k: sum(r[k] for r in present) for k in ("pages", "pages_ocred", "rotated_documents", "rotated_pages",
                                                    "rotation_unknown", "duration_s")},
     }

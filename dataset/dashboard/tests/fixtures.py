@@ -7,6 +7,7 @@ CREATE TABLE documents (pid TEXT PRIMARY KEY);
 CREATE TABLE ocr_runs (source TEXT, id TEXT, status TEXT, classification TEXT, pages INTEGER, pages_ocred INTEGER,
   duration_s REAL, error TEXT, finished_at TEXT, pages_rotated INTEGER, rotated_pages TEXT);
 CREATE TABLE label_docs (source TEXT, id TEXT, status TEXT, located_at TEXT);
+CREATE TABLE blacklist (source TEXT, id TEXT, reason TEXT);
 CREATE TABLE label_locations (source TEXT, id TEXT, field TEXT, x0 INTEGER, y0 INTEGER, x1 INTEGER, y1 INTEGER);
 """
 
@@ -30,6 +31,7 @@ def make_db(path: Path, source: str = "sonar", views: bool = True) -> sqlite3.Co
         (source, "3", "done", "mixed", 5, 5, 10.0, None, "2026-12-09T03:00:00+00:00", None, None),
         (source, "4", "failed", "scanned", 8, None, 1.0, "OcrError: boom", "2026-12-09T04:00:00+00:00", None, None),
     ])
+    conn.execute("INSERT INTO blacklist VALUES (?, '4', 'ocr_output_invalid')", (source,))
     conn.executemany("INSERT INTO label_docs VALUES (?, ?, ?, ?)",
                      [(source, "1", "located", "t1"), (source, "2", "located", "t2"), (source, "4", "skipped", "t3")])
     conn.executemany("INSERT INTO label_locations VALUES (?, ?, ?, ?, ?, ?, ?)", [

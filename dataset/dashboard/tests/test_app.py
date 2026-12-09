@@ -51,6 +51,7 @@ def test_pipeline_all_sources(client):
     assert html.count("OcrError: boom") == 2
     assert "p1 90°, p4 270°" in html
     assert "just ocr rotations" in html
+    assert "ocr_output_invalid 2" in html
 
 
 def test_pipeline_filtered_by_source(client):

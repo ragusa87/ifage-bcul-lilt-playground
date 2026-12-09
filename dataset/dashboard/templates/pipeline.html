@@ -7,6 +7,7 @@
   <div class="tile"><div class="muted">OCR done / skipped</div><div class="big">{{ t.statuses.done }} / {{ t.statuses.skipped }}</div></div>
   <div class="tile"><div class="muted">OCR pending</div><div class="big">{{ t.statuses.pending }}</div></div>
   <div class="tile"><div class="muted">OCR failed</div><div class="big {{ 'bad' if t.statuses.failed }}">{{ t.statuses.failed }}</div></div>
+  <div class="tile"><div class="muted">Blacklisted</div><div class="big">{{ t.blacklist.values()|sum }}</div>{% for reason, n in t.blacklist.most_common() %}<div class="muted">{{ reason }} {{ n }}</div>{% endfor %}</div>
   <div class="tile"><div class="muted">Pages OCRed</div><div class="big">{{ t.pages_ocred }}</div><div class="muted">of {{ t.pages }} analysed</div></div>
   <div class="tile"><div class="muted">Rotated pages</div><div class="big">{{ t.rotated_pages }}</div><div class="muted">in {{ t.rotated_documents }} documents</div></div>
   <div class="tile"><div class="muted">Labels located</div><div class="big">{{ t.labels.located }}</div><div class="muted">{{ t.labels.failed }} failed</div></div>
@@ -15,18 +16,18 @@
 <div class="card">
   <h2>Per source</h2>
   <table>
-    <tr><th>source</th><th class="num">documents</th><th class="num">done</th><th class="num">skipped</th><th class="num">failed</th><th class="num">pending</th>
+    <tr><th>source</th><th class="num">documents</th><th class="num">done</th><th class="num">skipped</th><th class="num">failed</th><th class="num">blacklisted</th><th class="num">pending</th>
       <th class="num">born digital</th><th class="num">mixed</th><th class="num">scanned</th>
       <th class="num">pages</th><th class="num">pages OCRed</th><th class="num">OCR hours</th>
       <th class="num">rotated docs</th><th class="num">rotated pages</th><th class="num">rotation not checked</th>
       <th class="num">located</th><th class="num">label skipped</th><th class="num">label failed</th></tr>
     {% for r in rows %}
       {% if r.missing %}
-        <tr><td><a href="{{ url_for('pipeline', source=r.source) }}">{{ r.source }}</a></td><td colspan="17" class="muted">no DB yet</td></tr>
+        <tr><td><a href="{{ url_for('pipeline', source=r.source) }}">{{ r.source }}</a></td><td colspan="18" class="muted">no DB yet</td></tr>
       {% else %}
         <tr><td><a href="{{ url_for('pipeline', source=r.source) }}">{{ r.source }}</a></td>
           <td class="num">{{ r.documents }}</td><td class="num">{{ r.statuses.done }}</td><td class="num">{{ r.statuses.skipped }}</td>
-          <td class="num {{ 'bad' if r.statuses.failed }}">{{ r.statuses.failed }}</td><td class="num">{{ r.statuses.pending }}</td>
+          <td class="num {{ 'bad' if r.statuses.failed }}">{{ r.statuses.failed }}</td><td class="num">{{ r.blacklist.values()|sum }}</td><td class="num">{{ r.statuses.pending }}</td>
           <td class="num">{{ r.classes.born_digital }}</td><td class="num">{{ r.classes.mixed }}</td><td class="num">{{ r.classes.scanned }}</td>
           <td class="num">{{ r.pages }}</td><td class="num">{{ r.pages_ocred }}</td><td class="num">{{ '%.1f' % (r.duration_s / 3600) }}</td>
           <td class="num">{{ r.rotated_documents }}</td><td class="num">{{ r.rotated_pages }}</td><td class="num">{{ r.rotation_unknown }}</td>
@@ -55,9 +56,9 @@
   <h2>OCR failures ({{ failures|length }})</h2>
   {% if failures %}
   <table>
-    <tr><th>source</th><th>id</th><th>class</th><th class="num">pages</th><th>error</th><th>finished</th></tr>
+    <tr><th>source</th><th>id</th><th>class</th><th class="num">pages</th><th>blacklisted</th><th>error</th><th>finished</th></tr>
     {% for f in failures %}
-    <tr><td>{{ f.source }}</td><td>{{ f.id }}</td><td>{{ f.classification or '' }}</td><td class="num">{{ f.pages or '' }}</td>
+    <tr><td>{{ f.source }}</td><td>{{ f.id }}</td><td>{{ f.classification or '' }}</td><td class="num">{{ f.pages or '' }}</td><td>{{ f.blacklisted or '' }}</td>
       <td class="error">{{ (f.error or '')[:400] }}</td><td class="muted">{{ f.finished_at or '' }}</td></tr>
     {% endfor %}
   </table>
