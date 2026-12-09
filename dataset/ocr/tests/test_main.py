@@ -1,4 +1,6 @@
 import argparse
+import os
+import signal
 
 import pytest
 
@@ -62,3 +64,13 @@ def test_main_requires_source_db(tmp_path, monkeypatch):
 def test_parser_rotations():
     args = parser().parse_args(["rotations", "--source", "sonar", "--data-dir", "/data"])
     assert (args.command, args.source, args.data_dir) == ("rotations", "sonar", "/data")
+
+
+def test_exit_on_sigterm_raises_keyboard_interrupt():
+    previous = signal.getsignal(signal.SIGTERM)
+    try:
+        main.exit_on_sigterm()
+        with pytest.raises(KeyboardInterrupt):
+            os.kill(os.getpid(), signal.SIGTERM)
+    finally:
+        signal.signal(signal.SIGTERM, previous)

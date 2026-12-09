@@ -1,6 +1,7 @@
 import argparse
 import os
 import re
+import signal
 import sqlite3
 import time
 from collections import Counter
@@ -133,6 +134,10 @@ def run_ocr(console: Console, conn: sqlite3.Connection, docs: list[Document], se
     return stats
 
 
+def exit_on_sigterm() -> None:
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     console = Console()
@@ -180,4 +185,5 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
+    exit_on_sigterm()
     raise SystemExit(main())
