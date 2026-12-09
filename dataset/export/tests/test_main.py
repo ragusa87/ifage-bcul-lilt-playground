@@ -34,3 +34,16 @@ def test_stats_runs_on_located_docs(tmp_path, monkeypatch, capsys):
     assert main.main(["stats", "--source", "sonar"]) == 0
     out = capsys.readouterr().out
     assert "Labels found in the PDF" in out and "first N + last M" in out
+
+
+def test_locate_never_leaves_a_write_transaction_open(tmp_path, monkeypatch):
+    seen = []
+    real_save = main.store.save
+
+    def spy(conn, *args, **kwargs):
+        seen.append(conn.in_transaction)
+        real_save(conn, *args, **kwargs)
+
+    monkeypatch.setattr(main.store, "save", spy)
+    test_locate_end_to_end(tmp_path, monkeypatch)
+    assert seen and not any(seen)

@@ -135,9 +135,8 @@ def cmd_locate(args, console: Console) -> int:
         def record(task: Task, status: str, result=None, reason=None):
             store.save(conn, source.name, task.id, status, reason=reason, pages=result.pages if result else None,
                        layer=layers[task.id], params=params, locations=result.locations if result else [])
+            conn.commit()
             counts[status] += 1
-            if sum(counts.values()) % 50 == 0:
-                conn.commit()
             progress.advance(bar)
 
         run_tolerant(
