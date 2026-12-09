@@ -105,3 +105,10 @@ def test_random_order_does_not_change_groups():
     shuffled = docs[:]
     random.Random(0).shuffle(shuffled)
     assert split.group_ids(docs) == split.group_ids(shuffled)
+
+
+def test_sparse_strata_fall_back_to_greedy():
+    groups = {str(i): f"g{i}" for i in range(50)}
+    strata = {str(i): split.decade(1900 + 10 * i) for i in range(50)}
+    result = split.assign(groups, strata, set(), Ratios(), seed=1)
+    assert Counter(result.values()) == {"train": 40, "val": 5, "test": 5}

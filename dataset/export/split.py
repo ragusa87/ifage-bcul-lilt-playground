@@ -1,7 +1,7 @@
 import random
 import re
 import warnings
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
@@ -143,7 +143,8 @@ def _fold_split(ids: list[str], groups: dict[str, str], strata: dict[str, str], 
     folds = 20
     counts = {"test": round(ratios.test * folds), "val": round(ratios.val * folds)}
     distinct = len({groups[d] for d in ids})
-    if distinct < folds or len({strata[d] for d in ids}) < 2:
+    largest_stratum = max(Counter(strata[d] for d in ids).values())
+    if distinct < folds or largest_stratum < folds or len({strata[d] for d in ids}) < 2:
         return _greedy_split(ids, groups, ratios, seed)
     from sklearn.model_selection import StratifiedGroupKFold
 
