@@ -213,10 +213,16 @@ def test_backfill_rotations(source):
     def change(raw, out):
         return changes[raw.stem]
 
-    errors, missing = [], []
+    errors, missing, totals = [], [], []
+
+    def progress(rows):
+        totals.append(len(rows))
+        return rows
+
     counts = backfill_rotations(
-        conn, source, change, on_error=lambda id, exc: errors.append(id), on_missing=missing.append,
+        conn, source, change, on_error=lambda id, exc: errors.append(id), on_missing=missing.append, progress=progress,
     )
+    assert totals == [4]
     assert counts == {"documents": 2, "rotated_documents": 1, "rotated_pages": 1, "failed": 1, "missing": 1}
     assert (errors, missing) == (["3"], ["4"])
     rows = conn.execute("SELECT id, pages_rotated, rotated_pages FROM ocr_runs ORDER BY id").fetchall()

@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import time
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -207,9 +207,10 @@ def backfill_rotations(
     change: Callable[[Path, Path], list[tuple[int, int]]] = rotation_change_isolated,
     on_error: Callable[[str, Exception], None] = lambda id, exc: None,
     on_missing: Callable[[str], None] = lambda id: None,
+    progress: Callable[[list], Iterable] = lambda rows: rows,
 ) -> Counter:
     counts = Counter()
-    for id, output_path in state.runs_missing_rotation(conn, source.name):
+    for id, output_path in progress(state.runs_missing_rotation(conn, source.name)):
         raw, out = source.raw_dir / f"{id}.pdf", source.data_root / output_path
         if not (raw.exists() and out.exists()):
             counts["missing"] += 1

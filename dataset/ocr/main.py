@@ -9,6 +9,7 @@ from pathlib import Path
 
 from rich.console import Console
 from rich.live import Live
+from rich.progress import track
 from rich.table import Table
 
 import datadir
@@ -150,6 +151,7 @@ def main(argv: list[str] | None = None) -> int:
         missing = []
         counts = backfill_rotations(
             conn, source, on_error=lambda id, exc: console.print(f"[red]failed[/red] {id}: {exc}"), on_missing=missing.append,
+            progress=lambda rows: track(rows, description="rotations", console=console),
         )
         console.print(
             f"{counts['documents']} documents checked, {counts['rotated_documents']} with rotated pages, "
