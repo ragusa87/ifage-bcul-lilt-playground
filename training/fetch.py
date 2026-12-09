@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import rclone
-from config import SourceConfig, db_path
+from config import ROOT, SourceConfig, db_path
 from privacy import require_swiss
 
 
@@ -32,6 +32,19 @@ def pull_db(source: SourceConfig, root: Path, runner: rclone.Runner = rclone.run
     runner(["copyto", source.db_remote, str(part)])
     for suffix in ("-wal", "-shm"):
         target.with_name(target.name + suffix).unlink(missing_ok=True)
+    part.replace(target)
+    return target
+
+
+def copy_local_db(source: SourceConfig, root: Path, repo: Path = ROOT) -> Path:
+    if not source.db or not (repo / source.db).exists():
+        raise FileNotFoundError(f"no local DB for {source.name}")
+    target = db_path(root, source)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    part = target.with_name(target.name + ".part")
+    part.unlink(missing_ok=True)
+    with sqlite3.connect(repo / source.db) as conn:
+        conn.execute("VACUUM INTO ?", (str(part),))
     part.replace(target)
     return target
 

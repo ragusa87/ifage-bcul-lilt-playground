@@ -16,6 +16,8 @@ def parser(sources: list[str]) -> argparse.ArgumentParser:
     d = sub.add_parser("data-pull", help="download a source DB and the model-input files of one export")
     d.add_argument("source", choices=sources)
     d.add_argument("export")
+    c = sub.add_parser("db-local", help="snapshot the repo's source DB instead of pulling it (machine that built it)")
+    c.add_argument("source", choices=sources)
     t = sub.add_parser("train", help="fine-tune LiLT on an export's train split, keep the best checkpoint on val")
     t.add_argument("run")
     t.add_argument("--source", choices=sources, required=True)
@@ -50,6 +52,11 @@ def cmd_data_pull(args, sources, root, console: Console) -> int:
     return 0
 
 
+def cmd_db_local(args, sources, root, console: Console) -> int:
+    console.print(f"copied to {fetch.copy_local_db(sources[args.source], root)}")
+    return 0
+
+
 def cmd_train(args, sources, root, console: Console) -> int:
     cfg = train.TrainConfig(args.run, args.source, args.export, args.init, args.epochs, args.lr, args.batch_size,
                             args.grad_accum, args.max_steps, seed=args.seed, workers=args.workers)
@@ -78,7 +85,7 @@ def cmd_weights_pull(args, sources, root, console: Console) -> int:
     return 0
 
 
-COMMANDS = {"data-pull": cmd_data_pull, "train": cmd_train, "eval": cmd_eval, "weights-push": cmd_weights_push, "weights-pull": cmd_weights_pull}
+COMMANDS = {"data-pull": cmd_data_pull, "db-local": cmd_db_local, "train": cmd_train, "eval": cmd_eval, "weights-push": cmd_weights_push, "weights-pull": cmd_weights_pull}
 
 
 def main(argv: list[str] | None = None) -> int:

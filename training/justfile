@@ -8,6 +8,10 @@ test *args:
 data-pull source export:
     uv run python main.py data-pull {{source}} {{export}}
 
+# Snapshot the repo's source DB into the training folder instead of pulling it, e.g. `just training db-local sonar`
+db-local source:
+    uv run python main.py db-local {{source}}
+
 # Fine-tune LiLT on an export, e.g. `just training train stage1 --source sonar --export s1` or, from stage 1,
 # `just training train stage2 --source patrinum --export p1 --init stage1`
 train run *args:

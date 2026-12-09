@@ -91,3 +91,11 @@ def test_pull_rejects_private_run_found_on_public_remote(tmp_path):
 
     with pytest.raises(RuntimeError):
         weights.pull("s2", tmp_path, False, fake)
+
+
+def test_copy_local_db_snapshots_repo_db(tmp_path):
+    repo = tmp_path / "repo"
+    make_db(repo.mkdir() or repo / "s.db").commit()
+    source = SourceConfig("sonar", "sonar.ch", None, None, "label_documents", False, "s.db")
+    copied = fetch.copy_local_db(source, tmp_path / "data", repo)
+    assert sqlite3.connect(copied).execute("SELECT input_version FROM exports").fetchone() == ("v1",)
