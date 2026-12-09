@@ -100,8 +100,8 @@ def cmd_stats(args, console: Console) -> int:
     return 0
 
 
-def select(docs, done: set[str], limit: int | None, seed: int, force: bool):
-    todo = [d for d in docs if force or d.id not in done]
+def select(docs, done: set[tuple[str, str]], limit: int | None, seed: int, force: bool):
+    todo = [d for d in docs if force or d.key not in done]
     if limit:
         todo = random.Random(seed).sample(todo, min(limit, len(todo)))
     return todo
@@ -122,10 +122,10 @@ def cmd_locate(args, console: Console) -> int:
     ready = [d for d in todo if d.pdf]
     for doc in todo:
         if not doc.pdf:
-            store.save(conn, source.name, doc.id, "skipped", reason=doc.reason, layer=doc.layer)
+            store.save(conn, source.name, doc.id, "skipped", layer=doc.layer, reason=doc.reason)
+            conn.commit()
     conn.commit()
-    console.print(f"{len(todo)} documents selected, {len(ready)} with a PDF, {len(todo) - len(ready)} skipped")
-    layers = {d.id: d.layer for d in ready}
+    console.print(f"{len(todo)} document layers selected, {len(ready)} with a PDF, {len(todo) - len(ready)} skipped")
     counts = {"located": 0, "failed": 0}
     started = time.monotonic()
     columns = (TextColumn("{task.description}"), BarColumn(), MofNCompleteColumn(), TimeElapsedColumn(),
@@ -134,14 +134,16 @@ def cmd_locate(args, console: Console) -> int:
         bar = progress.add_task("locate", total=len(ready))
 
         def record(task: Task, status: str, result=None, reason=None):
-            store.save(conn, source.name, task.id, status, reason=reason, pages=result.pages if result else None,
-                       layer=layers[task.id], params=params, locations=result.locations if result else [])
+            store.save(conn, source.name, task.id, status, layer=task.layer, reason=reason,
+                       pages=result.pages if result else None, params=params,
+                       locations=result.locations if result else [])
             conn.commit()
             counts[status] += 1
             progress.advance(bar)
 
         run_tolerant(
-            run, [Task(d.id, d.pdf, d.labels, thresholds) for d in ready], key=lambda t: t.id, workers=args.jobs,
+            run, [Task(d.id, d.layer, d.pdf, d.labels, thresholds) for d in ready], key=lambda t: f"{t.id}/{t.layer}",
+            workers=args.jobs,
             on_result=lambda t, r: record(t, "failed" if r.error else "located", r, r.error),
             on_crash=lambda t, e: record(t, "failed", reason=str(e)),
         )

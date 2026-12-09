@@ -1,4 +1,5 @@
 import json
+import sqlite3
 
 import store
 from labels import Location
@@ -9,10 +10,35 @@ def test_save_replaces_locations_and_tracks_located():
     loc = Location("title", "title", 2, 0, 3, 95.0, (1, 2, 3, 4))
     store.save(conn, "sonar", "1", "located", pages=10, layer="raw", params={"v": 1}, locations=[loc, loc])
     store.save(conn, "sonar", "1", "located", pages=10, layer="raw", params={"v": 1}, locations=[loc])
-    store.save(conn, "sonar", "2", "skipped", reason="ocr_pending")
+    store.save(conn, "sonar", "2", "skipped", layer="enriched", reason="ocr_pending")
+    store.save(conn, "sonar", "1", "located", pages=10, layer="enriched", params={"v": 1}, locations=[loc])
     rows = conn.execute("SELECT * FROM label_locations").fetchall()
-    assert len(rows) == 1
+    assert len(rows) == 2
     assert (rows[0]["page"], rows[0]["page_from_end"], rows[0]["x1"]) == (2, 9, 3)
-    assert store.located_ids(conn, "sonar") == {"1"}
-    doc = conn.execute("SELECT * FROM label_docs WHERE id = '1'").fetchone()
+    assert store.located_ids(conn, "sonar") == {("1", "raw"), ("1", "enriched")}
+    doc = conn.execute("SELECT * FROM label_docs WHERE id = '1' AND layer = 'raw'").fetchone()
     assert json.loads(doc["params"]) == {"v": 1}
+
+
+def test_connect_migrates_single_layer_tables(tmp_path):
+    path = tmp_path / "old.db"
+    conn = sqlite3.connect(path)
+    conn.executescript("""
+    CREATE TABLE label_docs (source TEXT NOT NULL, id TEXT NOT NULL, status TEXT NOT NULL, reason TEXT, pages INTEGER,
+      layer TEXT, params TEXT, located_at TEXT NOT NULL, PRIMARY KEY (source, id));
+    CREATE TABLE label_locations (source TEXT NOT NULL, id TEXT NOT NULL, field TEXT NOT NULL, target TEXT NOT NULL,
+      page INTEGER NOT NULL, page_from_end INTEGER NOT NULL, x0 INTEGER NOT NULL, y0 INTEGER NOT NULL,
+      x1 INTEGER NOT NULL, y1 INTEGER NOT NULL, score REAL NOT NULL, word_start INTEGER NOT NULL, word_end INTEGER NOT NULL);
+    CREATE VIEW label_first AS SELECT * FROM label_docs;
+    INSERT INTO label_docs VALUES ('sonar', '1', 'located', NULL, 3, 'raw', NULL, 't'),
+                                  ('sonar', '2', 'skipped', 'ocr_pending', NULL, NULL, NULL, 't');
+    INSERT INTO label_locations VALUES ('sonar', '1', 'title', 'title', 1, 3, 0, 0, 1, 1, 99.0, 0, 2);
+    """)
+    conn.close()
+    conn = store.connect(str(path))
+    rows = conn.execute("SELECT id, layer, status FROM label_docs ORDER BY id").fetchall()
+    assert [tuple(r) for r in rows] == [("1", "raw", "located"), ("2", "enriched", "skipped")]
+    assert [tuple(r) for r in conn.execute("SELECT id, layer, field FROM label_locations")] == [("1", "raw", "title")]
+    assert store.primary_key(conn, "label_docs") == ["source", "id", "layer"]
+    assert conn.execute("SELECT name FROM sqlite_master WHERE type = 'view'").fetchall() == []
+    store.connect(str(path))

@@ -56,3 +56,17 @@ def test_views_split_by_layer(conn):
     window = conn.execute(
         "SELECT layer, found, covered FROM label_window WHERE field = 'title' AND first_n = 1 AND last_m = 0 ORDER BY layer")
     assert [tuple(r) for r in window] == [("enriched", 1, 0), ("raw", 1, 1)]
+
+
+def test_best_prefers_the_ocr_layer(conn):
+    conn.execute("INSERT INTO documents (pid, title, authors, year, kind_label, language) VALUES ('9', 'T', '[]', NULL, 'book', 'fre')")
+    store.save(conn, "sonar", "9", "located", pages=4, layer="raw", locations=[])
+    store.save(conn, "sonar", "9", "located", pages=4, layer="enriched", locations=[loc("title", 2)])
+    stats.ensure_views(conn, sonar(":memory:").meta_sql)
+    rows = conn.execute("SELECT layer, has_ocr, best, first_page FROM label_first WHERE id = '9' AND field = 'title' ORDER BY layer")
+    assert [tuple(r) for r in rows] == [("enriched", 1, 1, 2), ("raw", 1, 0, None)]
+    assert tuple(conn.execute("SELECT has_ocr, best FROM label_first WHERE id = '1' AND field = 'title'").fetchone()) == (0, 1)
+    title = {r["field"]: (r["labelled"], r["found"]) for r in stats.found_rates(conn, "sonar")}["title"]
+    assert title == (4, 3)
+    by_layer = {(r["field"], r["layer"]): r["found"] for r in stats.found_rates(conn, "sonar", "layer")}
+    assert by_layer[("title", "raw")] == 1 and by_layer[("title", "enriched")] == 2

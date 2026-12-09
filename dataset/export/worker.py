@@ -9,6 +9,7 @@ from labels import Labels, Location, Thresholds, locate
 @dataclass(frozen=True)
 class Task:
     id: str
+    layer: str
     pdf: Path
     labels: Labels
     thresholds: Thresholds

@@ -33,8 +33,12 @@ class Doc:
     id: str
     labels: Labels
     pdf: Path | None
-    layer: str | None
+    layer: str
     reason: str | None
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return self.id, self.layer
 
 
 def load_sources(config: Path = CONFIG, root: Path = ROOT) -> dict[str, Source]:
@@ -48,14 +52,16 @@ def load_sources(config: Path = CONFIG, root: Path = ROOT) -> dict[str, Source]:
     return sources
 
 
-def resolve_pdf(ocr_status: str | None, output_path: str | None, raw: Path, data_dir: Path):
+def layers_for(ocr_status: str | None, output_path: str | None, raw: Path, data_dir: Path) -> list[tuple]:
+    entries = [("raw", raw, None) if raw.exists() else ("raw", None, "missing_pdf")]
+    if ocr_status == "skipped":
+        return entries
     if ocr_status == "done" and output_path:
-        path, layer = data_dir / output_path, "enriched"
-    elif ocr_status == "skipped":
-        path, layer = raw, "raw"
+        enriched = data_dir / output_path
+        entries.append(("enriched", enriched, None) if enriched.exists() else ("enriched", None, "missing_pdf"))
     else:
-        return None, None, "ocr_failed" if ocr_status == "failed" else "ocr_pending"
-    return (path, layer, None) if path.exists() else (None, layer, "missing_pdf")
+        entries.append(("enriched", None, "ocr_failed" if ocr_status == "failed" else "ocr_pending"))
+    return entries
 
 
 def has_table(conn: sqlite3.Connection, name: str) -> bool:
@@ -83,10 +89,11 @@ def source_docs(conn: sqlite3.Connection, source: Source, data_dir: Path) -> lis
     docs = []
     for row in conn.execute(sql, params):
         labels = Labels(row["title"], row["subtitle"], tuple(json.loads(row["authors"] or "[]")), row["year"])
+        doc_id = str(row["id"])
         if row["blacklisted"]:
-            docs.append(Doc(str(row["id"]), labels, None, None, f"blacklisted:{row['blacklisted']}"))
+            docs.append(Doc(doc_id, labels, None, "raw", f"blacklisted:{row['blacklisted']}"))
             continue
-        raw = data_dir / source.raw_dir / f"{row['id']}.pdf"
-        pdf, layer, reason = resolve_pdf(row["status"], row["output_path"], raw, data_dir)
-        docs.append(Doc(str(row["id"]), labels, pdf, layer, reason))
+        raw = data_dir / source.raw_dir / f"{doc_id}.pdf"
+        for layer, pdf, reason in layers_for(row["status"], row["output_path"], raw, data_dir):
+            docs.append(Doc(doc_id, labels, pdf, layer, reason))
     return docs
