@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Pipeline{% endblock %}
+{% block content %}
+{% set t = totals %}
+<div class="card tiles">
+  <div class="tile"><div class="muted">Documents</div><div class="big">{{ t.documents }}</div></div>
+  <div class="tile"><div class="muted">OCR done / skipped</div><div class="big">{{ t.statuses.done }} / {{ t.statuses.skipped }}</div></div>
+  <div class="tile"><div class="muted">OCR pending</div><div class="big">{{ t.statuses.pending }}</div></div>
+  <div class="tile"><div class="muted">OCR failed</div><div class="big {{ 'bad' if t.statuses.failed }}">{{ t.statuses.failed }}</div></div>
+  <div class="tile"><div class="muted">Pages OCRed</div><div class="big">{{ t.pages_ocred }}</div><div class="muted">of {{ t.pages }} analysed</div></div>
+  <div class="tile"><div class="muted">Rotated pages</div><div class="big">{{ t.rotated_pages }}</div><div class="muted">in {{ t.rotated_documents }} documents</div></div>
+  <div class="tile"><div class="muted">Labels located</div><div class="big">{{ t.labels.located }}</div><div class="muted">{{ t.labels.failed }} failed</div></div>
+</div>
+
+<div class="card">
+  <h2>Per source</h2>
+  <table>
+    <tr><th>source</th><th class="num">documents</th><th class="num">done</th><th class="num">skipped</th><th class="num">failed</th><th class="num">pending</th>
+      <th class="num">born digital</th><th class="num">mixed</th><th class="num">scanned</th>
+      <th class="num">pages</th><th class="num">pages OCRed</th><th class="num">OCR hours</th>
+      <th class="num">rotated docs</th><th class="num">rotated pages</th><th class="num">rotation not checked</th>
+      <th class="num">located</th><th class="num">label skipped</th><th class="num">label failed</th></tr>
+    {% for r in rows %}
+      {% if r.missing %}
+        <tr><td><a href="{{ url_for('pipeline', source=r.source) }}">{{ r.source }}</a></td><td colspan="17" class="muted">no DB yet</td></tr>
+      {% else %}
+        <tr><td><a href="{{ url_for('pipeline', source=r.source) }}">{{ r.source }}</a></td>
+          <td class="num">{{ r.documents }}</td><td class="num">{{ r.statuses.done }}</td><td class="num">{{ r.statuses.skipped }}</td>
+          <td class="num {{ 'bad' if r.statuses.failed }}">{{ r.statuses.failed }}</td><td class="num">{{ r.statuses.pending }}</td>
+          <td class="num">{{ r.classes.born_digital }}</td><td class="num">{{ r.classes.mixed }}</td><td class="num">{{ r.classes.scanned }}</td>
+          <td class="num">{{ r.pages }}</td><td class="num">{{ r.pages_ocred }}</td><td class="num">{{ '%.1f' % (r.duration_s / 3600) }}</td>
+          <td class="num">{{ r.rotated_documents }}</td><td class="num">{{ r.rotated_pages }}</td><td class="num">{{ r.rotation_unknown }}</td>
+          <td class="num">{{ r.labels.located }}</td><td class="num">{{ r.labels.skipped }}</td><td class="num">{{ r.labels.failed }}</td></tr>
+      {% endif %}
+    {% endfor %}
+  </table>
+  {% if t.rotation_unknown %}<p class="muted">Rotation not checked: done before rotations were recorded; run <code>just ocr rotations &lt;source&gt;</code>.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Rotated documents ({{ rotated|length }})</h2>
+  {% if rotated %}
+  <table>
+    <tr><th>source</th><th>id</th><th>class</th><th class="num">pages</th><th class="num">rotated</th><th>pages and angles</th>{% if data_dir %}<th>PDF</th>{% endif %}</tr>
+    {% for d in rotated %}
+    <tr><td>{{ d.source }}</td><td>{{ d.id }}</td><td>{{ d.classification }}</td><td class="num">{{ d.pages }}</td><td class="num">{{ d.pages_rotated }}</td>
+      <td>{% for page, angle in d.rotated_pages[:12] %}p{{ page }} {{ angle }}°{{ ', ' if not loop.last }}{% endfor %}{% if d.rotated_pages|length > 12 %} …{% endif %}</td>
+      {% if data_dir %}<td><a href="{{ url_for('pdf', source=d.source, layer='raw', doc_id=d.id) }}" target="_blank">original</a> · <a href="{{ url_for('pdf', source=d.source, layer='enriched', doc_id=d.id) }}" target="_blank">OCR</a></td>{% endif %}</tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No rotated pages recorded.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>OCR failures ({{ failures|length }})</h2>
+  {% if failures %}
+  <table>
+    <tr><th>source</th><th>id</th><th>class</th><th class="num">pages</th><th>error</th><th>finished</th></tr>
+    {% for f in failures %}
+    <tr><td>{{ f.source }}</td><td>{{ f.id }}</td><td>{{ f.classification or '' }}</td><td class="num">{{ f.pages or '' }}</td>
+      <td class="error">{{ (f.error or '')[:400] }}</td><td class="muted">{{ f.finished_at or '' }}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No failures.</p>{% endif %}
+</div>
+{% endblock %}

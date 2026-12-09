@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Pipeline{% endblock %}</title>
+<style>
+:root { --fg: #1d1d1f; --muted: #6b6b70; --line: #e3e3e8; --bg: #fafafa; --card: #fff; --accent: #2a6fdb; --bad: #c0392b; }
+* { box-sizing: border-box; }
+body { font: 14px/1.45 system-ui, sans-serif; color: var(--fg); background: var(--bg); margin: 0; }
+header { background: var(--card); border-bottom: 1px solid var(--line); padding: 10px 20px; display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+header a { color: var(--fg); text-decoration: none; font-weight: 600; }
+header a.active { color: var(--accent); }
+header form { margin-left: auto; }
+main { padding: 20px; max-width: 1400px; margin: 0 auto; }
+a { color: var(--accent); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 16px; overflow-x: auto; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.tile .big { font-size: 26px; font-weight: 600; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; color: var(--muted); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.total td { font-weight: 600; }
+.muted { color: var(--muted); }
+.bad { color: var(--bad); }
+.bar { background: var(--accent); height: 8px; border-radius: 4px; min-width: 1px; }
+.error { max-width: 600px; white-space: pre-wrap; word-break: break-word; font-size: 12px; }
+.heat { border-collapse: separate; border-spacing: 1px; width: auto; }
+.heat td { width: 26px; height: 34px; padding: 0; border: 0; font-size: 10px; text-align: center; color: var(--muted); }
+h2 { font-size: 16px; margin: 0 0 10px; }
+</style>
+</head>
+<body>
+<header>
+  <a href="{{ url_for('pipeline', source=current) }}" class="{{ 'active' if request.endpoint == 'pipeline' }}">Pipeline</a>
+  <a href="{{ url_for('labels', source=current) }}" class="{{ 'active' if request.endpoint == 'labels' }}">Label locations</a>
+  <form method="get">
+    <label class="muted">Source
+      <select name="source" onchange="this.form.submit()">
+        <option value="" {{ 'selected' if not current }}>All sources</option>
+        {% for name in sources %}<option value="{{ name }}" {{ 'selected' if current == name }}>{{ name }}</option>{% endfor %}
+      </select>
+    </label>
+  </form>
+</header>
+<main>{% block content %}{% endblock %}</main>
+</body>
+</html>

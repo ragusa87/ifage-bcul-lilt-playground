@@ -1,0 +1,14 @@
+# dashboard
+
+Cross-source pipeline dashboard on http://127.0.0.1:5001 (`just dashboard serve`). It reads every source in
+`dataset/sources.toml`, opens each source DB read-only and only queries the tables shared by all sources, so a new
+source shows up without code changes. The source selector in the header filters every page; "All sources" sums them.
+
+| Page | Reads | Shows |
+| --- | --- | --- |
+| Pipeline (`/`) | `<table>` from `sources.toml`, `ocr_runs`, `label_docs` | OCR status per source (pending = documents without a run), born-digital / mixed / scanned, pages OCRed, OCR hours, rotated documents with pages and angles, runs not yet checked for rotation, OCR failures with their error, locate status |
+| Label locations (`/labels`) | `label_*` views from `just export stats <source>`, `label_locations` | found rate per field, first match page, match closest to the end, vertical band, first N + last M coverage, heatmap of match box centres on a 10x10 page grid |
+
+A source without a DB shows "no DB yet"; one without the stats views is listed with the command to create them.
+Label stats are cached per source until `label_docs` changes (a new locate run), since the views take ~20 s on SONAR.
+With `$IFAGE_DATA_DIR` set, rotated documents link to their original and OCR PDFs, served locally only.

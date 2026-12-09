@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Label locations{% endblock %}
+{% macro hist_table(title, hist, buckets) %}
+<div class="card">
+  <h2>{{ title }}</h2>
+  <table>
+    <tr><th></th>{% for f in fields %}<th colspan="2">{{ f }}</th>{% endfor %}</tr>
+    {% for b, label in buckets %}
+    <tr><td>{{ label }}</td>
+      {% for f in fields %}
+        {% set counts = hist.get(f, {}) %}{% set total = counts.values()|sum %}{% set n = counts.get(b, 0) %}
+        <td class="num">{{ pct(n, total) }}</td><td style="width:80px"><div class="bar" style="width:{{ (100 * n / total) if total else 0 }}%"></div></td>
+      {% endfor %}</tr>
+    {% endfor %}
+  </table>
+</div>
+{% endmacro %}
+{% block content %}
+<div class="card tiles">
+  <div class="tile"><div class="muted">Located</div><div class="big">{{ statuses.located }}</div></div>
+  <div class="tile"><div class="muted">Skipped (no text layer yet)</div><div class="big">{{ statuses.skipped }}</div></div>
+  <div class="tile"><div class="muted">Failed</div><div class="big {{ 'bad' if statuses.failed }}">{{ statuses.failed }}</div></div>
+</div>
+{% if without_views %}<div class="card muted">No stats views yet for {{ without_views|join(', ') }}: run <code>just export stats &lt;source&gt;</code>.</div>{% endif %}
+
+<div class="card">
+  <h2>Labels found in the PDF</h2>
+  <table>
+    <tr><th>field</th><th class="num">labelled</th><th class="num">found</th><th class="num">rate</th><th></th></tr>
+    {% for f in fields %}{% set c = found.get(f, {}) %}
+    <tr><td>{{ f }}</td><td class="num">{{ c.labelled or 0 }}</td><td class="num">{{ c.found or 0 }}</td><td class="num">{{ pct(c.found or 0, c.labelled or 0) }}</td>
+      <td style="width:200px"><div class="bar" style="width:{{ (100 * c.found / c.labelled) if c.labelled else 0 }}%"></div></td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="grid">
+  {{ hist_table("First match page (% of found)", first_page, first_buckets) }}
+  {{ hist_table("Match closest to the end (% of found)", last_page, last_buckets) }}
+  {{ hist_table("Vertical position of the first match (% of found)", position, bands) }}
+</div>
+
+{% if window %}
+<div class="card">
+  <h2>All found labels covered by the first N + last M pages</h2>
+  <table>
+    <tr><th>first N</th>{% for m in last_m %}<th class="num">+ last {{ m }}</th>{% endfor %}</tr>
+    {% for n in first_n %}
+    <tr><td>{{ n }}</td>{% for m in last_m %}{% set c = window.get((n, m), {}) %}<td class="num">{{ pct(c.covered or 0, c.found or 0) }}</td>{% endfor %}</tr>
+    {% endfor %}
+  </table>
+</div>
+{% endif %}
+
+<div class="card">
+  <h2>Where matches sit on the page (all matches, box centre, page scaled to 0-1000)</h2>
+  <div class="grid">
+    {% for f in fields %}{% set counts = heatmap.get(f, {}) %}
+    <div>
+      <div class="muted">{{ f }} · {{ counts.values()|sum }} matches</div>
+      <table class="heat">
+        {% for row in cells %}<tr>
+          {% for col in cells %}{% set n = counts.get((row, col), 0) %}
+          <td title="{{ n }}" style="background: rgba(42, 111, 219, {{ '%.3f' % ((n / heat_max) ** 0.5 if heat_max else 0) }})"></td>
+          {% endfor %}</tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

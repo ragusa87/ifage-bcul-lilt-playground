@@ -1,0 +1,9 @@
+default:
+    @just --list
+
+# Start the pipeline dashboard on http://127.0.0.1:5001 (all sources from dataset/sources.toml)
+serve *args:
+    uv run python app.py {{args}}
+
+test *args:
+    uv run pytest {{args}}

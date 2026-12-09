@@ -2,3 +2,4 @@
 .env.local
 dataset/*/enriched/
 mnt/
+__pycache__/

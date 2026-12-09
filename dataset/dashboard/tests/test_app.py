@@ -1,0 +1,90 @@
+import sqlite3
+
+import pytest
+
+from app import create_app, labels_data
+from sources import CONFIG, connect, load_sources
+from tests.fixtures import make_db, write_config
+
+
+@pytest.fixture
+def sources(tmp_path):
+    make_db(tmp_path / "sonar.db", "sonar").close()
+    make_db(tmp_path / "other.db", "other", views=False).close()
+    config = write_config(tmp_path / "sources.toml",
+                          {"sonar": "sonar.db", "other": "other.db", "patrinum": "missing.db"})
+    return load_sources(config, tmp_path)
+
+
+@pytest.fixture
+def client(sources, tmp_path):
+    (tmp_path / "data/sonar/pdf").mkdir(parents=True)
+    (tmp_path / "data/sonar/pdf/1.pdf").write_bytes(b"%PDF-1.4 synthetic")
+    return create_app(sources, tmp_path / "data").test_client()
+
+
+def test_load_sources_and_connect(sources, tmp_path):
+    assert list(sources) == ["sonar", "other", "patrinum"]
+    assert sources["sonar"].db == tmp_path / "sonar.db"
+    assert connect(sources["patrinum"]) is None
+    conn = connect(sources["sonar"])
+    with pytest.raises(Exception):
+        conn.execute("CREATE TABLE x (a)")
+
+
+def test_load_sources_rejects_bad_table(tmp_path):
+    config = tmp_path / "sources.toml"
+    config.write_text('[a]\ndb = "a.db"\ntable = "x; DROP"\nraw_dir = "a"\nenriched_dir = "b"\n')
+    with pytest.raises(ValueError):
+        load_sources(config, tmp_path)
+
+
+def test_repo_config_lists_every_source():
+    assert {"sonar", "patrinum"} <= set(load_sources(CONFIG))
+
+
+def test_pipeline_all_sources(client):
+    html = client.get("/").get_data(as_text=True)
+    assert "no DB yet" in html
+    assert html.count("OcrError: boom") == 2
+    assert "p1 90°, p4 270°" in html
+    assert "just ocr rotations" in html
+
+
+def test_pipeline_filtered_by_source(client):
+    html = client.get("/?source=sonar").get_data(as_text=True)
+    assert html.count("OcrError: boom") == 1
+    assert "no DB yet" not in html
+    assert '<option value="sonar" selected>' in html
+    assert client.get("/?source=unknown").status_code == 200
+
+
+def test_labels_page(client):
+    html = client.get("/labels").get_data(as_text=True)
+    assert "No stats views yet for other" in html
+    assert "First match page" in html and "+ last 1" in html
+    sonar_only = client.get("/labels?source=sonar").get_data(as_text=True)
+    assert "No stats views yet" not in sonar_only
+    assert client.get("/labels?source=patrinum").status_code == 200
+
+
+def test_pdf_route(client):
+    response = client.get("/pdf/sonar/raw/1")
+    assert response.status_code == 200 and response.data.startswith(b"%PDF")
+    assert client.get("/pdf/sonar/enriched/1").status_code == 404
+    assert client.get("/pdf/sonar/raw/..%2F..%2Fsecret").status_code == 404
+    assert client.get("/pdf/sonar/other/1").status_code == 404
+    assert client.get("/pdf/unknown/raw/1").status_code == 404
+
+
+def test_labels_cache_refreshes_when_locate_writes(sources, tmp_path):
+    cache = {}
+    first = labels_data([sources["sonar"]], cache)
+    assert first["found"]["title"]["found"] == 2 and len(cache) == 1
+    conn = sqlite3.connect(tmp_path / "sonar.db")
+    conn.execute("UPDATE label_found SET found = 0 WHERE field = 'title'")
+    conn.commit()
+    assert labels_data([sources["sonar"]], cache)["found"]["title"]["found"] == 2
+    conn.execute("INSERT INTO label_docs VALUES ('sonar', '5', 'located', 't4')")
+    conn.commit()
+    assert labels_data([sources["sonar"]], cache)["found"]["title"]["found"] == 0
