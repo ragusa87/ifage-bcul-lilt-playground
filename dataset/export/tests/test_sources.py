@@ -58,3 +58,11 @@ def test_load_sources(tmp_path):
 
 def test_repo_config_has_the_ocr_sources():
     assert set(load_sources(CONFIG)) == {"sonar", "patrinum"}
+
+
+def test_source_docs_skips_blacklisted(tmp_path):
+    conn = make_db(":memory:", [{"pid": "1", "title": "T", "ocr": ("failed", None)}, {"pid": "2", "title": "U"}])
+    conn.execute("CREATE TABLE blacklist (source TEXT, id TEXT, reason TEXT)")
+    conn.execute("INSERT INTO blacklist VALUES ('sonar', '1', 'ocr_output_invalid'), ('other', '2', 'manual')")
+    docs = source_docs(conn, sonar(tmp_path / "x.db"), tmp_path)
+    assert [(d.id, d.pdf, d.reason) for d in docs] == [("1", None, "blacklisted:ocr_output_invalid"), ("2", None, "ocr_pending")]

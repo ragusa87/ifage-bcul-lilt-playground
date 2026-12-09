@@ -63,15 +63,29 @@ def has_table(conn: sqlite3.Connection, name: str) -> bool:
 
 
 def source_docs(conn: sqlite3.Connection, source: Source, data_dir: Path) -> list[Doc]:
-    ocr = "r.status, r.output_path" if has_table(conn, "ocr_runs") else "NULL AS status, NULL AS output_path"
-    join = "LEFT JOIN ocr_runs r ON r.source = ? AND r.id = l.id " if has_table(conn, "ocr_runs") else ""
+    columns, joins, params = [], [], []
+    if has_table(conn, "ocr_runs"):
+        columns.append("r.status, r.output_path")
+        joins.append("LEFT JOIN ocr_runs r ON r.source = ? AND r.id = l.id")
+        params.append(source.name)
+    else:
+        columns.append("NULL AS status, NULL AS output_path")
+    if has_table(conn, "blacklist"):
+        columns.append("b.reason AS blacklisted")
+        joins.append("LEFT JOIN blacklist b ON b.source = ? AND b.id = l.id")
+        params.append(source.name)
+    else:
+        columns.append("NULL AS blacklisted")
     sql = (
-        f"SELECT l.id, l.title, l.subtitle, l.authors, l.year, {ocr} FROM {source.labels_table} l "
-        f"{join}ORDER BY length(l.id), l.id"
+        f"SELECT l.id, l.title, l.subtitle, l.authors, l.year, {', '.join(columns)} FROM {source.labels_table} l "
+        f"{' '.join(joins)} ORDER BY length(l.id), l.id"
     )
     docs = []
-    for row in conn.execute(sql, (source.name,) if join else ()):
+    for row in conn.execute(sql, params):
         labels = Labels(row["title"], row["subtitle"], tuple(json.loads(row["authors"] or "[]")), row["year"])
+        if row["blacklisted"]:
+            docs.append(Doc(str(row["id"]), labels, None, None, f"blacklisted:{row['blacklisted']}"))
+            continue
         raw = data_dir / source.raw_dir / f"{row['id']}.pdf"
         pdf, layer, reason = resolve_pdf(row["status"], row["output_path"], raw, data_dir)
         docs.append(Doc(str(row["id"]), labels, pdf, layer, reason))
