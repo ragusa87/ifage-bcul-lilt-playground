@@ -1,10 +1,12 @@
 # db is relative to the repo root; raw_dir and enriched_dir to $IFAGE_DATA_DIR.
+# private: documents under NDA. OCR runs offline and the dashboard never serves their PDFs. Missing = private.
 # fetch = false: never download a missing raw PDF, and `just ocr run` adds --network none.
 # remote: rclone destination root for `just ocr push`; enriched files land at <remote>/<enriched_dir>.
 # labels_table: table or view read by `just export locate`, columns id, kind, language, title, subtitle,
 # authors (JSON array) and year, with the same ids as `table`.
 
 [sonar]
+private = false
 db = "dataset/sonar.ch/sonar.db"
 table = "documents"
 id_column = "pid"
@@ -18,6 +20,7 @@ remote = "ifage_public:ifage-public"
 labels_table = "label_documents"
 
 [patrinum]
+private = true
 db = "dataset/patrinum/patrinum.db"
 table = "ocr_documents"
 id_column = "id"

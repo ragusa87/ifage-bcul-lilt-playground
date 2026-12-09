@@ -11,4 +11,5 @@ source shows up without code changes. The source selector in the header filters 
 
 A source without a DB shows "no DB yet"; one without the stats views is listed with the command to create them.
 Label stats are cached per source until `label_docs` changes (a new locate run), since the views take ~20 s on SONAR.
-With `$IFAGE_DATA_DIR` set, rotated documents link to their original and OCR PDFs, served locally only.
+With `$IFAGE_DATA_DIR` set, rotated documents of public sources link to their original and OCR PDFs, served locally
+only. Sources marked `private` (or without the key) never get PDF links, and `/pdf/...` answers 404 for them.

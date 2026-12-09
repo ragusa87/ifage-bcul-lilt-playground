@@ -5,9 +5,19 @@ from source_config import docker_network_flag, push_target, remote
 CONFIG = """
 [public]
 db = "x"
+private = false
 
 [explicit]
 db = "x"
+private = false
+fetch = true
+
+[unmarked]
+db = "x"
+
+[nda_fetching]
+db = "x"
+private = true
 fetch = true
 
 [private]
@@ -24,7 +34,10 @@ def config(tmp_path):
     return path
 
 
-@pytest.mark.parametrize(("name", "flag"), [("public", ""), ("explicit", ""), ("private", "--network none")])
+@pytest.mark.parametrize(("name", "flag"), [
+    ("public", ""), ("explicit", ""), ("private", "--network none"), ("unmarked", "--network none"),
+    ("nda_fetching", "--network none"),
+])
 def test_network_flag(config, name, flag):
     assert docker_network_flag(config, name) == flag
 
@@ -39,6 +52,7 @@ def test_repo_sources_keep_patrinum_offline():
 
     config = Path(__file__).resolve().parents[2] / "sources.toml"
     assert docker_network_flag(config, "patrinum") == "--network none"
+    assert docker_network_flag(config, "sonar") == ""
 
 
 def test_remote(config):

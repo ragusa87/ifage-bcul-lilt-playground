@@ -66,6 +66,8 @@ artifacts move between them as files (JSONL/HF exports, weights) rather than thr
   and source-specific columns are mapped through a view with shared column names (`ocr_documents`,
   `label_documents`) rather than special-cased in the step. When a source cannot provide something, say so in
   its README instead of diverging silently.
+- Mark every source under NDA `private = true` in `dataset/sources.toml` (a missing key counts as private): its OCR
+  runs offline and the dashboard never serves its PDFs.
 - An encrypted Swiss S3 bucket holds the PDFs (stored by hash), frozen dataset exports and the weights.
 - Train/val/test are split by publisher. The test set is the ~200 hand-checked documents.
 - Seeds are fixed, versions pinned and datasets versioned.

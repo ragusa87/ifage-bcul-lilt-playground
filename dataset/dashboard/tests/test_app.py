@@ -12,7 +12,7 @@ def sources(tmp_path):
     make_db(tmp_path / "sonar.db", "sonar").close()
     make_db(tmp_path / "other.db", "other", views=False).close()
     config = write_config(tmp_path / "sources.toml",
-                          {"sonar": "sonar.db", "other": "other.db", "patrinum": "missing.db"})
+                          {"sonar": "sonar.db", "other": "other.db", "patrinum": "missing.db"}, private={"other"})
     return load_sources(config, tmp_path)
 
 
@@ -20,6 +20,8 @@ def sources(tmp_path):
 def client(sources, tmp_path):
     (tmp_path / "data/sonar/pdf").mkdir(parents=True)
     (tmp_path / "data/sonar/pdf/1.pdf").write_bytes(b"%PDF-1.4 synthetic")
+    (tmp_path / "data/other/pdf").mkdir(parents=True)
+    (tmp_path / "data/other/pdf/1.pdf").write_bytes(b"%PDF-1.4 synthetic")
     return create_app(sources, tmp_path / "data").test_client()
 
 
@@ -75,6 +77,26 @@ def test_pdf_route(client):
     assert client.get("/pdf/sonar/raw/..%2F..%2Fsecret").status_code == 404
     assert client.get("/pdf/sonar/other/1").status_code == 404
     assert client.get("/pdf/unknown/raw/1").status_code == 404
+    assert client.get("/pdf/other/raw/1").status_code == 404
+
+
+def test_private_sources_get_no_pdf_links(client):
+    html = client.get("/").get_data(as_text=True)
+    assert "/pdf/sonar/raw/1" in html
+    assert "/pdf/other/" not in html
+    assert ">private<" in html
+    assert "/pdf/other/" not in client.get("/?source=other").get_data(as_text=True)
+
+
+def test_sources_are_private_unless_marked_public(tmp_path):
+    config = tmp_path / "sources.toml"
+    config.write_text('[a]\ndb = "a.db"\ntable = "t"\nraw_dir = "a"\nenriched_dir = "b"\n')
+    assert load_sources(config, tmp_path)["a"].private
+
+
+def test_repo_config_marks_patrinum_private():
+    sources = load_sources(CONFIG)
+    assert sources["patrinum"].private and not sources["sonar"].private
 
 
 def test_labels_cache_refreshes_when_locate_writes(sources, tmp_path):

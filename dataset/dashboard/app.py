@@ -118,7 +118,9 @@ def create_app(sources: dict[str, Source], data_dir: Path | None) -> Flask:
 
     @app.route("/pdf/<source>/<layer>/<doc_id>")
     def pdf(source, layer, doc_id):
-        if data_dir is None or source not in sources or layer not in ("raw", "enriched") or not SAFE_ID.match(doc_id):
+        if data_dir is None or source not in sources or sources[source].private:
+            abort(404)
+        if layer not in ("raw", "enriched") or not SAFE_ID.match(doc_id):
             abort(404)
         folder = sources[source].raw_dir if layer == "raw" else sources[source].enriched_dir
         path = data_dir / folder / f"{doc_id}.pdf"

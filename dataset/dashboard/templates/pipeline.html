@@ -45,7 +45,7 @@
     {% for d in rotated %}
     <tr><td>{{ d.source }}</td><td>{{ d.id }}</td><td>{{ d.classification }}</td><td class="num">{{ d.pages }}</td><td class="num">{{ d.pages_rotated }}</td>
       <td>{% for page, angle in d.rotated_pages[:12] %}p{{ page }} {{ angle }}°{{ ', ' if not loop.last }}{% endfor %}{% if d.rotated_pages|length > 12 %} …{% endif %}</td>
-      {% if data_dir %}<td><a href="{{ url_for('pdf', source=d.source, layer='raw', doc_id=d.id) }}" target="_blank">original</a> · <a href="{{ url_for('pdf', source=d.source, layer='enriched', doc_id=d.id) }}" target="_blank">OCR</a></td>{% endif %}</tr>
+      {% if data_dir %}<td>{% if sources[d.source].private %}<span class="muted">private</span>{% else %}<a href="{{ url_for('pdf', source=d.source, layer='raw', doc_id=d.id) }}" target="_blank">original</a> · <a href="{{ url_for('pdf', source=d.source, layer='enriched', doc_id=d.id) }}" target="_blank">OCR</a>{% endif %}</td>{% endif %}</tr>
     {% endfor %}
   </table>
   {% else %}<p class="muted">No rotated pages recorded.</p>{% endif %}

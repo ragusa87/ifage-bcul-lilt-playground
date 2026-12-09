@@ -17,6 +17,7 @@ class Source:
     table: str
     raw_dir: str
     enriched_dir: str
+    private: bool = True
 
 
 def load_sources(config: Path = CONFIG, root: Path = ROOT) -> dict[str, Source]:
@@ -24,7 +25,8 @@ def load_sources(config: Path = CONFIG, root: Path = ROOT) -> dict[str, Source]:
     for name, entry in tomllib.loads(config.read_text()).items():
         if not IDENTIFIER.match(entry["table"]):
             raise ValueError(f"invalid table for {name}: {entry['table']!r}")
-        sources[name] = Source(name, root / entry["db"], entry["table"], entry["raw_dir"], entry["enriched_dir"])
+        sources[name] = Source(name, root / entry["db"], entry["table"], entry["raw_dir"], entry["enriched_dir"],
+                               entry.get("private", True))
     return sources
 
 

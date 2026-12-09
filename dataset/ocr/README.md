@@ -15,7 +15,8 @@ image. Results are recorded in the source DB (`ocr_runs`, `objects`).
 | `enriched_dir` | `$IFAGE_DATA_DIR` | `sonar.ch/enriched/pdf/` | `patrinum/enriched/pdf/` |
 | `fetch` | | `true` | `false` |
 
-`fetch = false` marks a private source: a missing raw PDF fails the document instead of being downloaded, and the
+`private = true` (the default when the key is missing) also forces `--network none`. `fetch = false` marks a source
+whose PDFs are never downloaded: a missing raw PDF fails the document instead of being downloaded, and the
 container runs with `--network none`. Patrinum reads the `ocr_documents` view (downloaded PDFs joined to their
 record), so its ids are PDF hashes.
 

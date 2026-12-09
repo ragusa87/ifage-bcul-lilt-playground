@@ -10,8 +10,13 @@ def load(config: Path, name: str) -> dict:
     return sources[name]
 
 
+def is_private(entry: dict) -> bool:
+    return entry.get("private", True)
+
+
 def docker_network_flag(config: Path, name: str) -> str:
-    return "" if load(config, name).get("fetch", True) else "--network none"
+    entry = load(config, name)
+    return "--network none" if is_private(entry) or not entry.get("fetch", True) else ""
 
 
 def remote(config: Path, name: str) -> str:
