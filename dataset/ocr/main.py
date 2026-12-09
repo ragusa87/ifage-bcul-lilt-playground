@@ -56,6 +56,7 @@ def parser() -> argparse.ArgumentParser:
     rotations = sub.add_parser("rotations", help="Record rotated pages for done runs that lack them")
     rotations.add_argument("--source", required=True)
     rotations.add_argument("--data-dir", default=os.environ.get(datadir.ENV_VAR))
+    rotations.add_argument("--force", action="store_true", help="recompute every done run")
     return p
 
 
@@ -157,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
         missing = []
         counts = backfill_rotations(
             conn, source, on_error=lambda id, exc: console.print(f"[red]failed[/red] {id}: {exc}"), on_missing=missing.append,
-            progress=lambda rows: track(rows, description="rotations", console=console),
+            progress=lambda rows: track(rows, description="rotations", console=console), force=args.force,
         )
         console.print(
             f"{counts['documents']} documents checked, {counts['rotated_documents']} with rotated pages, "

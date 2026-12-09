@@ -4,8 +4,8 @@ import pymupdf
 import pytest
 
 from analysis import (
-    Analysis, analyse, analyse_isolated, classify, count_chars, isolated, needs_ocr, page_rotations,
-    rotated_pages, rotation_change, rotation_change_isolated,
+    Analysis, analyse, analyse_isolated, classify, count_chars, isolated, layout_changed, needs_ocr, visual_turns,
+    visual_turns_isolated,
 )
 
 
@@ -71,28 +71,56 @@ def test_analyse_synthetic_pdf(tmp_path):
     assert analysis.blank_pages == {2}
     assert analysis.textless_pages == (3,)
     assert analysis.classification == "mixed"
-    assert analysis.rotations == (0, 0, 0)
 
 
-def test_rotated_pages():
-    assert rotated_pages((0, 0, 90, 0), (0, 90, 90, 270)) == [(2, 90), (4, 270)]
-    assert rotated_pages((90,), (0,)) == [(1, 270)]
-    assert rotated_pages((0, 0), (0, 0)) == []
+def scan_like(path, rotations):
+    doc = pymupdf.open()
+    for rotation in rotations:
+        page = doc.new_page(width=300, height=500)
+        page.draw_rect(pymupdf.Rect(20, 20, 140, 120), color=(0, 0, 0), fill=(0, 0, 0))
+        page.draw_rect(pymupdf.Rect(20, 300, 60, 480), color=(0, 0, 0), fill=(0, 0, 0))
+        page.set_rotation(rotation)
+    doc.save(path)
+    return path
 
 
-def test_page_rotations(tmp_path):
+def flattened(src, path):
+    out = pymupdf.open()
+    with pymupdf.open(src) as doc:
+        for page in doc:
+            pix = page.get_pixmap(dpi=72)
+            new = out.new_page(width=page.rect.width, height=page.rect.height)
+            new.insert_image(new.rect, pixmap=pix)
+    out.save(path)
+    return path
+
+
+def test_analyse_records_rotation_flags(tmp_path):
+    assert analyse(scan_like(tmp_path / "a.pdf", [0, 180])).rotations == (0, 180)
+
+
+def test_visual_turns_ignores_a_storage_change(tmp_path):
+    before = scan_like(tmp_path / "before.pdf", [90, 270, 0])
+    after = flattened(before, tmp_path / "after.pdf")
+    with pymupdf.open(before) as a, pymupdf.open(after) as b:
+        assert [layout_changed(x, y) for x, y in zip(a, b)] == [True, True, False]
+    assert visual_turns(before, after) == []
+
+
+def test_visual_turns_finds_real_turns(tmp_path):
+    before = scan_like(tmp_path / "before.pdf", [0, 0, 0])
+    after = scan_like(tmp_path / "after.pdf", [90, 0, 180])
+    assert visual_turns(before, after) == [(1, 90), (3, 180)]
+    assert visual_turns_isolated(before, after) == [(1, 90), (3, 180)]
+
+
+def test_visual_turns_ignores_blank_pages(tmp_path):
     doc = pymupdf.open()
     doc.new_page()
-    doc.new_page().set_rotation(180)
-    path = tmp_path / "rotated.pdf"
-    doc.save(path)
-    assert page_rotations(path) == (0, 180)
-    assert analyse(path).rotations == (0, 180)
+    doc.save(tmp_path / "before.pdf")
     doc[0].set_rotation(90)
-    turned = tmp_path / "turned.pdf"
-    doc.save(turned)
-    assert rotation_change(path, turned) == [(1, 90)]
-    assert rotation_change_isolated(path, turned) == [(1, 90)]
+    doc.save(tmp_path / "after.pdf")
+    assert visual_turns(tmp_path / "before.pdf", tmp_path / "after.pdf") == []
 
 
 def test_isolated_turns_a_worker_crash_into_an_error():

@@ -61,6 +61,7 @@ def test_runs_missing_rotation(conn):
     record_run(conn, Run(source="sonar", id="3", status="failed"))
     record_run(conn, Run(source="other", id="4", status="done", output_path="e/4.pdf"))
     assert runs_missing_rotation(conn, "sonar") == [("1", "e/1.pdf")]
+    assert runs_missing_rotation(conn, "sonar", force=True) == [("1", "e/1.pdf"), ("2", "e/2.pdf")]
     record_rotation(conn, "sonar", "1", 1, "[[2, 90]]")
     assert runs_missing_rotation(conn, "sonar") == []
     assert conn.execute("SELECT pages_rotated, rotated_pages FROM ocr_runs WHERE id = '1'").fetchone() == (1, "[[2, 90]]")

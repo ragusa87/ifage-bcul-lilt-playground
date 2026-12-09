@@ -12,7 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import state
-from analysis import Analysis, analyse_isolated, needs_ocr, rotated_pages, rotation_change_isolated
+from analysis import Analysis, analyse_isolated, needs_ocr, visual_turns_isolated
 from fetch import download, obtain_raw
 from procs import tree_rss
 from selection import Document, Source
@@ -161,7 +161,7 @@ def process(
         record.peak_rss_mb = round(measure.peak_rss_mb, 1)
         if measure.returncode != 0:
             raise OcrError(f"ocrmypdf exited with {measure.returncode}: {measure.stderr_tail.strip()}")
-        return Outcome(record, finish(record, before, tmp, source))
+        return Outcome(record, finish(record, before, raw, tmp, source))
     except Exception as exc:
         tmp.unlink(missing_ok=True)
         record.status = "failed"
@@ -171,14 +171,14 @@ def process(
         record.finished_at = now()
 
 
-def finish(record: Run, before: Analysis, tmp: Path, source: Source) -> StoredObject:
+def finish(record: Run, before: Analysis, raw: Path, tmp: Path, source: Source) -> StoredObject:
     after = analyse_isolated(tmp)
     out = source.enriched_dir / f"{record.id}.pdf"
     os.replace(tmp, out)
     record.status = "done"
     record.pages_ocred = before.pages_to_ocr(record.mode)
     record.chars_after = after.chars
-    rotated = rotated_pages(before.rotations, after.rotations)
+    rotated = visual_turns_isolated(raw, out)
     record.pages_rotated = len(rotated)
     record.rotated_pages = json.dumps(rotated)
     record.output_path = source.relative(out)
@@ -204,13 +204,14 @@ def finish(record: Run, before: Analysis, tmp: Path, source: Source) -> StoredOb
 def backfill_rotations(
     conn: sqlite3.Connection,
     source: Source,
-    change: Callable[[Path, Path], list[tuple[int, int]]] = rotation_change_isolated,
+    change: Callable[[Path, Path], list[tuple[int, int]]] = visual_turns_isolated,
     on_error: Callable[[str, Exception], None] = lambda id, exc: None,
     on_missing: Callable[[str], None] = lambda id: None,
     progress: Callable[[list], Iterable] = lambda rows: rows,
+    force: bool = False,
 ) -> Counter:
     counts = Counter()
-    for id, output_path in progress(state.runs_missing_rotation(conn, source.name)):
+    for id, output_path in progress(state.runs_missing_rotation(conn, source.name, force)):
         raw, out = source.raw_dir / f"{id}.pdf", source.data_root / output_path
         if not (raw.exists() and out.exists()):
             counts["missing"] += 1

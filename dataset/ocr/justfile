@@ -19,13 +19,13 @@ run source *args:
     tty=$([ -t 1 ] && echo -it || true)
     {{docker}} ${OCR_DOCKER_ARGS:-} -v "$data":/data -e IFAGE_DATA_DIR=/data $net $tty {{image}} run --source {{quote(source)}} {{args}}
 
-# Record which pages OCRmyPDF rotated, for done runs that predate the rotation columns, e.g. `just ocr rotations sonar`
-rotations source:
+# Record which pages OCRmyPDF visibly turned, for done runs without it, e.g. `just ocr rotations sonar [--force]`
+rotations source *args:
     #!/usr/bin/env bash
     set -euo pipefail
     data="${IFAGE_DATA_DIR:?IFAGE_DATA_DIR is not set; see .env.example}"
     tty=$([ -t 1 ] && echo -it || true)
-    {{docker}} -v "$data":/data -e IFAGE_DATA_DIR=/data --network none $tty {{image}} rotations --source {{quote(source)}}
+    {{docker}} -v "$data":/data -e IFAGE_DATA_DIR=/data --network none $tty {{image}} rotations --source {{quote(source)}} {{args}}
 
 # Upload a source's OCR output to its remote and mark the objects uploaded, e.g. `just ocr push sonar`
 push source *args:

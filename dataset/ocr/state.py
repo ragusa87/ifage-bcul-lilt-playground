@@ -73,10 +73,10 @@ def init(conn: sqlite3.Connection) -> None:
     conn.commit()
 
 
-def runs_missing_rotation(conn: sqlite3.Connection, source: str) -> list[tuple[str, str]]:
+def runs_missing_rotation(conn: sqlite3.Connection, source: str, force: bool = False) -> list[tuple[str, str]]:
+    missing = "" if force else " AND pages_rotated IS NULL"
     rows = conn.execute(
-        "SELECT id, output_path FROM ocr_runs WHERE source = ? AND status = 'done' AND pages_rotated IS NULL ORDER BY id",
-        (source,),
+        f"SELECT id, output_path FROM ocr_runs WHERE source = ? AND status = 'done'{missing} ORDER BY id", (source,)
     )
     return rows.fetchall()
 

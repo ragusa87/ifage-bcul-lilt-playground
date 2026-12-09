@@ -122,10 +122,9 @@ def test_process_records_rotated_pages(tmp_path, source):
     pdf = make_pdf(tmp_path / "src.pdf", [False, False])
 
     def rotating_ocr(args, on_start):
-        make_pdf(Path(args[-1]), [True, True])
-        doc = pymupdf.open(args[-1])
+        doc = pymupdf.open(args[-2])
         doc[1].set_rotation(90)
-        doc.saveIncr()
+        doc.save(args[-1])
         return Measure(0, 1.0, 1.0, 100.0, "")
 
     run = process(Document("1", "https://x/1.pdf", "fre"), Settings(source=source), fetch=lambda url: pdf, run=rotating_ocr).run

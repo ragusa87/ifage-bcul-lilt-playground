@@ -53,10 +53,6 @@ def classify(chars_per_page: tuple[int, ...] | list[int], min_chars: int = 1) ->
     return "mixed"
 
 
-def rotated_pages(before: tuple[int, ...], after: tuple[int, ...]) -> list[tuple[int, int]]:
-    return [(i, (b - a) % 360) for i, (a, b) in enumerate(zip(before, after), start=1) if a != b]
-
-
 def needs_ocr(classification: str) -> bool:
     return classification != "born_digital"
 
@@ -80,11 +76,6 @@ def analyse(path: Path, min_chars: int = 1) -> Analysis:
     return Analysis(tuple(chars), frozenset(blank), min_chars, tuple(rotations))
 
 
-def page_rotations(path: Path) -> tuple[int, ...]:
-    with pymupdf.open(path) as doc:
-        return tuple(page.rotation for page in doc)
-
-
 def isolated(fn: Callable, *args):
     with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as pool:
         try:
@@ -97,9 +88,50 @@ def analyse_isolated(path: Path, min_chars: int = 1) -> Analysis:
     return isolated(analyse, path, min_chars)
 
 
-def rotation_change(before: Path, after: Path) -> list[tuple[int, int]]:
-    return rotated_pages(page_rotations(before), page_rotations(after))
+def is_landscape(page: pymupdf.Page) -> bool:
+    box = page.mediabox
+    return box.width > box.height
 
 
-def rotation_change_isolated(before: Path, after: Path) -> list[tuple[int, int]]:
-    return isolated(rotation_change, before, after)
+def layout_changed(before: pymupdf.Page, after: pymupdf.Page) -> bool:
+    return before.rotation != after.rotation or is_landscape(before) != is_landscape(after)
+
+
+def thumbnail(page: pymupdf.Page, dpi: int, angle: int = 0) -> pymupdf.Pixmap:
+    zoom = dpi / 72
+    return page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom).prerotate(angle), colorspace=pymupdf.csGRAY, alpha=False)
+
+
+def difference(a: pymupdf.Pixmap, b: pymupdf.Pixmap) -> float:
+    if abs(a.width - b.width) > 2 or abs(a.height - b.height) > 2:
+        return float("inf")
+    width, height = min(a.width, b.width), min(a.height, b.height)
+    total = 0
+    for y in range(height):
+        row_a = a.samples[y * a.stride:y * a.stride + width]
+        row_b = b.samples[y * b.stride:y * b.stride + width]
+        total += sum(abs(x - z) for x, z in zip(row_a, row_b))
+    return total / (width * height) if width and height else float("inf")
+
+
+def visual_turn(before: pymupdf.Page, after: pymupdf.Page, dpi: int = 16, margin: float = 0.8) -> int:
+    target = thumbnail(after, dpi)
+    scores = {angle: difference(thumbnail(before, dpi, angle), target) for angle in (0, 90, 180, 270)}
+    best = min(scores, key=scores.get)
+    runner_up = min(v for k, v in scores.items() if k != best)
+    return best if best and scores[best] < margin * runner_up else 0
+
+
+def visual_turns(before: Path, after: Path, dpi: int = 16) -> list[tuple[int, int]]:
+    turns = []
+    with pymupdf.open(before) as a, pymupdf.open(after) as b:
+        for number, (page_a, page_b) in enumerate(zip(a, b), start=1):
+            if layout_changed(page_a, page_b):
+                angle = visual_turn(page_a, page_b, dpi)
+                if angle:
+                    turns.append((number, angle))
+    return turns
+
+
+def visual_turns_isolated(before: Path, after: Path) -> list[tuple[int, int]]:
+    return isolated(visual_turns, before, after)
