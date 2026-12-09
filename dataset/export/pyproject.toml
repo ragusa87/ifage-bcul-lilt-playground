@@ -1,0 +1,19 @@
+[project]
+name = "export"
+version = "0.1.0"
+description = "Locate labels in source PDFs and export words, boxes and BIO tags for LiLT"
+requires-python = ">=3.12"
+dependencies = ["ifage-common", "pymupdf>=1.25", "rapidfuzz>=3.9", "rich>=13.7"]
+
+[dependency-groups]
+dev = ["pytest>=8.0"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+ifage-common = { path = "../common", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
