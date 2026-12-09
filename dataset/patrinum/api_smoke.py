@@ -5,6 +5,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from urllib.parse import unquote
 from pathlib import Path
 
 import pymupdf
@@ -56,13 +57,16 @@ for recid in ids[:N]:
     print("files", len(entries), "pdf", len(pdfs))
     if not pdfs:
         continue
-    url = pdfs[0].get("url") or pdfs[0].get("download_url")
+    url = unquote(pdfs[0].get("url") or pdfs[0].get("download_url") or "")
     if not url:
         print("no url field; keys:", sorted(pdfs[0]))
         continue
+    print("meta", {k: pdfs[0].get(k) for k in ("restricted", "status", "location", "validated", "format", "subformat")})
     time.sleep(5)
     status, headers, body = get(url if url.startswith("http") else BASE + url, accept="application/pdf")
     print("download", status, headers.get("Content-Type"), len(body), "bytes")
+    if status != 200 and "json" in (headers.get("Content-Type") or ""):
+        print("error", body[:300].decode(errors="replace"))
     if status != 200 or not body.startswith(b"%PDF"):
         continue
     digest = hashlib.sha256(body).hexdigest()
