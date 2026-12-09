@@ -88,3 +88,14 @@
 - **Dataset**: DNLBooks through `/api/v1/search?c=DNLBooks&format=xml` (100 MARCXML records per page, `search_id` paging, 74 pages): 7,380 records, 7,370 kept with a PDF link, 10 `no_pdf`; 7,184 born-digital; 1,751 with several PDFs; `size_hint` total 36.9 GB. `Articles` collection: 267,833 ids.
 - **Difficulties**: the MARC filter (983 $b, 972 $a, 037 $a) had no false positives on 5,072 kept records but wrongly rejected 29 DNLBooks records (18 `not_bcul`, 11 `not_dln`), and the OAI run had stopped at page 100/149. The API applies the collection definition server side, ignores `size` for `format=id` and returns the full id list in one call. The public `/collection` page is blocked by the WAF (403).
 - **Code**: `dataset/patrinum/tind.py` replaces `oai.py`; the harvest prunes records that left the collection; `raw_records.source` migrated to `marcxml`; `just patrinum api-search <collection>`. Commits `15660c1`, `542a3c1`.
+
+## 2026-12-09: Patrinum file access levels
+
+- **Problem**: find which DNLBooks files the TIND API token can download, before writing the PDF download step.
+- **Dataset**: DNLBooks 7,380 records, 9,853 file links in MARC `856 4_` (1,751 records with several files, PDF and sometimes EPUB). Website facet "Mode d'accès" (counted per file level, a record with several files counts once per level): Limité 7,272, restreint 668, Public 100, No File 13.
+- **Difficulties**: access is set per file and only `/api/v1/record/{recid}/files` reports it (`status`, `restricted`); the MARC from OAI and from the API are identical on 5,101 shared records (only the leader format differs) and carry no file restriction. MARC 506 "consultation sur place possible uniquement depuis le site Riponne de la BCUL" is on 7,139 records but also on records with a public file, so it does not decide access. Download results with the token (`/api/v1/record/{recid}/files/{name}`, URL decoded once; the raw double-encoded URL gives 404):
+  - Public (API `status: Public`): 200, PDF downloaded. Accessible.
+  - Limité (API `status: restricted`, `restricted: false`): 403 HTML "Forbidden - Patrinum". Not accessible with the token, although the same user downloads them on the website when logged in (the website `/record/*/files/*` path ignores the token and redirects to login).
+  - restreint (API `status: restreint`, `restricted: true`): 401 JSON refusal. Not accessible.
+  - So the token reaches about 100 files (~1% of DNLBooks); the rest needs BCUL to give the API key the "Limité" access of the web account (and say whether "restreint" files may be used); to raise with BCUL.
+- **Code**: no download step yet; checks done with `just patrinum api-smoke` and read-only scripts printing status codes, formats and sizes only.
