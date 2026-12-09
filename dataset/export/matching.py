@@ -76,11 +76,19 @@ def find_spans(
     return sorted(found, key=lambda m: m.start)
 
 
+def short_date(word: str, year: int) -> bool:
+    match = re.search(rf"(?<![\d./-])(\d{{1,2}})[./-](\d{{1,2}})[./-]{year % 100:02d}(?![\d./-])", word)
+    if not match:
+        return False
+    a, b = int(match[1]), int(match[2])
+    return (1 <= a <= 31 and 1 <= b <= 12) or (1 <= a <= 12 and 1 <= b <= 31)
+
+
 def find_years(words: list[str], norms: list[str], year: int) -> list[Match]:
     pattern = re.compile(rf"(?<!\d){year}(?!\d)")
     found = []
     for index, word in enumerate(words):
-        if not pattern.search(word):
+        if not pattern.search(word) and not short_date(word, year):
             continue
         start = index
         if start > 0 and norms[start - 1] in MONTHS:

@@ -23,7 +23,7 @@ from labels import Thresholds
 from sources import load_sources, source_docs
 from worker import Task, run
 
-PARAMS_VERSION = 1
+PARAMS_VERSION = 2
 SOURCES = load_sources()
 
 

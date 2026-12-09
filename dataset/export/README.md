@@ -24,7 +24,7 @@ Targets per document:
 | --- | --- | --- |
 | title | `title+subtitle`, `title`, `subtitle` | fuzzy, `fuzz.ratio` ≥ 90 on normalised text snapped to word boundaries |
 | author | `author:<i>` and `author:<i>:inverted` ("Last First") | same, threshold 90, names under 4 normalised chars skipped |
-| date | `year` | exact year in a word (`2019`, `©2019`, `2018-2019`), extended back over a month name and a day |
+| date | `year` | exact year in a word (`2019`, `©2019`, `2018-2019`), extended back over a month name and a day; or a numeric date with the two-digit year (`22/9/95`, `22.09.95`) whose day and month are valid |
 
 Normalisation (`ifage_common.normalize`): NFKD, accents dropped, casefold, only `[a-z0-9]` kept, so case,
 punctuation, ligatures and hyphenated line breaks do not matter. Every match is stored, not only the best one.

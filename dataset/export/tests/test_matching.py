@@ -1,6 +1,8 @@
 from ifage_common.normalize import norm, norm_words
 
-from matching import concat, find_spans, find_years, plausible, trigrams
+import pytest
+
+from matching import concat, find_spans, find_years, plausible, short_date, trigrams
 
 
 def spans(page: str, label: str, threshold: float = 90):
@@ -49,6 +51,21 @@ def test_years_with_day_and_month():
     words = "Genève , le 15 mars 2019 . © 2019 Thèse 2018-2019 n° 20190".split()
     found = [" ".join(words[m.start:m.end]) for m in find_years(words, [norm(w) for w in words], 2019)]
     assert found == ["15 mars 2019", "2019", "2018-2019"]
+
+
+@pytest.mark.parametrize(("word", "found"), [
+    ("22/9/95", True), ("22.09.95", True), ("9-22-95", True), ("(22/9/95)", True), ("1/1/95,", True),
+    ("22/9/96", False), ("45/9/95", False), ("22/13/95", False), ("3.95", False), ("1.2.3.95", False),
+    ("22/9/951", False), ("22/9/1995", False),
+])
+def test_short_date(word, found):
+    assert short_date(word, 1995) is found
+
+
+def test_years_with_a_two_digit_numeric_date():
+    words = "Lausanne , le 22/9/95 , tiré 3.95 fr".split()
+    found = [" ".join(words[m.start:m.end]) for m in find_years(words, [norm(w) for w in words], 1995)]
+    assert found == ["22/9/95"]
 
 
 def test_plausible_uses_trigram_overlap():
