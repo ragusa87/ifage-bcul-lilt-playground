@@ -35,6 +35,10 @@ db-pull:
     rm -f patrinum.db-wal patrinum.db-shm
     mv patrinum.db.part patrinum.db
 
+# Search a TIND collection through the API, printing status, total and record ids, e.g. `just patrinum api-search Articles 10`
+api-search collection="DNLBooks" n="10":
+    uv run --no-project python -I api_search.py "{{collection}}" {{n}}
+
 # Check the TIND API token: search DNLBooks, list files and download N PDFs into $IFAGE_DATA_DIR/patrinum/pdf;
 # prints status codes, field names, sizes and page counts only
 api-smoke n="3":
