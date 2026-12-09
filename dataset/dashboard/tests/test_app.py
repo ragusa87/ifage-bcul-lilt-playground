@@ -138,3 +138,9 @@ def test_labels_view_toggle(client):
     html = client.get("/labels?source=sonar&view=raw_ocred").get_data(as_text=True)
     assert 'class="on">Original PDF, OCRed documents only' in html
     assert client.get("/labels?view=nonsense").status_code == 200
+
+
+def test_per_source_shows_percentages(client):
+    html = client.get("/?source=sonar").get_data(as_text=True)
+    assert '3<div class="pct">60.0%</div>' in html
+    assert '1<div class="pct">20.0%</div>' in html

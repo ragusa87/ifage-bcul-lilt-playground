@@ -11,6 +11,7 @@
   {% else %}<p class="muted">Nothing blacklisted.</p>{% endif %}
 </div>
 {% endblock %}
+{% macro cell(n, whole, extra='') %}<td class="num {{ extra }}">{{ n }}<div class="pct">{{ pct(n, whole) }}</div></td>{% endmacro %}
 {% block content %}
 {% set t = totals %}
 <div class="card tiles">
@@ -36,16 +37,21 @@
       {% if r.missing %}
         <tr><td><a href="{{ url_for('pipeline', source=r.source) }}">{{ r.source }}</a></td><td colspan="18" class="muted">no DB yet</td></tr>
       {% else %}
+        {% set classified = r.classes.values()|sum %}{% set label_runs = r.labels.values()|sum %}{% set blacklisted = r.blacklist.values()|sum %}
         <tr><td><a href="{{ url_for('pipeline', source=r.source) }}">{{ r.source }}</a></td>
-          <td class="num">{{ r.documents }}</td><td class="num">{{ r.statuses.done }}</td><td class="num">{{ r.statuses.skipped }}</td>
-          <td class="num {{ 'bad' if r.statuses.failed }}">{{ r.statuses.failed }}</td><td class="num">{{ r.blacklist.values()|sum }}</td><td class="num">{{ r.statuses.pending }}</td>
-          <td class="num">{{ r.classes.born_digital }}</td><td class="num">{{ r.classes.mixed }}</td><td class="num">{{ r.classes.scanned }}</td>
-          <td class="num">{{ r.pages }}</td><td class="num">{{ r.pages_ocred }}</td><td class="num">{{ '%.1f' % (r.duration_s / 3600) }}</td>
-          <td class="num">{{ r.rotated_documents }}</td><td class="num">{{ r.rotated_pages }}</td><td class="num">{{ r.rotation_unknown }}</td>
-          <td class="num">{{ r.labels.located }}</td><td class="num">{{ r.labels.skipped }}</td><td class="num">{{ r.labels.failed }}</td></tr>
+          <td class="num">{{ r.documents }}</td>
+          {{ cell(r.statuses.done, r.documents) }}{{ cell(r.statuses.skipped, r.documents) }}
+          {{ cell(r.statuses.failed, r.documents, 'bad' if r.statuses.failed) }}{{ cell(blacklisted, r.documents) }}{{ cell(r.statuses.pending, r.documents) }}
+          {{ cell(r.classes.born_digital, classified) }}{{ cell(r.classes.mixed, classified) }}{{ cell(r.classes.scanned, classified) }}
+          <td class="num">{{ r.pages }}</td>{{ cell(r.pages_ocred, r.pages) }}<td class="num">{{ '%.1f' % (r.duration_s / 3600) }}</td>
+          {{ cell(r.rotated_documents, r.statuses.done) }}{{ cell(r.rotated_pages, r.pages) }}<td class="num">{{ r.rotation_unknown }}</td>
+          {{ cell(r.labels.located, label_runs) }}{{ cell(r.labels.skipped, label_runs) }}{{ cell(r.labels.failed, label_runs) }}</tr>
       {% endif %}
     {% endfor %}
   </table>
+  <p class="muted">Percent of documents for OCR status and blacklist, of classified documents for born digital / mixed /
+  scanned, of analysed pages for pages OCRed and rotated pages, of OCR-done documents for rotated docs, of label runs
+  (one per document and PDF layer) for locate status.</p>
   {% if t.rotation_unknown %}<p class="muted">Rotation not checked: done before rotations were recorded; run <code>just ocr rotations &lt;source&gt;</code>.</p>{% endif %}
 </div>
 
