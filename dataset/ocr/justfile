@@ -9,14 +9,15 @@ default:
 build:
     docker build -t {{image}} .
 
-# OCR a source with $IFAGE_DATA_DIR mounted on /data, e.g. `just ocr run sonar --language fre --limit 20 --dry-run`
+# OCR a source with $IFAGE_DATA_DIR mounted on /data, e.g. `just ocr run sonar --language fre --limit 20 --dry-run`;
+# OCR_DOCKER_ARGS adds docker flags, e.g. `OCR_DOCKER_ARGS="--cpu-shares 2 --cpus 4"` for a low-priority run
 run source *args:
     #!/usr/bin/env bash
     set -euo pipefail
     data="${IFAGE_DATA_DIR:?IFAGE_DATA_DIR is not set; see .env.example}"
     net=$(python3 -I source_config.py network sources.toml {{quote(source)}})
     tty=$([ -t 1 ] && echo -it || true)
-    {{docker}} -v "$data":/data -e IFAGE_DATA_DIR=/data $net $tty {{image}} run --source {{quote(source)}} {{args}}
+    {{docker}} ${OCR_DOCKER_ARGS:-} -v "$data":/data -e IFAGE_DATA_DIR=/data $net $tty {{image}} run --source {{quote(source)}} {{args}}
 
 # Record which pages OCRmyPDF rotated, for done runs that predate the rotation columns, e.g. `just ocr rotations sonar`
 rotations source:
