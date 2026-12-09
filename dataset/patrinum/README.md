@@ -14,6 +14,20 @@ Harvests the BCUL digital legal deposit (DLN) monographs from [Patrinum](https:/
 There is no `DNLBooks` OAI set and the records carry no `980`: `DNLBooks` is a query-defined TIND collection.
 `BCULausanne` (278k records) is 97% articles, so the harvest uses `Notices_bibliographiques`.
 
+## Rate limit
+
+`robots.txt` sets `Crawl-Delay: 5`. No API rate limit is documented yet (asked BCUL, see Next steps), so every
+channel waits 5 s before each request:
+
+| Code | Delay | On errors |
+| ---- | ----- | --------- |
+| `harvest` (`http_client.Fetcher`) | `--delay 5` before every request, retries included | retries 429 / 5xx and network errors with exponential backoff |
+| `api-smoke` (`api_smoke.py`) | fixed 5 s before each files and download request | none, one try per request |
+| future API client | same 5 s default, configurable | must back off on 429 / 503 and honour `Retry-After` |
+
+At 5 s per request, the ~149-page OAI harvest takes ~12 min, and downloading 7,371 PDFs (one files call + one
+download each) takes ~20 h. Lower the delay only if BCUL allows it.
+
 ## DLN filter
 
 A record is kept when all hold, otherwise it goes to `rejects` with the first failing reason:
