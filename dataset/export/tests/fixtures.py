@@ -5,7 +5,7 @@ import pymupdf
 
 DOCS_SQL = """
 CREATE TABLE documents (pid TEXT PRIMARY KEY, title TEXT, subtitle TEXT, authors TEXT, year INTEGER,
-                        kind TEXT, language TEXT);
+                        kind_label TEXT, language TEXT);
 CREATE TABLE ocr_runs (source TEXT, id TEXT, status TEXT, classification TEXT, output_path TEXT);
 """
 

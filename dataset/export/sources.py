@@ -13,6 +13,7 @@ class Source:
     name: str
     db: Path
     raw_dir: str
+    meta_sql: str
 
 
 @dataclass(frozen=True)
@@ -24,7 +25,11 @@ class Doc:
     reason: str | None
 
 
-SOURCES = {"sonar": Source("sonar", HERE.parent / "sonar.ch" / "sonar.db", "sonar.ch/pdf")}
+SONAR_META = (
+    "SELECT pid AS id, kind_label AS kind, language, title IS NOT NULL AS has_title, "
+    "COALESCE(authors, '[]') != '[]' AS has_author, year IS NOT NULL AS has_date FROM documents"
+)
+SOURCES = {"sonar": Source("sonar", HERE.parent / "sonar.ch" / "sonar.db", "sonar.ch/pdf", SONAR_META)}
 
 
 def resolve_pdf(ocr_status: str | None, output_path: str | None, raw: Path, data_dir: Path):

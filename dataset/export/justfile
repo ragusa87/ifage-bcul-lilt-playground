@@ -7,3 +7,7 @@ test *args:
 # Find every title/author/year match in a source's PDFs, e.g. `just export locate sonar --limit 200 --jobs 2`
 locate source *args:
     uv run python main.py locate --source {{source}} {{args}}
+
+# Print where labels were found (SQL views in the source DB), e.g. `just export stats sonar`
+stats source:
+    uv run python main.py stats --source {{source}}

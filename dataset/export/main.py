@@ -7,8 +7,17 @@ from dataclasses import asdict
 from ifage_common import datadir
 from ifage_common.pool import run_tolerant
 from rich.console import Console
-from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, TimeElapsedColumn, TimeRemainingColumn
+from rich.progress import (
+    BarColumn,
+    MofNCompleteColumn,
+    Progress,
+    TextColumn,
+    TimeElapsedColumn,
+    TimeRemainingColumn,
+)
+from rich.table import Table
 
+import stats
 import store
 from labels import Thresholds
 from sources import SOURCES, sonar_docs
@@ -29,7 +38,65 @@ def parser() -> argparse.ArgumentParser:
     loc.add_argument("--force", action="store_true", help="redo documents already located")
     loc.add_argument("--title-threshold", type=float, default=90)
     loc.add_argument("--author-threshold", type=float, default=90)
+    st = sub.add_parser("stats", help="print where labels were found (views in the source DB)")
+    st.add_argument("--source", choices=sorted(SOURCES), required=True)
     return p
+
+
+FIELDS = ("title", "author", "date")
+
+
+def pct(part: int, whole: int) -> str:
+    return f"{100 * part / whole:.1f}%" if whole else "-"
+
+
+def rates_table(rows: list[dict], by: str | None, title: str) -> Table:
+    table = Table(*([by] if by else []), "field", "labelled", "found", "rate", title=title)
+    for r in rows:
+        table.add_row(*([str(r[by])] if by else []), r["field"], str(r["labelled"]), str(r["found"]),
+                      pct(r["found"], r["labelled"]))
+    return table
+
+
+def histogram_table(hist: dict, buckets: list, label, title: str) -> Table:
+    table = Table("page", *FIELDS, title=title)
+    totals = {f: sum(hist.get(f, {}).values()) for f in FIELDS}
+    for bucket in buckets:
+        table.add_row(label(bucket), *(pct(hist.get(f, {}).get(bucket, 0), totals[f]) for f in FIELDS))
+    return table
+
+
+def cmd_stats(args, console: Console) -> int:
+    source = SOURCES[args.source]
+    conn = store.connect(str(source.db))
+    stats.ensure_views(conn, source.meta_sql)
+    docs = dict(conn.execute("SELECT status, COUNT(*) FROM label_docs WHERE source = ? GROUP BY status",
+                             (source.name,)).fetchall())
+    console.print(f"documents: {docs}")
+    console.print(rates_table(stats.found_rates(conn, source.name), None, "Labels found in the PDF"))
+    console.print(rates_table(stats.found_rates(conn, source.name, "layer"), "layer", "By PDF layer"))
+    by_kind = stats.found_rates(conn, source.name, "kind")
+    top = sorted({r["kind"] for r in by_kind}, key=lambda k: -sum(r["labelled"] for r in by_kind if r["kind"] == k))
+    console.print(rates_table([r for r in by_kind if r["kind"] in top[:8]], "kind", "By kind (8 largest)"))
+    console.print(histogram_table(stats.histogram(conn, "label_first_page", "page", source.name), list(range(1, 12)),
+                                  lambda b: ">10" if b == 11 else str(b), "First match page (% of found)"))
+    console.print(histogram_table(stats.histogram(conn, "label_last_page", "from_end", source.name),
+                                  list(range(1, 7)), lambda b: ">5 from end" if b == 6 else f"last-{b - 1}",
+                                  "Match closest to the end (% of found)"))
+    for field in (*FIELDS, "all"):
+        grid = stats.window(conn, source.name, field)
+        table = Table("first N", *(f"+ last {m}" for m in stats.LAST_PAGES),
+                      title=f"{field}: found labels covered by first N + last M pages")
+        for n in stats.FIRST_PAGES:
+            table.add_row(str(n), *(pct(grid[(n, m)][1], grid[(n, m)][0]) if (n, m) in grid else "-"
+                                    for m in stats.LAST_PAGES))
+        console.print(table)
+    for view, column, title in (("label_first_position", "band", "First match vertical position"),
+                                ("label_match_counts", "matches", "Matches per document")):
+        hist = stats.histogram(conn, view, column, source.name)
+        buckets = sorted({b for f in hist.values() for b in f}, key=str)
+        console.print(histogram_table(hist, buckets, str, f"{title} (% of found)"))
+    return 0
 
 
 def select(docs, done: set[str], limit: int | None, seed: int, force: bool):
@@ -86,7 +153,7 @@ def cmd_locate(args, console: Console) -> int:
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     console = Console()
-    return {"locate": cmd_locate}[args.command](args, console)
+    return {"locate": cmd_locate, "stats": cmd_stats}[args.command](args, console)
 
 
 if __name__ == "__main__":

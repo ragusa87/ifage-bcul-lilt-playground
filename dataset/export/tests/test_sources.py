@@ -1,5 +1,5 @@
 from labels import Labels
-from sources import Source, resolve_pdf, sonar_docs
+from sources import SONAR_META, Source, resolve_pdf, sonar_docs
 from tests.fixtures import make_db, make_pdf
 
 
@@ -21,7 +21,7 @@ def test_sonar_docs(tmp_path):
         {"pid": "9", "title": "U"},
     ])
     make_pdf(tmp_path / "sonar.ch/pdf/10.pdf", [[]])
-    docs = sonar_docs(conn, Source("sonar", tmp_path / "x.db", "sonar.ch/pdf"), tmp_path)
+    docs = sonar_docs(conn, Source("sonar", tmp_path / "x.db", "sonar.ch/pdf", SONAR_META), tmp_path)
     assert [d.id for d in docs] == ["9", "10"]
     assert docs[0].reason == "ocr_pending" and docs[0].pdf is None
     assert docs[1].labels == Labels("T", "S", ("A B",), 2019)

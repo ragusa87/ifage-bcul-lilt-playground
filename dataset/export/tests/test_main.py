@@ -2,7 +2,7 @@ import sqlite3
 
 import main
 import sources
-from sources import Source
+from sources import SONAR_META, Source
 from tests.fixtures import make_db, make_pdf
 
 
@@ -15,7 +15,7 @@ def test_locate_end_to_end(tmp_path, monkeypatch):
     ]).close()
     make_pdf(tmp_path / "sonar.ch/pdf/1.pdf", [[(100, "Les oiseaux du lac"), (150, "Marie Curie")], [(700, "2019")]])
     (tmp_path / "sonar.ch/pdf/3.pdf").write_bytes(b"not a pdf")
-    monkeypatch.setitem(sources.SOURCES, "sonar", Source("sonar", db, "sonar.ch/pdf"))
+    monkeypatch.setitem(sources.SOURCES, "sonar", Source("sonar", db, "sonar.ch/pdf", SONAR_META))
     monkeypatch.setattr(main, "SOURCES", sources.SOURCES)
 
     assert main.main(["locate", "--source", "sonar", "--data-dir", str(tmp_path), "--jobs", "1"]) == 0
@@ -27,3 +27,10 @@ def test_locate_end_to_end(tmp_path, monkeypatch):
     assert found == [("author", 1, 2), ("date", 2, 1), ("title", 1, 2)]
     assert main.main(["locate", "--source", "sonar", "--data-dir", str(tmp_path), "--jobs", "1"]) == 0
     assert conn.execute("SELECT COUNT(*) FROM label_locations").fetchone()[0] == 3
+
+
+def test_stats_runs_on_located_docs(tmp_path, monkeypatch, capsys):
+    test_locate_end_to_end(tmp_path, monkeypatch)
+    assert main.main(["stats", "--source", "sonar"]) == 0
+    out = capsys.readouterr().out
+    assert "Labels found in the PDF" in out and "first N + last M" in out
