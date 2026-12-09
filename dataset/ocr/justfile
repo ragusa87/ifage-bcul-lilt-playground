@@ -23,7 +23,8 @@ rotations source:
     #!/usr/bin/env bash
     set -euo pipefail
     data="${IFAGE_DATA_DIR:?IFAGE_DATA_DIR is not set; see .env.example}"
-    {{docker}} -v "$data":/data -e IFAGE_DATA_DIR=/data --network none {{image}} rotations --source {{quote(source)}}
+    tty=$([ -t 1 ] && echo -it || true)
+    {{docker}} -v "$data":/data -e IFAGE_DATA_DIR=/data --network none $tty {{image}} rotations --source {{quote(source)}}
 
 # Upload a source's OCR output to its remote and mark the objects uploaded, e.g. `just ocr push sonar`
 push source *args:
