@@ -1,11 +1,11 @@
 default:
     @just --list
 
-# Harvest DLN monograph MARC over OAI-PMH into patrinum.db, e.g. `just patrinum harvest --max-pages 2`
+# Harvest the DNLBooks MARC through the TIND API into patrinum.db, e.g. `just patrinum harvest --max-pages 2`
 harvest *args:
     uv run python main.py harvest {{args}}
 
-# Re-apply the DLN filter and parser to the stored raw MARC
+# Re-apply the filter and parser to the stored raw MARC
 reparse *args:
     uv run python main.py reparse {{args}}
 

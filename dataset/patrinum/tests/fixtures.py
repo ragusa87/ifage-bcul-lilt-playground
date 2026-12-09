@@ -35,23 +35,10 @@ def marc_xml(recid="1", fields=None, fixed="210101s2021    sz            000 0 f
     return f'<record xmlns="{MARC_NS}">{"".join(parts)}</record>'
 
 
-def oai_page(records, token=None, size=None):
-    body = []
-    for recid, xml, deleted in records:
-        status = ' status="deleted"' if deleted else ""
-        header = (
-            f"<header{status}><identifier>oai:bcu.tind.io:{recid}</identifier>"
-            "<datestamp>2026-01-01T00:00:00Z</datestamp></header>"
-        )
-        body.append(f"<record>{header}" + ("" if deleted else f"<metadata>{xml}</metadata>") + "</record>")
-    if token is not None or size is not None:
-        body.append(f'<resumptionToken completeListSize="{size}" cursor="0">{token or ""}</resumptionToken>')
-    return (
-        '<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><ListRecords>'
-        + "".join(body)
-        + "</ListRecords></OAI-PMH>"
-    ).encode()
-
-
-def oai_error(code):
-    return f'<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"><error code="{code}">x</error></OAI-PMH>'.encode()
+def tind_page(xmls, total=None, search_id="s1"):
+    parts = [f"<total>{total if total is not None else len(xmls)}</total>"]
+    if search_id:
+        parts.append(f"<search_id>{search_id}</search_id>")
+    body = "".join(x.replace(f' xmlns="{MARC_NS}"', "") for x in xmls)
+    parts.append(f'<collection xmlns="{MARC_NS}">{body}</collection>')
+    return f"<response>{''.join(parts)}</response>".encode()

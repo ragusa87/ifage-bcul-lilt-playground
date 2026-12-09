@@ -1,10 +1,12 @@
+import sqlite3
+
 import pytest
 
 import harvest
 import store
-from tests.fixtures import marc_xml, oai_error, oai_page
+from tests.fixtures import marc_xml, tind_page
 
-NOT_DLN = {"drop": ("983",)}
+NO_PDF = {"drop": ("856",)}
 
 
 @pytest.fixture
@@ -19,7 +21,7 @@ def fake_server(pages: dict):
 
     def get_bytes(url):
         calls.append(url)
-        key = url.split("resumptionToken=")[1] if "resumptionToken=" in url else None
+        key = url.split("search_id=")[1] if "search_id=" in url else None
         return pages[key]
 
     get_bytes.calls = calls
@@ -28,74 +30,93 @@ def fake_server(pages: dict):
 
 def two_pages():
     return {
-        None: oai_page([("1", marc_xml("1"), False), ("2", marc_xml("2", **NOT_DLN), False)], token="t1", size=3),
-        "t1": oai_page([("3", None, True)], token="", size=3),
+        None: tind_page([marc_xml("1"), marc_xml("2", **NO_PDF)], total=3, search_id="s1"),
+        "s1": tind_page([marc_xml("3")], total=3, search_id="s1"),
     }
 
 
-def test_run_keeps_rejects_and_finishes(conn):
-    outcome = harvest.run(conn, fake_server(two_pages()), harvest.HarvestConfig())
-    assert outcome == {"kept": 1, "not_dln": 1, "deleted": 1}
-    assert [r[0] for r in conn.execute("SELECT recid FROM documents")] == ["1"]
-    assert dict(conn.execute("SELECT recid, reason FROM rejects").fetchall()) == {"2": "not_dln", "3": "deleted"}
-    state = store.harvest_state(conn, harvest.DEFAULT_SET)
-    assert (state["pages"], state["complete_size"], state["token"]) == (2, 3, None)
+def run(conn, pages, **config):
+    return harvest.run(conn, fake_server(pages), harvest.HarvestConfig(**config))
+
+
+def test_run_pages_until_total_and_finishes(conn):
+    server = fake_server(two_pages())
+    outcome = harvest.run(conn, server, harvest.HarvestConfig())
+    assert outcome == {"kept": 2, "no_pdf": 1, "pruned": 0}
+    assert len(server.calls) == 2 and server.calls[1].endswith("search_id=s1")
+    assert [r[0] for r in conn.execute("SELECT recid FROM documents ORDER BY recid")] == ["1", "3"]
+    assert dict(conn.execute("SELECT recid, reason FROM rejects").fetchall()) == {"2": "no_pdf"}
+    state = store.harvest_state(conn, harvest.DEFAULT_COLLECTION)
+    assert (state["pages"], state["complete_size"]) == (2, 3)
     assert state["finished_at"]
 
 
+def test_empty_page_ends_the_run(conn):
+    pages = {None: tind_page([marc_xml("1")], total=5, search_id="s1"), "s1": tind_page([], total=5)}
+    assert run(conn, pages)["kept"] == 1
+    assert store.harvest_state(conn, harvest.DEFAULT_COLLECTION)["finished_at"]
+
+
 def test_raw_records_are_stripped_of_staff_fields(conn):
-    harvest.run(conn, fake_server(two_pages()), harvest.HarvestConfig())
+    run(conn, two_pages())
     payloads = [r["payload"] for r in store.raw_records(conn)]
-    assert len(payloads) == 2
+    assert len(payloads) == 3
     assert all("staff@example.org" not in p for p in payloads)
 
 
-def test_resume_from_saved_token(conn):
-    server = fake_server(two_pages())
-    harvest.run(conn, server, harvest.HarvestConfig(max_pages=1))
-    harvest.run(conn, server, harvest.HarvestConfig())
-    assert server.calls[1].endswith("resumptionToken=t1")
-    assert store.harvest_state(conn, harvest.DEFAULT_SET)["finished_at"]
+def test_complete_run_prunes_records_that_left_the_collection(conn):
+    run(conn, two_pages())
+    pages = {None: tind_page([marc_xml("1")], total=1, search_id=None)}
+    assert run(conn, pages)["pruned"] == 2
+    assert [r[0] for r in conn.execute("SELECT recid FROM documents")] == ["1"]
+    assert conn.execute("SELECT COUNT(*) FROM rejects").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM raw_records").fetchone()[0] == 1
 
 
-def test_expired_token_restarts(conn):
-    pages = two_pages()
-    harvest.run(conn, fake_server(pages), harvest.HarvestConfig(max_pages=1))
-    pages["t1"] = oai_error("badResumptionToken")
-    pages["t2"] = oai_page([], token="", size=3)
-    pages[None] = oai_page([("1", marc_xml("1"), False)], token="t2", size=3)
-    server = fake_server(pages)
-    harvest.run(conn, server, harvest.HarvestConfig())
-    assert server.calls[0].endswith("resumptionToken=t1")
-    assert "set=" in server.calls[1]
-
-
-def test_deleted_record_removes_kept_document(conn):
-    harvest.run(conn, fake_server({None: oai_page([("1", marc_xml("1"), False)])}), harvest.HarvestConfig())
-    harvest.run(conn, fake_server({None: oai_page([("1", None, True)])}), harvest.HarvestConfig(restart=True))
-    assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 0
-    assert conn.execute("SELECT COUNT(*) FROM raw_records").fetchone()[0] == 0
+def test_partial_run_does_not_prune(conn):
+    run(conn, two_pages())
+    outcome = run(conn, {None: tind_page([marc_xml("1")], total=3, search_id="s1")}, max_pages=1)
+    assert "pruned" not in outcome
+    assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 2
+    assert store.harvest_state(conn, harvest.DEFAULT_COLLECTION)["finished_at"] is None
 
 
 def test_reparse_reapplies_filter(conn):
-    harvest.run(conn, fake_server(two_pages()), harvest.HarvestConfig())
+    run(conn, two_pages())
     conn.execute("DELETE FROM documents")
-    assert harvest.reparse(conn) == {"kept": 1, "not_dln": 1}
-    assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 1
+    assert harvest.reparse(conn) == {"kept": 2, "no_pdf": 1}
+    assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 2
+
+
+def test_old_oai_raw_source_is_migrated(tmp_path):
+    path = str(tmp_path / "old.db")
+
+    old = sqlite3.connect(path)
+    old.executescript(
+        "CREATE TABLE raw_records (recid TEXT NOT NULL, source TEXT NOT NULL CHECK (source IN "
+        "('oai_marcxml', 'tind_files_json')), payload TEXT NOT NULL, datestamp TEXT, fetched_at TEXT NOT NULL, "
+        "PRIMARY KEY (recid, source));"
+        "INSERT INTO raw_records VALUES ('1', 'oai_marcxml', '<record/>', NULL, 'now');"
+    )
+    old.commit()
+    old.close()
+    conn = store.connect(path)
+    assert [tuple(r) for r in conn.execute("SELECT recid, source FROM raw_records")] == [("1", "marcxml")]
+    store.upsert_raw(conn, "2", "marcxml", "<record/>", None, "now")
 
 
 def test_summary_has_counts_only(conn):
-    harvest.run(conn, fake_server(two_pages()), harvest.HarvestConfig())
+    run(conn, two_pages())
     summary = store.summary(conn)
-    assert summary["documents"] == 1
-    assert summary["born_digital"] == 1
-    assert summary["size_hint_bytes"] == 1409408
-    assert summary["rejects"] == {"not_dln": 1, "deleted": 1}
-    assert summary["coverage"]["title"] == 1
+    assert summary["documents"] == 2
+    assert summary["born_digital"] == 2
+    assert summary["size_hint_bytes"] == 2 * 1409408
+    assert summary["rejects"] == {"no_pdf": 1}
+    assert summary["coverage"]["title"] == 2
 
 
 def test_ocr_view_lists_downloaded_pdfs_by_hash(conn):
-    harvest.run(conn, fake_server(two_pages()), harvest.HarvestConfig())
+    run(conn, two_pages())
     conn.execute(
         "INSERT INTO pdf_files (sha256, recid, file_name, downloaded_at) VALUES ('abc', '1', 'a.pdf', 'now')"
     )

@@ -8,21 +8,12 @@ def record(**kwargs):
     return marc.from_xml(marc_xml(**kwargs))
 
 
-def test_accepts_dln_book():
+def test_accepts_record_with_pdf():
     assert marc.reject_reason(record()) is None
 
 
-@pytest.mark.parametrize(
-    ("change", "reason"),
-    [
-        ({"drop": ("983",), "extra": [("983", "  ", [("b", "Publications vaudoises numérisées")])]}, "not_dln"),
-        ({"drop": ("972",)}, "not_bcul"),
-        ({"drop": ("037",), "extra": [("037", "  ", [("a", "SERIAL")])]}, "not_book"),
-        ({"drop": ("856",)}, "no_pdf"),
-    ],
-)
-def test_reject_reasons(change, reason):
-    assert marc.reject_reason(record(**change)) == reason
+def test_rejects_record_without_pdf():
+    assert marc.reject_reason(record(drop=("856",))) == "no_pdf"
 
 
 def test_staff_link_alone_is_not_a_pdf():

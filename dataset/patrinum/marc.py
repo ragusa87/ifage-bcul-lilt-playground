@@ -3,9 +3,6 @@ import xml.etree.ElementTree as ET
 
 MARC_NS = "http://www.loc.gov/MARC21/slim"
 NS = {"m": MARC_NS}
-DLN_DEPOSIT = "Dépôt légal numérique"
-BCUL_LIBRARY = "vdbcul"
-BOOK_PREFIX = "BOOK"
 BORN_DIGITAL = "Natifs numériques"
 STAFF_FIELDS = {"951"}
 TRAILING = " /:;,=."
@@ -82,15 +79,7 @@ def pdf_links(record: ET.Element) -> list[dict]:
 
 
 def reject_reason(record: ET.Element) -> str | None:
-    if DLN_DEPOSIT not in values(record, "983", "b"):
-        return "not_dln"
-    if BCUL_LIBRARY not in values(record, "972", "a"):
-        return "not_bcul"
-    if not any(v.startswith(BOOK_PREFIX) for v in values(record, "037", "a")):
-        return "not_book"
-    if not pdf_links(record):
-        return "no_pdf"
-    return None
+    return None if pdf_links(record) else "no_pdf"
 
 
 def imprint(record: ET.Element, code: str) -> str | None:

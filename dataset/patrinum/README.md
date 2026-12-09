@@ -7,12 +7,17 @@ Harvests the BCUL digital legal deposit (DLN) monographs from [Patrinum](https:/
 
 | Channel | Access | Use |
 | ------- | ------ | --- |
-| OAI-PMH `/oai2d`, set `Notices_bibliographiques` (14,810 records) | public | MARC metadata and labels, filtered at parse time |
-| TIND API v1 (`Authorization: Token …`), collection `DNLBooks` (7,371 records) | API key | file lists and PDFs (not implemented yet) |
+| TIND API v1 `/api/v1/search?c=DNLBooks&format=xml` (`Authorization: Token …`) | API key | MARC metadata and labels of the 7,380 DNLBooks records |
+| TIND API v1 `/api/v1/record/{recid}/files` | API key | file lists and PDFs (not implemented yet) |
 
-`/search`, `/rss` and `/record/*/export` are disallowed in `robots.txt` (`Crawl-Delay: 5`) and behind a WAF.
-There is no `DNLBooks` OAI set and the records carry no `980`: `DNLBooks` is a query-defined TIND collection.
-`BCULausanne` (278k records) is 97% articles, so the harvest uses `Notices_bibliographiques`.
+`DNLBooks` is a query-defined TIND collection with no OAI set, so the harvest reads it from the API, which applies
+the collection definition server side. `format=xml` returns 100 MARCXML records per page inside
+`<response><total/><search_id/><collection/></response>`; the next page is requested with `search_id`, and `size`
+is ignored. `just patrinum api-search <collection>` lists the ids of any collection (e.g. `Articles`, 267,833).
+
+The earlier OAI-PMH harvest of `Notices_bibliographiques` filtered on 983 $b, 972 $a and 037 $a and wrongly
+rejected 29 DNLBooks records, so it was dropped. `/search`, `/rss` and `/record/*/export` are disallowed in
+`robots.txt` (`Crawl-Delay: 5`) and behind a WAF.
 
 ## Rate limit
 
@@ -22,23 +27,17 @@ channel waits 5 s before each request:
 | Code | Delay | On errors |
 | ---- | ----- | --------- |
 | `harvest` (`http_client.Fetcher`) | `--delay 5` before every request, retries included | retries 429 / 5xx and network errors with exponential backoff |
-| `api-smoke` (`api_smoke.py`) | fixed 5 s before each files and download request | none, one try per request |
-| future API client | same 5 s default, configurable | must back off on 429 / 503 and honour `Retry-After` |
+| `api-search`, `api-smoke` | fixed 5 s before each files and download request | none, one try per request |
+| future files client | same 5 s default, configurable | must back off on 429 / 503 and honour `Retry-After` |
 
-At 5 s per request, the ~149-page OAI harvest takes ~12 min, and downloading 7,371 PDFs (one files call + one
-download each) takes ~20 h. Lower the delay only if BCUL allows it.
+The harvest is 74 pages. Downloading 7,380 PDFs (one files call + one download each) takes ~20 h at 5 s per
+request. Lower the delay only if BCUL allows it.
 
-## DLN filter
+## Filter
 
-A record is kept when all hold, otherwise it goes to `rejects` with the first failing reason:
-
-| Reason | Check |
-| ------ | ----- |
-| `not_dln` | `983 $b` = `Dépôt légal numérique` |
-| `not_bcul` | `972 $a` = `vdbcul` |
-| `not_book` | `037 $a` starts with `BOOK` (`BOOK_B`); periodicals expected to fail here |
-| `no_pdf` | a `856 4_ $u` link |
-| `deleted` | OAI header `status="deleted"` |
+Membership in `DNLBooks` decides what is harvested. A record is then kept unless it has no `856 4_ $u` PDF link
+(`no_pdf` in `rejects`). A complete run (not `--max-pages`) prunes `documents`, `rejects` and `raw_records` rows
+whose record left the collection.
 
 Staff emails (`856 $f`, which sits alone in `856 0_`, and `951`) are stripped before anything is stored.
 
@@ -58,15 +57,15 @@ Staff emails (`856 $f`, which sits alone in `856 0_`, and `951`) are stripped be
 | `isbn` | 020 $a |
 | `pdf_url`, `file_uuid`, `size_hint`, `pdf_count` | 856 4_ $u, $9, $s (bytes) |
 
-Tables: `documents` (kept), `raw_records` (stripped MARCXML of every live record, so `reparse` can change the
-filter without re-harvesting), `rejects`, `harvest_log` (resumption token, so an interrupted harvest resumes),
+Tables: `documents` (kept), `raw_records` (stripped MARCXML of every collection record, so `reparse` can change
+the filter without re-harvesting), `rejects`, `harvest_log` (collection size, pages, finished time),
 and `record_files` / `pdf_files` (keyed by sha256) for the API download step.
 
 ## Usage
 
 ```sh
-just patrinum harvest --max-pages 2   # smoke run, 200 records
-just patrinum harvest                 # ~149 pages, ~12 min at 5 s per request
+just patrinum harvest --max-pages 2   # smoke run, 200 records, no pruning
+just patrinum harvest                 # 74 pages, needs PATRINUM_TOKEN
 just patrinum stats
 just patrinum test
 just patrinum api-smoke 3          # token check: 3 PDFs, prints no content

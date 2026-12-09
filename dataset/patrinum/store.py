@@ -2,7 +2,18 @@ import json
 import sqlite3
 from datetime import UTC, datetime
 
-SCHEMA = """
+RAW_SCHEMA = """
+CREATE TABLE IF NOT EXISTS raw_records (
+  recid      TEXT NOT NULL,
+  source     TEXT NOT NULL CHECK (source IN ('marcxml', 'tind_files_json')),
+  payload    TEXT NOT NULL,
+  datestamp  TEXT,
+  fetched_at TEXT NOT NULL,
+  PRIMARY KEY (recid, source)
+);
+"""
+
+SCHEMA = RAW_SCHEMA + """
 CREATE TABLE IF NOT EXISTS documents (
   recid            TEXT PRIMARY KEY,
   record_type      TEXT,
@@ -30,14 +41,6 @@ CREATE TABLE IF NOT EXISTS documents (
   pdf_count        INTEGER NOT NULL,
   marc_datestamp   TEXT,
   harvested_at     TEXT NOT NULL
-);
-CREATE TABLE IF NOT EXISTS raw_records (
-  recid      TEXT NOT NULL,
-  source     TEXT NOT NULL CHECK (source IN ('oai_marcxml', 'tind_files_json')),
-  payload    TEXT NOT NULL,
-  datestamp  TEXT,
-  fetched_at TEXT NOT NULL,
-  PRIMARY KEY (recid, source)
 );
 CREATE TABLE IF NOT EXISTS rejects (
   recid       TEXT PRIMARY KEY,
@@ -105,8 +108,22 @@ def connect(path: str) -> sqlite3.Connection:
     conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
+    migrate_raw_source(conn)
     conn.executescript(SCHEMA)
     return conn
+
+
+def migrate_raw_source(conn: sqlite3.Connection) -> None:
+    row = conn.execute("SELECT sql FROM sqlite_master WHERE name = 'raw_records'").fetchone()
+    if not row or "'oai_marcxml'" not in row[0]:
+        return
+    conn.executescript(
+        "ALTER TABLE raw_records RENAME TO raw_records_old;"
+        + RAW_SCHEMA
+        + "INSERT INTO raw_records SELECT recid, "
+        "CASE source WHEN 'oai_marcxml' THEN 'marcxml' ELSE source END, payload, datestamp, fetched_at "
+        "FROM raw_records_old; DROP TABLE raw_records_old;"
+    )
 
 
 def upsert_document(conn: sqlite3.Connection, doc: dict, harvested_at: str) -> None:
@@ -144,7 +161,7 @@ def delete_raw(conn, recid: str) -> None:
     conn.execute("DELETE FROM raw_records WHERE recid = ?", (recid,))
 
 
-def raw_records(conn, source: str = "oai_marcxml"):
+def raw_records(conn, source: str = "marcxml"):
     return conn.execute("SELECT recid, payload, datestamp FROM raw_records WHERE source = ? ORDER BY recid", (source,))
 
 
@@ -161,12 +178,25 @@ def start_harvest(conn, set_spec: str) -> None:
     )
 
 
-def save_progress(conn, set_spec: str, token: str | None, complete_size: int | None) -> None:
+def save_progress(conn, collection: str, total: int | None, complete: bool) -> None:
     conn.execute(
-        "UPDATE harvest_log SET pages = pages + 1, token = ?, complete_size = COALESCE(?, complete_size), "
-        "finished_at = CASE WHEN ? IS NULL THEN ? END WHERE set_spec = ?",
-        (token, complete_size, token, now(), set_spec),
+        "UPDATE harvest_log SET pages = pages + 1, complete_size = COALESCE(?, complete_size), "
+        "finished_at = CASE WHEN ? THEN ? END WHERE set_spec = ?",
+        (total, complete, now(), collection),
     )
+
+
+def prune(conn, keep: set[str]) -> int:
+    conn.execute("CREATE TEMP TABLE IF NOT EXISTS keep_ids (recid TEXT PRIMARY KEY)")
+    conn.execute("DELETE FROM keep_ids")
+    conn.executemany("INSERT INTO keep_ids VALUES (?)", ((r,) for r in keep))
+    dropped = conn.execute(
+        "SELECT COUNT(*) FROM (SELECT recid FROM documents UNION SELECT recid FROM rejects "
+        "UNION SELECT recid FROM raw_records) WHERE recid NOT IN (SELECT recid FROM keep_ids)"
+    ).fetchone()[0]
+    for table in ("documents", "rejects", "raw_records"):
+        conn.execute(f"DELETE FROM {table} WHERE recid NOT IN (SELECT recid FROM keep_ids)")
+    return dropped
 
 
 def summary(conn) -> dict:

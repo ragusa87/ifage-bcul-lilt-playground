@@ -17,6 +17,7 @@ class Fetcher:
         timeout: float = 120.0,
         urlopen: Callable = urllib.request.urlopen,
         sleep: Callable[[float], None] = time.sleep,
+        headers: dict[str, str] | None = None,
     ):
         self.delay = delay
         self.retries = retries
@@ -24,9 +25,10 @@ class Fetcher:
         self.timeout = timeout
         self._urlopen = urlopen
         self._sleep = sleep
+        self.headers = {"User-Agent": USER_AGENT, **(headers or {})}
 
     def get_bytes(self, url: str) -> bytes:
-        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        request = urllib.request.Request(url, headers=self.headers)
         for attempt in range(self.retries + 1):
             if self.delay:
                 self._sleep(self.delay)
