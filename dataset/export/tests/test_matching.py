@@ -1,6 +1,6 @@
 from ifage_common.normalize import norm, norm_words
 
-from matching import concat, find_spans, find_years
+from matching import concat, find_spans, find_years, plausible, trigrams
 
 
 def spans(page: str, label: str, threshold: float = 90):
@@ -52,8 +52,6 @@ def test_years_with_day_and_month():
 
 
 def test_plausible_uses_trigram_overlap():
-    from matching import plausible, trigrams
-
     page = trigrams("lesoiseanxduiac")
     assert plausible(page, "lesoiseauxdulac", 0.4)
     assert not plausible(page, "economiesuisse", 0.4)
