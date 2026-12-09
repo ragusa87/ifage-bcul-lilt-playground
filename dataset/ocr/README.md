@@ -44,7 +44,7 @@ Options: `--id`/`--ids-file`, `--language`, `--kind`, `--limit`, `--only needs-o
 are not redone on later runs; `--retry-failed` redoes the failed ones, `--force` redoes everything selected.
 
 `just ocr blacklist <source> --failed [--dry-run]` adds every failed document to the source's `blacklist` table
-(`source`, `id`, `reason`, `detail`, `added_at`); `--id X --reason R` adds single documents. The reason defaults to
+(`source`, `id`, `reason`, `detail`, `added_at`); `--id X --reason R` adds single documents and `--id X --remove` takes them off. The reason defaults to
 the ocrmypdf exit code: 4 `ocr_output_invalid` (broken streams in the input PDF), 15 `ocr_worker_crashed`. Blacklisted
 documents are never selected again, even with `--force` or `--retry-failed`, and locate records them as
 `skipped` with reason `blacklisted:<reason>`.

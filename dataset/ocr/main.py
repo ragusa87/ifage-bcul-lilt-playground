@@ -65,6 +65,7 @@ def parser() -> argparse.ArgumentParser:
     black.add_argument("--failed", action="store_true", help="every document whose OCR failed")
     black.add_argument("--id", action="append", default=[], dest="ids")
     black.add_argument("--reason", help="reason code; default derived from the OCR error")
+    black.add_argument("--remove", action="store_true", help="take the --id documents off the blacklist")
     black.add_argument("--dry-run", action="store_true")
     return p
 
@@ -165,6 +166,13 @@ def blacklist_entries(failed: list[tuple[str, str | None]], ids: list[str], reas
 
 
 def cmd_blacklist(console: Console, conn: sqlite3.Connection, source: str, args) -> int:
+    if args.remove:
+        if not args.ids or args.failed:
+            console.print("[red]error:[/red] --remove takes --id only")
+            return 2
+        if not args.dry_run:
+            console.print(f"removed {state.unblacklist(conn, source, args.ids)} of {len(args.ids)} from the blacklist")
+        return 0
     if not args.failed and not args.ids:
         console.print("[red]error:[/red] pass --failed and/or --id")
         return 2

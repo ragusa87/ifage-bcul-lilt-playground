@@ -3,7 +3,7 @@ import sqlite3
 import pytest
 
 from state import (
-    Run, StoredObject, blacklist, blacklisted_ids, failed_runs, failure_reason, finished_ids, init, record_object, record_rotation, record_run, runs_missing_rotation,
+    Run, StoredObject, blacklist, unblacklist, blacklisted_ids, failed_runs, failure_reason, finished_ids, init, record_object, record_rotation, record_run, runs_missing_rotation,
 )
 
 
@@ -87,3 +87,9 @@ def test_blacklist_upserts_per_source(conn):
     blacklist(conn, "other", [("9", "manual", None)])
     assert blacklisted_ids(conn, "sonar") == {"1"}
     assert conn.execute("SELECT reason FROM blacklist WHERE source = 'sonar'").fetchall() == [("manual",)]
+
+
+def test_unblacklist(conn):
+    blacklist(conn, "sonar", [("1", "manual", None), ("2", "manual", None)])
+    assert unblacklist(conn, "sonar", ["1", "9"]) == 1
+    assert blacklisted_ids(conn, "sonar") == {"2"}

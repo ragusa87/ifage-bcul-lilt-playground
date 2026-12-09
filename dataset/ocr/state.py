@@ -145,3 +145,9 @@ def blacklist(conn: sqlite3.Connection, source: str, entries: list[tuple[str, st
 
 def blacklisted_ids(conn: sqlite3.Connection, source: str) -> set[str]:
     return {r[0] for r in conn.execute("SELECT id FROM blacklist WHERE source = ?", (source,))}
+
+
+def unblacklist(conn: sqlite3.Connection, source: str, ids: list[str]) -> int:
+    removed = conn.executemany("DELETE FROM blacklist WHERE source = ? AND id = ?", [(source, id) for id in ids]).rowcount
+    conn.commit()
+    return removed
