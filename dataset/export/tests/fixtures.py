@@ -3,11 +3,19 @@ import sqlite3
 
 import pymupdf
 
+from sources import Source
+
 DOCS_SQL = """
 CREATE TABLE documents (pid TEXT PRIMARY KEY, title TEXT, subtitle TEXT, authors TEXT, year INTEGER,
                         kind_label TEXT, language TEXT);
 CREATE TABLE ocr_runs (source TEXT, id TEXT, status TEXT, classification TEXT, output_path TEXT);
+CREATE VIEW label_documents AS
+  SELECT pid AS id, kind_label AS kind, language, title, subtitle, authors, year FROM documents;
 """
+
+
+def sonar(db) -> Source:
+    return Source("sonar", db, "sonar.ch/pdf", "label_documents")
 
 
 def make_db(path: str, rows: list[dict]) -> sqlite3.Connection:

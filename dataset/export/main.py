@@ -20,10 +20,11 @@ from rich.table import Table
 import stats
 import store
 from labels import Thresholds
-from sources import SOURCES, sonar_docs
+from sources import load_sources, source_docs
 from worker import Task, run
 
 PARAMS_VERSION = 1
+SOURCES = load_sources()
 
 
 def parser() -> argparse.ArgumentParser:
@@ -116,7 +117,7 @@ def cmd_locate(args, console: Console) -> int:
     conn = store.connect(str(source.db))
     thresholds = Thresholds(title=args.title_threshold, author=args.author_threshold)
     params = {"version": PARAMS_VERSION, **asdict(thresholds)}
-    todo = select(sonar_docs(conn, source, data_dir), store.located_ids(conn, source.name), args.limit, args.seed,
+    todo = select(source_docs(conn, source, data_dir), store.located_ids(conn, source.name), args.limit, args.seed,
                   args.force)
     ready = [d for d in todo if d.pdf]
     for doc in todo:

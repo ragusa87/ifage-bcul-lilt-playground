@@ -1,9 +1,7 @@
 import sqlite3
 
 import main
-import sources
-from sources import SONAR_META, Source
-from tests.fixtures import make_db, make_pdf
+from tests.fixtures import make_db, make_pdf, sonar
 
 
 def test_locate_end_to_end(tmp_path, monkeypatch):
@@ -15,8 +13,7 @@ def test_locate_end_to_end(tmp_path, monkeypatch):
     ]).close()
     make_pdf(tmp_path / "sonar.ch/pdf/1.pdf", [[(100, "Les oiseaux du lac"), (150, "Marie Curie")], [(700, "2019")]])
     (tmp_path / "sonar.ch/pdf/3.pdf").write_bytes(b"not a pdf")
-    monkeypatch.setitem(sources.SOURCES, "sonar", Source("sonar", db, "sonar.ch/pdf", SONAR_META))
-    monkeypatch.setattr(main, "SOURCES", sources.SOURCES)
+    monkeypatch.setitem(main.SOURCES, "sonar", sonar(db))
 
     assert main.main(["locate", "--source", "sonar", "--data-dir", str(tmp_path), "--jobs", "1"]) == 0
 

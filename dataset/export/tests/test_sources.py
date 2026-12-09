@@ -1,6 +1,10 @@
 from labels import Labels
-from sources import SONAR_META, Source, resolve_pdf, sonar_docs
-from tests.fixtures import make_db, make_pdf
+import sqlite3
+
+import pytest
+
+from sources import CONFIG, load_sources, resolve_pdf, source_docs
+from tests.fixtures import make_db, make_pdf, sonar
 
 
 def test_resolve_pdf(tmp_path):
@@ -15,14 +19,42 @@ def test_resolve_pdf(tmp_path):
     assert resolve_pdf("done", "sonar.ch/enriched/pdf/1.pdf", raw, tmp_path) == (enriched, "enriched", None)
 
 
-def test_sonar_docs(tmp_path):
+def test_source_docs(tmp_path):
     conn = make_db(":memory:", [
         {"pid": "10", "title": "T", "subtitle": "S", "authors": ["A B"], "year": 2019, "ocr": ("skipped", None)},
         {"pid": "9", "title": "U"},
     ])
     make_pdf(tmp_path / "sonar.ch/pdf/10.pdf", [[]])
-    docs = sonar_docs(conn, Source("sonar", tmp_path / "x.db", "sonar.ch/pdf", SONAR_META), tmp_path)
+    docs = source_docs(conn, sonar(tmp_path / "x.db"), tmp_path)
     assert [d.id for d in docs] == ["9", "10"]
     assert docs[0].reason == "ocr_pending" and docs[0].pdf is None
     assert docs[1].labels == Labels("T", "S", ("A B",), 2019)
     assert docs[1].layer == "raw" and docs[1].pdf.name == "10.pdf"
+
+
+def test_source_docs_without_ocr_runs(tmp_path):
+    conn = sqlite3.connect(":memory:")
+    conn.row_factory = sqlite3.Row
+    conn.execute("CREATE TABLE label_documents (id TEXT, title TEXT, subtitle TEXT, authors TEXT, year INTEGER)")
+    conn.execute("INSERT INTO label_documents VALUES ('ab12', 'T', NULL, NULL, NULL)")
+    docs = source_docs(conn, sonar(tmp_path / "x.db"), tmp_path)
+    assert [(d.id, d.reason) for d in docs] == [("ab12", "ocr_pending")]
+
+
+def test_load_sources(tmp_path):
+    config = tmp_path / "sources.toml"
+    config.write_text(
+        '[a]\ndb = "dataset/a.db"\nraw_dir = "a/pdf"\nlabels_table = "label_documents"\n'
+        '[b]\ndb = "dataset/b.db"\nraw_dir = "b/pdf"\n'
+    )
+    loaded = load_sources(config, tmp_path)
+    assert list(loaded) == ["a"]
+    assert loaded["a"].db == tmp_path / "dataset/a.db" and loaded["a"].raw_dir == "a/pdf"
+    assert "FROM label_documents" in loaded["a"].meta_sql
+    config.write_text('[a]\ndb = "a.db"\nraw_dir = "a/pdf"\nlabels_table = "x; DROP TABLE y"\n')
+    with pytest.raises(ValueError):
+        load_sources(config, tmp_path)
+
+
+def test_repo_config_has_the_ocr_sources():
+    assert set(load_sources(CONFIG)) == {"sonar", "patrinum"}

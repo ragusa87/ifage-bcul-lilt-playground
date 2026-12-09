@@ -3,8 +3,7 @@ import pytest
 import stats
 import store
 from labels import Location
-from sources import SONAR_META
-from tests.fixtures import make_db
+from tests.fixtures import make_db, sonar
 
 
 def loc(field, page, y0=100):
@@ -23,7 +22,7 @@ def conn():
                locations=[loc("title", 1), loc("title", 7), loc("author", 1, 500), loc("date", 20, 900)])
     store.save(connection, "sonar", "2", "located", pages=5, layer="enriched", locations=[loc("title", 3, 800)])
     store.save(connection, "sonar", "3", "located", pages=30, layer="raw", locations=[loc("date", 12)])
-    stats.ensure_views(connection, SONAR_META)
+    stats.ensure_views(connection, sonar(":memory:").meta_sql)
     return connection
 
 

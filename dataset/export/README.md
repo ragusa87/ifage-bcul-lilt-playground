@@ -3,6 +3,14 @@
 Finds where each label (title, author, year) is printed in a source's PDFs, measures it, and will export words,
 boxes (0-1000) and BIO tags for LiLT once the page window is chosen.
 
+## Sources
+
+Sources come from `dataset/sources.toml`, the same file as OCR (`dataset/ocr/sources.toml` is a copy kept until the
+running OCR finishes). Locate uses every entry with a `labels_table`: a table or view in the source DB with `id`,
+`kind`, `language`, `title`, `subtitle`, `authors` (JSON array) and `year`, keyed like the OCR ids. SONAR and Patrinum
+both expose it as the `label_documents` view (Patrinum by PDF sha256). Results land in the source's own DB, so
+Patrinum labels and locations never leave the private DB.
+
 ## locate
 
 `just export locate sonar [--limit N --jobs 8 --force]` searches the whole PDF of every document whose text layer is
