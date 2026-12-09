@@ -1,0 +1,17 @@
+default:
+    @just --list
+
+test *args:
+    uv run pytest {{args}}
+
+# Download a source DB and the model-input files of one export, e.g. `just training data-pull sonar s1`
+data-pull source export:
+    uv run python main.py data-pull {{source}} {{export}}
+
+# Upload a run's weights; the remote (public or encrypted private) follows run.json, e.g. `just training weights-push stage1`
+weights-push run:
+    uv run python main.py weights-push {{run}}
+
+# Download a run's weights, e.g. `just training weights-pull stage1` or `just training weights-pull stage2 --private`
+weights-pull run *args:
+    uv run python main.py weights-pull {{run}} {{args}}

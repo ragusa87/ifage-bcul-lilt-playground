@@ -6,6 +6,7 @@ mod patrinum 'dataset/patrinum/justfile'
 mod export 'dataset/export/justfile'
 mod common 'dataset/common/justfile'
 mod dashboard 'dataset/dashboard/justfile'
+mod training 'training/justfile'
 
 default:
     @just --list

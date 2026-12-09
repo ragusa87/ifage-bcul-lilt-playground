@@ -4,6 +4,7 @@
 # remote: rclone destination root for `just ocr push`; enriched files land at <remote>/<enriched_dir>.
 # labels_table: table or view read by `just export locate`, columns id, kind, language, title, subtitle,
 # authors (JSON array) and year, with the same ids as `table`.
+# db_remote: rclone path of the DB snapshot (`just <source> db-push`), pulled by `just training data-pull`.
 
 [sonar]
 private = false
@@ -18,6 +19,7 @@ enriched_dir = "sonar.ch/enriched/pdf"
 fetch = true
 remote = "ifage_public:ifage-public"
 labels_table = "label_documents"
+db_remote = "ifage_public:ifage-public/sonar.ch/sonar.db"
 
 [patrinum]
 private = true
@@ -32,3 +34,4 @@ enriched_dir = "patrinum/enriched/pdf"
 fetch = false
 remote = "ifage_private:"
 labels_table = "label_documents"
+db_remote = "ifage_private:patrinum/patrinum.db"
