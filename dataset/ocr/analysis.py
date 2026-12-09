@@ -76,16 +76,30 @@ def analyse(path: Path, min_chars: int = 1) -> Analysis:
     return Analysis(tuple(chars), frozenset(blank), min_chars, tuple(rotations))
 
 
-def isolated(fn: Callable, *args):
+Warnings = Callable[[list[str]], None]
+
+
+def with_mupdf_messages(fn: Callable, *args):
+    pymupdf.TOOLS.mupdf_display_errors(False)
+    pymupdf.TOOLS.mupdf_warnings(reset=True)
+    result = fn(*args)
+    messages = pymupdf.TOOLS.mupdf_warnings(reset=True).splitlines()
+    return result, list(dict.fromkeys(m for m in messages if m.strip()))
+
+
+def isolated(fn: Callable, *args, on_warning: Warnings = lambda messages: None):
     with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as pool:
         try:
-            return pool.submit(fn, *args).result()
+            result, messages = pool.submit(with_mupdf_messages, fn, *args).result()
         except BrokenProcessPool as exc:
             raise RuntimeError(f"{fn.__name__} crashed its worker process") from exc
+    if messages:
+        on_warning(messages)
+    return result
 
 
-def analyse_isolated(path: Path, min_chars: int = 1) -> Analysis:
-    return isolated(analyse, path, min_chars)
+def analyse_isolated(path: Path, min_chars: int = 1, on_warning: Warnings = lambda messages: None) -> Analysis:
+    return isolated(analyse, path, min_chars, on_warning=on_warning)
 
 
 def is_landscape(page: pymupdf.Page) -> bool:
@@ -133,5 +147,7 @@ def visual_turns(before: Path, after: Path, dpi: int = 16) -> list[tuple[int, in
     return turns
 
 
-def visual_turns_isolated(before: Path, after: Path) -> list[tuple[int, int]]:
-    return isolated(visual_turns, before, after)
+def visual_turns_isolated(
+    before: Path, after: Path, on_warning: Warnings = lambda messages: None
+) -> list[tuple[int, int]]:
+    return isolated(visual_turns, before, after, on_warning=on_warning)

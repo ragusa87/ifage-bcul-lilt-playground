@@ -123,6 +123,21 @@ def test_visual_turns_ignores_blank_pages(tmp_path):
     assert visual_turns(tmp_path / "before.pdf", tmp_path / "after.pdf") == []
 
 
+def test_isolated_reports_mupdf_messages(tmp_path):
+    doc = pymupdf.open()
+    doc.new_page().insert_text((72, 72), "Synthetic page")
+    good = tmp_path / "good.pdf"
+    doc.save(good)
+    broken = tmp_path / "broken.pdf"
+    broken.write_bytes(good.read_bytes().replace(b"xref", b"xrfe"))
+    seen = []
+    assert analyse_isolated(broken, on_warning=seen.append).pages == 1
+    assert any("repair" in m for m in seen[0])
+    seen.clear()
+    analyse_isolated(good, on_warning=seen.append)
+    assert seen == []
+
+
 def test_isolated_turns_a_worker_crash_into_an_error():
     with pytest.raises(RuntimeError, match="abort crashed"):
         isolated(os.abort)

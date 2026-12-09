@@ -125,6 +125,7 @@ def process(
     on_start: Callable[[int], None] = lambda pid: None,
     fetch: Callable[[str], bytes] | None = None,
     run: Callable[..., Measure] = execute,
+    on_warning: Callable[[list[str]], None] = lambda messages: None,
 ) -> Outcome:
     source = settings.source
     record = Run(
@@ -140,7 +141,7 @@ def process(
     try:
         raw = source.raw_dir / f"{doc.id}.pdf"
         obtain_raw(raw, doc.url, source.fetch, fetch or download)
-        before = analyse_isolated(raw)
+        before = analyse_isolated(raw, on_warning=on_warning)
         on_pages(before.pages)
         record.classification = before.classification
         record.pages = before.pages
@@ -161,7 +162,7 @@ def process(
         record.peak_rss_mb = round(measure.peak_rss_mb, 1)
         if measure.returncode != 0:
             raise OcrError(f"ocrmypdf exited with {measure.returncode}: {measure.stderr_tail.strip()}")
-        return Outcome(record, finish(record, before, raw, tmp, source))
+        return Outcome(record, finish(record, before, raw, tmp, source, on_warning))
     except Exception as exc:
         tmp.unlink(missing_ok=True)
         record.status = "failed"
@@ -171,14 +172,17 @@ def process(
         record.finished_at = now()
 
 
-def finish(record: Run, before: Analysis, raw: Path, tmp: Path, source: Source) -> StoredObject:
-    after = analyse_isolated(tmp)
+def finish(
+    record: Run, before: Analysis, raw: Path, tmp: Path, source: Source,
+    on_warning: Callable[[list[str]], None] = lambda messages: None,
+) -> StoredObject:
+    after = analyse_isolated(tmp, on_warning=on_warning)
     out = source.enriched_dir / f"{record.id}.pdf"
     os.replace(tmp, out)
     record.status = "done"
     record.pages_ocred = before.pages_to_ocr(record.mode)
     record.chars_after = after.chars
-    rotated = visual_turns_isolated(raw, out)
+    rotated = visual_turns_isolated(raw, out, on_warning=on_warning)
     record.pages_rotated = len(rotated)
     record.rotated_pages = json.dumps(rotated)
     record.output_path = source.relative(out)
@@ -204,8 +208,9 @@ def finish(record: Run, before: Analysis, raw: Path, tmp: Path, source: Source) 
 def backfill_rotations(
     conn: sqlite3.Connection,
     source: Source,
-    change: Callable[[Path, Path], list[tuple[int, int]]] = visual_turns_isolated,
+    change: Callable[..., list[tuple[int, int]]] = visual_turns_isolated,
     on_error: Callable[[str, Exception], None] = lambda id, exc: None,
+    on_warning: Callable[[str, list[str]], None] = lambda id, messages: None,
     on_missing: Callable[[str], None] = lambda id: None,
     progress: Callable[[list], Iterable] = lambda rows: rows,
     force: bool = False,
@@ -217,12 +222,16 @@ def backfill_rotations(
             counts["missing"] += 1
             on_missing(id)
             continue
+        warned = []
         try:
-            rotated = change(raw, out)
+            rotated = change(raw, out, on_warning=warned.extend)
         except Exception as exc:
             counts["failed"] += 1
             on_error(id, exc)
             continue
+        if warned:
+            counts["warned"] += 1
+            on_warning(id, warned)
         state.record_rotation(conn, source.name, id, len(rotated), json.dumps(rotated))
         counts["documents"] += 1
         counts["rotated_documents"] += bool(rotated)

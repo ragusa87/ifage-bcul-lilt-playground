@@ -209,10 +209,12 @@ def test_backfill_rotations(source):
             path.touch()
     changes = {"1": [(2, 270)], "2": []}
 
-    def change(raw, out):
+    def change(raw, out, on_warning):
+        if raw.stem == "2":
+            on_warning(["format error: cmsOpenProfileFromMem failed"])
         return changes[raw.stem]
 
-    errors, missing, totals = [], [], []
+    errors, missing, totals, warnings = [], [], [], []
 
     def progress(rows):
         totals.append(len(rows))
@@ -220,9 +222,11 @@ def test_backfill_rotations(source):
 
     counts = backfill_rotations(
         conn, source, change, on_error=lambda id, exc: errors.append(id), on_missing=missing.append, progress=progress,
+        on_warning=lambda id, messages: warnings.append((id, messages)),
     )
+    assert warnings == [("2", ["format error: cmsOpenProfileFromMem failed"])]
     assert totals == [4]
-    assert counts == {"documents": 2, "rotated_documents": 1, "rotated_pages": 1, "failed": 1, "missing": 1}
+    assert counts == {"documents": 2, "rotated_documents": 1, "rotated_pages": 1, "failed": 1, "missing": 1, "warned": 1}
     assert (errors, missing) == (["3"], ["4"])
     rows = conn.execute("SELECT id, pages_rotated, rotated_pages FROM ocr_runs ORDER BY id").fetchall()
     assert rows == [("1", 1, "[[2, 270]]"), ("2", 0, "[]"), ("3", None, None), ("4", None, None)]

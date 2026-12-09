@@ -105,6 +105,10 @@ def dry_run(console: Console, docs: list[Document], source: Source, mode: str, o
     console.print(f"{len(docs)} documents, {pages} pages, {to_ocr} pages to OCR; {split}")
 
 
+def mupdf_summary(messages: list[str], limit: int = 300) -> str:
+    return "; ".join(messages)[:limit]
+
+
 def run_ocr(console: Console, conn: sqlite3.Connection, docs: list[Document], settings: Settings, jobs: int, min_free: int) -> Stats:
     stats = Stats(total=len(docs))
     monitor = Monitor()
@@ -115,6 +119,7 @@ def run_ocr(console: Console, conn: sqlite3.Connection, docs: list[Document], se
             job.item, settings,
             on_pages=lambda pages: setattr(job, "pages", pages),
             on_start=lambda pid: setattr(job, "pid", pid),
+            on_warning=lambda messages: live.console.print(f"[yellow]MuPDF[/yellow] {job.item.id}: {mupdf_summary(messages)}"),
         )
 
     def on_result(doc, result):
@@ -158,11 +163,12 @@ def main(argv: list[str] | None = None) -> int:
         missing = []
         counts = backfill_rotations(
             conn, source, on_error=lambda id, exc: console.print(f"[red]failed[/red] {id}: {exc}"), on_missing=missing.append,
+            on_warning=lambda id, messages: console.print(f"[yellow]MuPDF[/yellow] {id}: {mupdf_summary(messages)}"),
             progress=lambda rows: track(rows, description="rotations", console=console), force=args.force,
         )
         console.print(
             f"{counts['documents']} documents checked, {counts['rotated_documents']} with rotated pages, "
-            f"{counts['rotated_pages']} pages rotated, {counts['failed']} failed"
+            f"{counts['rotated_pages']} pages rotated, {counts['failed']} failed, {counts['warned']} with MuPDF messages"
         )
         if missing:
             console.print(f"[yellow]skipped {len(missing)}[/yellow], raw or OCR file not found: {', '.join(missing)}")
