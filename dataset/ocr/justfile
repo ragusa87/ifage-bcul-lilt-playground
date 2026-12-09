@@ -15,7 +15,7 @@ run source *args:
     #!/usr/bin/env bash
     set -euo pipefail
     data="${IFAGE_DATA_DIR:?IFAGE_DATA_DIR is not set; see .env.example}"
-    net=$(python3 -I source_config.py network sources.toml {{quote(source)}})
+    net=$(python3 -I source_config.py network ../sources.toml {{quote(source)}})
     tty=$([ -t 1 ] && echo -it || true)
     {{docker}} ${OCR_DOCKER_ARGS:-} -v "$data":/data -e IFAGE_DATA_DIR=/data $net $tty {{image}} run --source {{quote(source)}} {{args}}
 
@@ -32,7 +32,7 @@ push source *args:
     #!/usr/bin/env bash
     set -euo pipefail
     data="${IFAGE_DATA_DIR:?IFAGE_DATA_DIR is not set; see .env.example}"
-    cfg() { python3 -I source_config.py "$1" sources.toml {{quote(source)}}; }
+    cfg() { python3 -I source_config.py "$1" ../sources.toml {{quote(source)}}; }
     local_dir="$data/$(cfg enriched-dir)"
     db="{{dataset}}/../$(cfg db)"
     started=$(date -u +%Y-%m-%dT%H:%M:%S+00:00)

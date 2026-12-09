@@ -6,7 +6,7 @@ image. Results are recorded in the source DB (`ocr_runs`, `objects`).
 ## Storage
 
 `just ocr run` mounts the repo `dataset/` on `/repo/dataset` (source DBs) and `$IFAGE_DATA_DIR` on `/data`
-(PDFs). `sources.toml` paths:
+(PDFs). `dataset/sources.toml` paths (shared with `dataset/export` and `dataset/dashboard`):
 
 | Key | Relative to | SONAR | Patrinum |
 | --- | ----------- | ----- | -------- |
@@ -21,7 +21,7 @@ record), so its ids are PDF hashes.
 
 ## Adding a source
 
-Any source works without code changes: add a `[name]` entry to `sources.toml`. The source must provide a table or
+Any source works without code changes: add a `[name]` entry to `dataset/sources.toml`. The source must provide a table or
 view with the four configured columns (id, PDF URL, language, kind) and keep its PDFs at
 `$IFAGE_DATA_DIR/<raw_dir>/<id>.pdf`. When the files are not named by the table's id (Patrinum names them by hash),
 expose a view that maps them. Set `fetch = false` for private sources.

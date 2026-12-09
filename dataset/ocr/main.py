@@ -153,7 +153,7 @@ def main(argv: list[str] | None = None) -> int:
     except datadir.DataDirError as error:
         console.print(f"[red]error:[/red] {error}")
         return 2
-    source = load_source(HERE / "sources.toml", args.source, ROOT, data_root)
+    source = load_source(HERE.parent / "sources.toml", args.source, ROOT, data_root)
     if not source.db.exists():
         console.print(f"[red]error:[/red] {source.db.relative_to(ROOT)} does not exist; harvest the source first")
         return 2
