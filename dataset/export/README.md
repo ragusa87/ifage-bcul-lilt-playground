@@ -44,3 +44,23 @@ punctuation, ligatures and hyphenated line breaks do not matter. Every match is 
 
 A label that is not found stays in the data: its words will be tagged `O`, so the model learns not to output a
 field that is not printed.
+
+## build and push (training export)
+
+`just export build sonar [--jobs 8 --name N --limit 50]` writes one Parquet file,
+`$IFAGE_DATA_DIR/<source dir>/export/<name>/pages.parquet` (default name `<date>-p<first>-<last>`):
+
+- Pages: `ifage_common.window` (`IFAGE_FIRST_PAGES` first + `IFAGE_LAST_PAGES` last) of the best PDF: the OCR PDF
+  when OCR is done, else the original. Blacklisted documents and documents without a PDF are skipped.
+- One row per page, in document id order: `source, id, layer, kind, language, title, subtitle, authors, year,
+  page, page_count, width, height`, word level `words`, `bboxes` (0-1000), `tags` (BIO), and `windows`, the page
+  tokenized with the LiLT tokenizer (`nielsr/lilt-xlm-roberta-base`, 512 tokens, stride 128):
+  `input_ids`, `bbox` per token (sub-tokens inherit the word box, special tokens `[0,0,0,0]`), `labels`
+  (tag id on a word's first sub-token, `-100` elsewhere) and `word_ids` (`-1` for special tokens).
+- Tags `O, B-/I-TITLE, B-/I-AUTHOR, B-/I-DATE`: every match of `locate`'s rules on the exported pages, title over
+  author over date on overlaps. A label that is not printed leaves its words `O`. No train/val split yet.
+- The Parquet schema metadata (`ifage` key) and the `exports` table in the source DB keep the parameters (window,
+  tokenizer, thresholds, label list, git commit), counts, size and sha256.
+
+`just export push sonar <name>` copies the file to the source's `remote` from `dataset/sources.toml`
+(`<remote>/<source dir>/export/<name>/`) and sets `exports.uploaded_at`.
