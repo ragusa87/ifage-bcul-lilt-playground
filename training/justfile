@@ -8,6 +8,11 @@ test *args:
 data-pull source export:
     uv run python main.py data-pull {{source}} {{export}}
 
+# Fine-tune LiLT on an export, e.g. `just training train stage1 --source sonar --export s1` or, from stage 1,
+# `just training train stage2 --source patrinum --export p1 --init stage1`
+train run *args:
+    uv run python main.py train {{run}} {{args}}
+
 # Upload a run's weights; the remote (public or encrypted private) follows run.json, e.g. `just training weights-push stage1`
 weights-push run:
     uv run python main.py weights-push {{run}}

@@ -4,6 +4,7 @@ from rich.console import Console
 
 import config
 import fetch
+import train
 import weights
 from privacy import PrivacyError
 
@@ -14,6 +15,18 @@ def parser(sources: list[str]) -> argparse.ArgumentParser:
     d = sub.add_parser("data-pull", help="download a source DB and the model-input files of one export")
     d.add_argument("source", choices=sources)
     d.add_argument("export")
+    t = sub.add_parser("train", help="fine-tune LiLT on an export's train split, keep the best checkpoint on val")
+    t.add_argument("run")
+    t.add_argument("--source", choices=sources, required=True)
+    t.add_argument("--export", required=True)
+    t.add_argument("--init", default=config.BASE_MODEL, help="HF model id, local path, or an earlier run name")
+    t.add_argument("--epochs", type=float, default=5)
+    t.add_argument("--lr", type=float, default=5e-5)
+    t.add_argument("--batch-size", type=int, default=8)
+    t.add_argument("--grad-accum", type=int, default=1)
+    t.add_argument("--max-steps", type=int, default=-1)
+    t.add_argument("--seed", type=int, default=42)
+    t.add_argument("--workers", type=int, default=2)
     w = sub.add_parser("weights-push", help="upload a run (public or private remote from its run.json)")
     w.add_argument("run")
     w = sub.add_parser("weights-pull", help="download a run")
@@ -31,6 +44,14 @@ def cmd_data_pull(args, sources, root, console: Console) -> int:
     return 0
 
 
+def cmd_train(args, sources, root, console: Console) -> int:
+    cfg = train.TrainConfig(args.run, args.source, args.export, args.init, args.epochs, args.lr, args.batch_size,
+                            args.grad_accum, args.max_steps, seed=args.seed, workers=args.workers)
+    out = train.train(cfg, sources[args.source], root)
+    console.print(f"run {args.run} saved to {out}")
+    return 0
+
+
 def cmd_weights_push(args, sources, root, console: Console) -> int:
     console.print(f"pushed {args.run} to {weights.push(args.run, root)}")
     return 0
@@ -41,7 +62,7 @@ def cmd_weights_pull(args, sources, root, console: Console) -> int:
     return 0
 
 
-COMMANDS = {"data-pull": cmd_data_pull, "weights-push": cmd_weights_push, "weights-pull": cmd_weights_pull}
+COMMANDS = {"data-pull": cmd_data_pull, "train": cmd_train, "weights-push": cmd_weights_push, "weights-pull": cmd_weights_pull}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -50,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     console = Console()
     try:
         return COMMANDS[args.command](args, sources, config.data_dir(), console)
-    except (PrivacyError, config.ConfigError, FileNotFoundError, ValueError) as error:
+    except (PrivacyError, config.ConfigError, FileNotFoundError, FileExistsError, ValueError) as error:
         console.print(f"[red]{error}")
         return 2
 
