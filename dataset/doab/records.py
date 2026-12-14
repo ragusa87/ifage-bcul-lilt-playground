@@ -1,6 +1,6 @@
 import re
 
-COMMERCIAL_LICENSES = frozenset({"CC BY", "CC BY-SA", "CC BY-ND"})
+COMMERCIAL_LICENSES = frozenset({"CC BY", "CC BY-SA"})
 YEAR_RE = re.compile(r"(?<!\d)(1[5-9]\d\d|20\d\d)(?!\d)")
 TRAILING = " /:;,."
 

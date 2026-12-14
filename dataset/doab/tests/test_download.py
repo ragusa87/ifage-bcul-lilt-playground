@@ -24,6 +24,8 @@ def conn():
         hf_row("r2", language="eng"),
         hf_row("r3", language="eng"),
         hf_row("r4", license_type="CC BY-NC"),
+        hf_row("r7", language="spa"),
+        hf_row("r8", license_type="CC BY-ND"),
         hf_row("r5", url_pdf="https://example.org/same.pdf"),
         hf_row("r6", url_pdf="https://example.org/same.pdf"),
     ]
@@ -60,10 +62,11 @@ def test_pdf_info_rejects_non_pdf():
         download.pdf_info(b"<html>")
 
 
-def test_run_skips_non_commercial_and_names_files_by_hash(conn, tmp_path):
+def test_run_skips_other_licences_and_languages_and_names_files_by_hash(conn, tmp_path):
     outcome = download.run(conn, tmp_path, server(), download.DownloadConfig(workers=1), FakeProgress())
     assert outcome["ok"] == 5
-    assert conn.execute("SELECT COUNT(*) FROM pdf_files WHERE record_id = 'r4'").fetchone()[0] == 0
+    skipped = "SELECT COUNT(*) FROM pdf_files WHERE record_id IN ('r4', 'r7', 'r8')"
+    assert conn.execute(skipped).fetchone()[0] == 0
     ids = [r[0] for r in conn.execute("SELECT id FROM ocr_documents")]
     assert len(ids) == 4
     assert sorted(p.stem for p in (tmp_path / "doab" / "pdf").glob("*.pdf")) == sorted(ids)

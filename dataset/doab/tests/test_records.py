@@ -24,7 +24,7 @@ def test_parse_language(code, expected):
 
 @pytest.mark.parametrize(
     "license_type, expected",
-    [("CC BY", True), ("CC BY-SA", True), ("CC BY-ND", True), ("CC BY-NC", False), ("CC BY-NC-ND", False), (None, False)],
+    [("CC BY", True), ("CC BY-SA", True), ("CC BY-ND", False), ("CC BY-NC", False), ("CC BY-NC-ND", False), (None, False)],
 )
 def test_is_commercial(license_type, expected):
     assert records.is_commercial(license_type) is expected

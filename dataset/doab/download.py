@@ -12,6 +12,7 @@ import pymupdf
 import store
 
 SOURCE_DIR = "doab"
+DEFAULT_LANGUAGES = ("fre", "eng", "ger", "ita")
 
 
 @dataclass
@@ -19,7 +20,7 @@ class DownloadConfig:
     workers: int = 4
     limit: int | None = None
     per_language: int | None = None
-    languages: list[str] = field(default_factory=list)
+    languages: list[str] = field(default_factory=lambda: list(DEFAULT_LANGUAGES))
     commercial_only: bool = True
     seed: int = 42
 

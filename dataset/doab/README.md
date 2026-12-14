@@ -8,13 +8,16 @@ Open-access books from [biglam/doab-metadata-extraction](https://huggingface.co/
 - `harvest` reads only the metadata columns of the 20 parquet shards over HTTP, about 35 MB in total. The page
   images and page texts (~9 GB) are never downloaded. The full MARC record (JSON) goes to `raw_records`.
 - `download` fetches the original PDFs from `url_pdf` (mostly OAPEN) into `$IFAGE_DATA_DIR/doab/pdf/<sha256>.pdf`.
-  PDFs average ~9 MB, so take a sample: `just doab download --per-language 300 --limit 1500` is about 13 GB.
+  PDFs average ~9 MB, so take a sample: `just doab download --per-language 400` caps each language at 400 PDFs
+  (French and Italian have fewer; estimated from one shard: ~1,200 PDFs, about 11 GB).
+  By default only French, English, German and Italian are downloaded; `--languages all` lifts that.
   `--per-language` counts PDFs already downloaded, so reruns top up the sample instead of growing it.
 
 ## Licences
 
-Every record has its own licence. `download` keeps only `commercial = 1` (CC BY, CC BY-SA, CC BY-ND, about 70%)
-unless `--any-license` is passed. On one shard: 249 CC BY, 7 CC BY-SA, 149 NC variants.
+Every record has its own licence. `download` keeps only `commercial = 1` (CC BY and CC BY-SA, about 73%)
+unless `--any-license` is passed. NC licences forbid commercial use, and ND is left out because a model trained on
+the text may count as a derivative. On one shard: 249 CC BY, 7 CC BY-SA, 149 NC variants.
 
 ## Labels
 

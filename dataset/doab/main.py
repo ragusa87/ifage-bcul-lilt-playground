@@ -34,7 +34,7 @@ def cmd_download(args) -> None:
         workers=args.workers,
         limit=args.limit,
         per_language=args.per_language,
-        languages=args.languages.split(",") if args.languages else [],
+        languages=[] if args.languages == "all" else args.languages.split(","),
         commercial_only=not args.any_license,
         seed=args.seed,
     )
@@ -68,8 +68,12 @@ def parser() -> argparse.ArgumentParser:
     d.add_argument("--delay", type=float, default=0.5, help="seconds before each request, per worker")
     d.add_argument("--limit", type=int, help="download at most this many PDFs")
     d.add_argument("--per-language", type=int, help="at most this many PDFs per language, counting earlier runs")
-    d.add_argument("--languages", help="comma-separated MARC codes, e.g. fre,ger,ita")
-    d.add_argument("--any-license", action="store_true", help="include non-commercial (NC) licences")
+    d.add_argument(
+        "--languages",
+        default=",".join(download.DEFAULT_LANGUAGES),
+        help="comma-separated MARC codes, or all (default: %(default)s)",
+    )
+    d.add_argument("--any-license", action="store_true", help="include NC and ND licences")
     d.add_argument("--seed", type=int, default=42)
     d.set_defaults(func=cmd_download)
 
