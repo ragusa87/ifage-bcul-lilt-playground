@@ -44,7 +44,7 @@ def cmd_download(args) -> None:
     )
     conn = store.connect(args.db)
     with Progress(*DOWNLOAD_COLUMNS, console=console) as progress:
-        outcome = download.run(conn, root, Fetcher(delay=args.delay).get_bytes, config, progress)
+        outcome = download.run(conn, root, Fetcher(delay=args.delay, timeout=args.timeout, retries=args.retries).get_bytes, config, progress)
     console.print(f"PDFs in {download.pdf_dir(root)}: ok {outcome['ok']}, errors {outcome['error']}")
 
 
@@ -69,6 +69,8 @@ def parser() -> argparse.ArgumentParser:
     d.add_argument("--data-dir", default=os.environ.get(datadir.ENV_VAR))
     d.add_argument("--workers", type=int, default=4)
     d.add_argument("--delay", type=float, default=0.5, help="seconds before each request, per worker")
+    d.add_argument("--timeout", type=float, default=60.0, help="seconds per request (default: %(default)s)")
+    d.add_argument("--retries", type=int, default=4, help="retries on 429/5xx and timeouts (default: %(default)s)")
     d.add_argument("--limit", type=int, help="download at most this many PDFs")
     d.add_argument("--per-language", type=int, help="at most this many PDFs per language, counting earlier runs")
     d.add_argument("--per-publisher", type=int, help="at most this many PDFs per publisher, counting earlier runs")

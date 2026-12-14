@@ -119,3 +119,24 @@ def test_run_retry_fetches_only_failed_downloads(conn, tmp_path):
     assert download.run(conn, tmp_path, get_bytes, config, FakeProgress())["ok"] == len(fetched)
     assert fetched == ["https://example.org/r2.pdf"]
     assert conn.execute("SELECT COUNT(*) FROM pdf_files WHERE error IS NOT NULL").fetchone()[0] == 0
+
+
+def test_run_advances_progress_as_downloads_finish(conn, tmp_path):
+    import threading
+
+    advanced = threading.Event()
+
+    class SignalProgress(FakeProgress):
+        def update(self, task, advance=0, **fields):
+            advanced.set()
+
+    config = download.DownloadConfig(workers=2)
+    candidates = store.pdf_candidates(conn, config.commercial_only, config.languages)
+    slow_url = download.select(candidates, None, config.seed)[0]["pdf_url"]
+
+    def get_bytes(url):
+        if url == slow_url and not advanced.wait(2):
+            raise TimeoutError("progress waited for the first download")
+        return tiny_pdf(url)
+
+    assert download.run(conn, tmp_path, get_bytes, config, SignalProgress())["error"] == 0

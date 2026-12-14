@@ -3,7 +3,7 @@ import random
 import urllib.error
 from collections import Counter, defaultdict
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -96,7 +96,9 @@ def run(conn, root: Path, get_bytes: Callable[[str], bytes], config: DownloadCon
     task = progress.add_task("PDFs", total=len(rows), errors=0)
     outcome = Counter()
     with ThreadPoolExecutor(config.workers) as pool:
-        for n, result in enumerate(pool.map(lambda r: fetch_and_store(r, root, get_bytes), rows), 1):
+        futures = [pool.submit(fetch_and_store, row, root, get_bytes) for row in rows]
+        for n, future in enumerate(as_completed(futures), 1):
+            result = future.result()
             store.upsert_pdf_file(conn, downloaded_at=store.now(), **result)
             outcome["error" if result["error"] else "ok"] += 1
             if n % 20 == 0:
