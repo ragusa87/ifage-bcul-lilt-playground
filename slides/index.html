@@ -30,6 +30,8 @@
   .reveal .family { font-size: 0.7em; margin-top: 0.8em; }
   .reveal .family b { font-family: inherit; }
   .reveal .stack { margin-top: 0.6em; }
+  .reveal .box ul.mood { list-style: none; margin-left: 0; }
+  .reveal .box ul.mood li { padding-left: 1.4em; text-indent: -1.4em; }
   .reveal .box { border: 2px solid #d7dde5; border-radius: 10px; padding: 0.6em 0.8em; }
   .reveal .box h3 { font-size: 0.85em; margin: 0 0 0.4em; }
   .reveal .box ul { margin: 0 0 0 1em; font-size: 0.75em; }
@@ -316,18 +318,18 @@ flowchart LR
   <div class="cols">
     <div class="box">
       <h3>Données</h3>
-      <ul>
-        <li>PDF Patrinum sous NDA : la clé API n'ouvre que ~1 % des fichiers, source reportée</li>
-        <li>Repli sur SONAR (public) : 14k documents récoltés, 76&nbsp;Go</li>
-        <li>Dates absentes de 38 % des scans : chapitres et articles sans mentions d'édition</li>
-        <li>Titres répétés en en-tête sur chaque page</li>
+      <ul class="mood">
+        <li>❌ PDF Patrinum sous NDA : la clé API n'ouvre que ~1 % des fichiers, source reportée</li>
+        <li>✅ Repli sur SONAR (public) : 14k documents récoltés, 76&nbsp;Go</li>
+        <li>➖ Dates absentes de 38 % des scans : chapitres et articles sans mentions d'édition</li>
+        <li>➖ Titres répétés en en-tête sur chaque page</li>
       </ul>
     </div>
     <div class="box">
       <h3>Pipeline</h3>
-      <ul>
-        <li>OCR : 1 754 documents, 44 PDF corrompus, 550 pages pivotées</li>
-        <li>Fuite train / test : groupes enchaînés (split 92/4/4) puis corrigé à 80/10/10</li>
+      <ul class="mood">
+        <li>➖ OCR : 1 754 documents, 44 PDF corrompus, 550 pages pivotées</li>
+        <li>✅ Fuite train / test : groupes enchaînés (split 92/4/4) puis corrigé à 80/10/10</li>
       </ul>
     </div>
   </div>
