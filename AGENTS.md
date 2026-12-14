@@ -84,6 +84,8 @@ artifacts move between them as files (JSONL/HF exports, weights) rather than thr
   (rclone remotes, keys). Agents never read or print `.env`; `.env.example` lists the keys.
 - rclone uploads to S3 pass `--s3-no-check-bucket`: the keys are scoped to their bucket and may not create or
   list buckets, so without it rclone fails on `CreateBucket`.
+- Long-running steps (harvest, download, OCR, ...) show a `rich` progress bar (done/total, elapsed). The step takes
+  a `progress` argument that defaults to a no-op `NullProgress`, so tests run without a terminal.
 - Python tooling is `uv` (`uvx` for one-off tools outside a container).
 - Write small, independently testable units with no hidden global state, and write their tests alongside them
   in each subproject's `tests/`. Tests use synthetic fixtures, never private data.
