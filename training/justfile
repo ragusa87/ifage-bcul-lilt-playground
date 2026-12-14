@@ -28,3 +28,7 @@ weights-push run:
 # Download a run's weights, e.g. `just training weights-pull stage1` or `just training weights-pull stage2 --private`
 weights-pull run *args:
     uv run python main.py weights-pull {{run}} {{args}}
+
+# Live training curves of every run under $IFAGE_DATA_DIR/weights; from the laptop: ssh -L 6006:localhost:6006 <vm>
+tensorboard *args:
+    uv run tensorboard --logdir "$IFAGE_DATA_DIR/weights" --port 6006 {{args}}

@@ -10,6 +10,7 @@ dependencies = [
     "rapidfuzz>=3.9",
     "rich>=13.7",
     "seqeval>=1.2",
+    "tensorboard>=2.18",
     "torch>=2.5",
     "transformers>=4.46,<5",
 ]

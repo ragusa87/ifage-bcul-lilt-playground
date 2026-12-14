@@ -25,7 +25,7 @@ def test_tiny_model_trains_and_chains(tmp_path, monkeypatch):
     out = train.train(cfg, SOURCE, tmp_path)
     meta = json.loads((out / "run.json").read_text())
     assert meta["private"] is False and meta["train"]["documents"] == 2 and "eval_f1" in meta["val"]
-    assert (out / "model" / "config.json").exists()
+    assert (out / "model" / "config.json").exists() and any((out / "logs").rglob("events.out.tfevents.*"))
     with pytest.raises(FileExistsError):
         train.train(cfg, SOURCE, tmp_path)
 

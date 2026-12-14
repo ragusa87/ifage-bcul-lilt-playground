@@ -94,7 +94,8 @@ def train(cfg: TrainConfig, source: SourceConfig, root: Path) -> Path:
         max_steps=cfg.max_steps, per_device_train_batch_size=cfg.batch_size,
         per_device_eval_batch_size=cfg.batch_size * 2, gradient_accumulation_steps=cfg.grad_accum,
         warmup_ratio=cfg.warmup_ratio, weight_decay=cfg.weight_decay, seed=cfg.seed, data_seed=cfg.seed, bf16=bf16,
-        logging_steps=50, report_to=[], dataloader_num_workers=cfg.workers, remove_unused_columns=False,
+        logging_steps=50, report_to=["tensorboard"], logging_dir=str(out / "logs"),
+        dataloader_num_workers=cfg.workers, remove_unused_columns=False,
     )
     collator = partial(data.collate, pad_id=model.config.pad_token_id)
     started = time.monotonic()
