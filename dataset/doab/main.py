@@ -32,6 +32,10 @@ def cmd_download(args) -> None:
     cli.run_download(store.connect(args.db), "doab", args, download.fetch(fetcher.get_bytes), config, console=console)
 
 
+def cmd_reparse(args) -> None:
+    console.print(f"language changed on {harvest.reparse(store.connect(args.db))} documents")
+
+
 def cmd_stats(args) -> None:
     cli.print_summary(store.stats(store.connect(args.db)), console)
 
@@ -55,6 +59,10 @@ def parser() -> argparse.ArgumentParser:
                    help="comma-separated MARC codes, or all (default: %(default)s)")
     d.add_argument("--any-license", action="store_true", help="include NC and ND licences")
     d.set_defaults(func=cmd_download)
+
+    r = sub.add_parser("reparse", help="re-derive the MARC-based columns (language) from raw_records")
+    r.add_argument("--db", default=DEFAULT_DB)
+    r.set_defaults(func=cmd_reparse)
 
     s = sub.add_parser("stats", help="counts by licence and language, download totals")
     s.add_argument("--db", default=DEFAULT_DB)

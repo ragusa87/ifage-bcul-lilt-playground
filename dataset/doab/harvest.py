@@ -44,3 +44,12 @@ def run(
         progress.advance(task)
     progress.update(task, description="shards")
     return summary
+
+
+def reparse(conn) -> int:
+    rows = conn.execute("SELECT d.record_id, d.language, r.payload FROM documents d "
+                        "JOIN raw_records r ON r.id = d.record_id AND r.source = 'marc_json'").fetchall()
+    changed = [(lang, rid) for rid, old, payload in rows if (lang := records.marc_language(payload)) and lang != old]
+    conn.executemany("UPDATE documents SET language = ? WHERE record_id = ?", changed)
+    conn.commit()
+    return len(changed)

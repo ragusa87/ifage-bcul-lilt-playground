@@ -32,7 +32,8 @@ the text may count as a derivative. On one shard: 249 CC BY, 7 CC BY-SA, 149 NC 
 | Date   | first 4-digit year of `publication_year`                       |
 
 Language comes from MARC 008/35-37, else the dataset's `language` column. That column is the first 041, which is wrong
-for multilingual books (61 of 8,086 records, 50 of them among the downloaded PDFs on 2026-12-14).
+for multilingual books (61 of 8,086 records, 50 of them among the downloaded PDFs on 2026-12-14). `just doab reparse`
+re-derives it from the stored MARC without re-harvesting.
 
 Every view is keyed by `record_id`, and `pdf_files` keeps each PDF's sha256. `ocr_documents` goes through the shared
 `pdf_documents` view, so two records pointing to the same PDF are OCRed once. `label_documents` lists every downloaded

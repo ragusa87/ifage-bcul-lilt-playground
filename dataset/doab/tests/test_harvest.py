@@ -76,3 +76,12 @@ def test_run_reports_progress_per_new_shard(conn):
     progress = RecordingProgress()
     harvest.run(conn, ["s0", "s1"], read, progress=progress)
     assert (progress.totals, progress.advanced) == ([1], 1)
+
+
+def test_reparse_takes_the_language_from_008(conn):
+    marc = json.dumps({"fields": [{"008": "240222s2019    xx |||||o     ||| 0|ita d"}]})
+    harvest.run(conn, ["s0"], reader({"s0": [hf_row("r1", language="fre", raw_marc=marc), hf_row("r2", language="fre")]}))
+    conn.execute("UPDATE documents SET language = 'fre'")
+    assert harvest.reparse(conn) == 1
+    assert dict(conn.execute("SELECT record_id, language FROM documents").fetchall()) == {"r1": "ita", "r2": "fre"}
+    assert harvest.reparse(conn) == 0

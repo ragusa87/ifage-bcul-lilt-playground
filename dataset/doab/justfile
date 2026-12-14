@@ -9,6 +9,10 @@ harvest *args:
 download *args:
     uv run python main.py download {{args}}
 
+# Re-derive the MARC-based columns (language) from raw_records, without re-harvesting
+reparse *args:
+    uv run python main.py reparse {{args}}
+
 # Counts by licence and language, rejects, download totals
 stats *args:
     uv run python main.py stats {{args}}

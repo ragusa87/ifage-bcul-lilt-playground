@@ -26,7 +26,6 @@ Every source subproject is wired the same way, so a new one only writes its harv
 | `ocr_documents`, `label_documents`, `split_metadata` | the shared OCR / export / training columns; `split_metadata` exposes `sha256` |
 | `browse_documents` | `id, kind, kind_label, title, subtitle, authors, author_count, language, year, publisher, groups (JSON), pages, pdf_url, license, pdf_status, is_article, has_marc, sort_key` |
 
-Every source module has the recipes `harvest`, `download`, `stats` and `test` (SONAR and Patrinum also
-`reparse`). The root `Justfile` reads `dataset/sources.toml` for `just db-push <source>`, `just db-pull <source>`,
+Every source module has the recipes `harvest`, `download`, `reparse`, `stats` and `test`. The root `Justfile` reads `dataset/sources.toml` for `just db-push <source>`, `just db-pull <source>`,
 `just pdfs-push <source>` and `just stats <source>`.
 
