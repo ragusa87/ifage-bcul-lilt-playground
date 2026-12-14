@@ -24,6 +24,7 @@ class DownloadConfig:
     languages: list[str] = field(default_factory=lambda: list(DEFAULT_LANGUAGES))
     commercial_only: bool = True
     seed: int = 42
+    retry: bool = False
 
 
 def pdf_dir(root: Path) -> Path:
@@ -85,10 +86,13 @@ def fetch_and_store(row: dict, root: Path, get_bytes: Callable[[str], bytes]) ->
 
 
 def run(conn, root: Path, get_bytes: Callable[[str], bytes], config: DownloadConfig, progress) -> Counter:
-    candidates = store.pdf_candidates(conn, config.commercial_only, config.languages or None)
-    caps = {"language": config.per_language, "publisher": config.per_publisher}
-    already = {column: store.downloaded_by(conn, column) for column in caps}
-    rows = select(candidates, config.limit, config.seed, caps, already)
+    if config.retry:
+        rows = store.failed_downloads(conn)[: config.limit]
+    else:
+        candidates = store.pdf_candidates(conn, config.commercial_only, config.languages or None)
+        caps = {"language": config.per_language, "publisher": config.per_publisher}
+        already = {column: store.downloaded_by(conn, column) for column in caps}
+        rows = select(candidates, config.limit, config.seed, caps, already)
     task = progress.add_task("PDFs", total=len(rows))
     outcome = Counter()
     with ThreadPoolExecutor(config.workers) as pool:

@@ -39,6 +39,7 @@ def cmd_download(args) -> None:
         languages=[] if args.languages == "all" else args.languages.split(","),
         commercial_only=not args.any_license,
         seed=args.seed,
+        retry=args.retry,
     )
     conn = store.connect(args.db)
     with Progress(*COLUMNS, console=console) as progress:
@@ -77,6 +78,7 @@ def parser() -> argparse.ArgumentParser:
     )
     d.add_argument("--any-license", action="store_true", help="include NC and ND licences")
     d.add_argument("--seed", type=int, default=42)
+    d.add_argument("--retry", action="store_true", help="only retry earlier failed downloads; ignores the caps")
     d.set_defaults(func=cmd_download)
 
     s = sub.add_parser("stats", help="counts by licence and language, download totals")

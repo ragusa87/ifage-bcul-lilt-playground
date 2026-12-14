@@ -96,3 +96,17 @@ def test_label_documents_exposes_shared_columns(conn, tmp_path):
     download.run(conn, tmp_path, server(), download.DownloadConfig(workers=1, limit=1), FakeProgress())
     row = conn.execute("SELECT * FROM label_documents").fetchone()
     assert row.keys() == ["id", "kind", "language", "title", "subtitle", "authors", "year"]
+
+
+def test_run_retry_fetches_only_failed_downloads(conn, tmp_path):
+    download.run(conn, tmp_path, server(broken=("r2",)), download.DownloadConfig(workers=1, limit=3), FakeProgress())
+    fetched = []
+
+    def get_bytes(url):
+        fetched.append(url)
+        return tiny_pdf(url)
+
+    config = download.DownloadConfig(workers=1, retry=True)
+    assert download.run(conn, tmp_path, get_bytes, config, FakeProgress())["ok"] == len(fetched)
+    assert fetched == ["https://example.org/r2.pdf"]
+    assert conn.execute("SELECT COUNT(*) FROM pdf_files WHERE error IS NOT NULL").fetchone()[0] == 0

@@ -147,6 +147,14 @@ def pdf_candidates(conn, commercial_only: bool, languages: list[str] | None) -> 
     return [dict(r) for r in conn.execute(sql, params)]
 
 
+def failed_downloads(conn) -> list[dict]:
+    sql = (
+        "SELECT d.record_id, d.language, d.publisher, d.pdf_url FROM pdf_files f "
+        "JOIN documents d ON d.record_id = f.record_id WHERE f.error IS NOT NULL ORDER BY d.record_id"
+    )
+    return [dict(r) for r in conn.execute(sql)]
+
+
 def downloaded_by(conn, column: str) -> dict[str, int]:
     if column not in DOCUMENT_COLUMNS:
         raise ValueError(f"unknown column {column}")
