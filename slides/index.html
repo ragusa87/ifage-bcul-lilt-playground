@@ -27,6 +27,9 @@
   .reveal .group { text-align: left; margin-top: 0.6em; }
   .reveal .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em 1.2em; font-size: 0.6em; margin: 0.4em 0 0; }
   .reveal .legend b { font-family: monospace; color: var(--accent); }
+  .reveal .family { font-size: 0.7em; margin-top: 0.8em; }
+  .reveal .family b { font-family: inherit; }
+  .reveal .stack { margin-top: 0.6em; }
   .reveal .box { border: 2px solid #d7dde5; border-radius: 10px; padding: 0.6em 0.8em; }
   .reveal .box h3 { font-size: 0.85em; margin: 0 0 0.4em; }
   .reveal .box ul { margin: 0 0 0 1em; font-size: 0.75em; }
@@ -127,6 +130,11 @@ flowchart LR
         <tr><td><b>LiLT (MIT) + XLM-RoBERTa (MIT)</b></td><td><b>texte + boîtes</b></td><td><b>MIT</b></td><td><b>fr, de, it…</b></td><td><b>retenu</b></td></tr>
       </tbody>
     </table>
+    <div class="legend family">
+      <span><b>RoBERTa</b> BERT entraîné plus longtemps et mieux</span>
+      <span><b>XLM-R</b> RoBERTa sur ~100 langues</span>
+      <span><b>CamemBERT</b> RoBERTa sur le français seul</span>
+    </div>
     <p class="small muted">LiLT : petit (8-16 Go de VRAM), lit la position des mots, et produit une probabilité par mot</p>
   </section>
   <section>
@@ -229,6 +237,40 @@ flowchart LR
 </section>
 
 <section>
+<section>
+  <p class="kicker">4 · Le modèle</p>
+  <h2>Deux briques : XLM-RoBERTa + LiLT</h2>
+  <div class="cols">
+    <div class="box">
+      <h3>Un modèle « de type BERT »</h3>
+      <ul>
+        <li>BERT : publié par Google en 2018. « De type BERT » : construit et entraîné de la même façon</li>
+        <li><b>Encodeur seul</b> : lit tout le texte d'un coup, dans les deux sens ; chaque mot voit ce qui précède et ce qui suit</li>
+        <li>Ne génère pas de texte, contrairement à GPT ou Claude (des décodeurs qui écrivent un token après l'autre)</li>
+        <li><b>Pré-entraîné à remplir des trous</b> : ~15 % des mots masqués, à deviner. Sans étiquettes, donc sur d'énormes volumes de texte brut</li>
+        <li><b>Sortie</b> : un vecteur par token, puis une petite tête fine-tunée pour une tâche (ici : étiqueter chaque mot)</li>
+      </ul>
+    </div>
+    <div>
+      <div class="box">
+        <h3>XLM-RoBERTa : le texte</h3>
+        <ul>
+          <li>Modèle de type BERT multilingue, entraîné sur ~100 langues en masquant des mots</li>
+          <li>Lit le texte seulement</li>
+        </ul>
+      </div>
+      <div class="box good stack">
+        <h3>LiLT : la mise en page</h3>
+        <ul>
+          <li>Une seconde petite branche lit la position de chaque token sur la page (sa boîte)</li>
+          <li>Elle la mélange à la compréhension du texte de XLM-R</li>
+          <li>Le modèle sait qu'un token est grand, centré, en haut de la page 1</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+<section>
   <p class="kicker">4 · Le modèle</p>
   <h2>LiLT + XLM-RoBERTa : avant et après fine-tuning</h2>
   <p class="small muted">Modèle d'origine</p>
@@ -256,6 +298,7 @@ flowchart LR
     <span><b>DATE</b> année de publication</span>
   </div>
   <p class="small muted">En vert : nos ajouts. Le fine-tuning ré-entraîne tout le modèle ; l'assemblage est du code. Valeurs illustratives</p>
+</section>
 </section>
 
 <section>
