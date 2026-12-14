@@ -3,6 +3,7 @@ set dotenv-load
 mod sonar 'dataset/sonar.ch/justfile'
 mod ocr 'dataset/ocr/justfile'
 mod patrinum 'dataset/patrinum/justfile'
+mod doab 'dataset/doab/justfile'
 mod export 'dataset/export/justfile'
 mod common 'dataset/common/justfile'
 mod dashboard 'dataset/dashboard/justfile'
