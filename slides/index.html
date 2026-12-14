@@ -25,6 +25,8 @@
   .reveal .cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8em; text-align: left; align-items: stretch; }
   .reveal .cols3 .stat { margin: 0 0 0.2em; font-size: 1.2em; }
   .reveal .group { text-align: left; margin-top: 0.6em; }
+  .reveal .legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.3em 1.2em; font-size: 0.6em; margin: 0.4em 0 0; }
+  .reveal .legend b { font-family: monospace; color: var(--accent); }
   .reveal .box { border: 2px solid #d7dde5; border-radius: 10px; padding: 0.6em 0.8em; }
   .reveal .box h3 { font-size: 0.85em; margin: 0 0 0.4em; }
   .reveal .box ul { margin: 0 0 0 1em; font-size: 0.75em; }
@@ -245,6 +247,14 @@ flowchart LR
   classDef new fill:#e6f4ea,stroke:#1e7b34,color:#14213d
   class H,T,J new
   </pre>
+  <div class="legend">
+    <span><b>B-</b> début d'un champ (Begin)</span>
+    <span><b>I-</b> suite du même champ (Inside)</span>
+    <span><b>O</b> autre mot</span>
+    <span><b>TITRE</b> titre et sous-titre</span>
+    <span><b>AUTEUR</b> nom d'auteur</span>
+    <span><b>DATE</b> année de publication</span>
+  </div>
   <p class="small muted">En vert : nos ajouts. Le fine-tuning ré-entraîne tout le modèle ; l'assemblage est du code. Valeurs illustratives</p>
 </section>
 
