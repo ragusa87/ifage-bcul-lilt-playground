@@ -108,5 +108,6 @@
 
 ## 2026-12-14: IK GPU access
 
-- **Problem**: get a GPU for training
-- **Code**: access to the IK GPU granted today
+- **Problem**: get a Swiss GPU for training (private data may only be trained on in Switzerland)
+- **Dataset**: none
+- **Difficulties**: Infomaniak (IK) Public Cloud enabled GPU instances (Perf1) on our project: Nvidia L4 (24 GB VRAM), flavour `nvl4-a8-ram32-disk50` (8 vCPU, 32 GB RAM, 50 GB disk), region `dc3-a`. The images ship without NVIDIA drivers or CUDA, so setup must install them. Billing is hourly and depends on the instance state: shut off still bills the GPU, storage and IPv4; shelved frees the GPU (disk kept as a cheaper image, floating IP still billed) but a GPU is not guaranteed on unshelve; deleted bills only the volumes and floating IPs kept. Plan: delete or shelve the instance between runs, and keep data and weights on S3
