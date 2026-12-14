@@ -20,6 +20,7 @@ class DownloadConfig:
     workers: int = 4
     limit: int | None = None
     per_language: int | None = None
+    per_publisher: int | None = None
     languages: list[str] = field(default_factory=lambda: list(DEFAULT_LANGUAGES))
     commercial_only: bool = True
     seed: int = 42
@@ -40,16 +41,22 @@ def pdf_info(data: bytes) -> dict:
 
 
 def select(
-    candidates: list[dict], limit: int | None, per_language: int | None, seed: int, already: dict[str, int] | None = None
+    candidates: list[dict],
+    limit: int | None,
+    seed: int,
+    caps: dict[str, int | None] | None = None,
+    already: dict[str, dict] | None = None,
 ) -> list[dict]:
     rows = list(candidates)
     random.Random(seed).shuffle(rows)
-    if per_language:
-        counts = defaultdict(int, already or {})
+    caps = {column: cap for column, cap in (caps or {}).items() if cap}
+    if caps:
+        counts = {column: defaultdict(int, (already or {}).get(column, {})) for column in caps}
         kept = []
         for row in rows:
-            if counts[row["language"]] < per_language:
-                counts[row["language"]] += 1
+            if all(counts[column][row[column]] < cap for column, cap in caps.items()):
+                for column in caps:
+                    counts[column][row[column]] += 1
                 kept.append(row)
         rows = kept
     return rows[:limit] if limit else rows
@@ -79,7 +86,9 @@ def fetch_and_store(row: dict, root: Path, get_bytes: Callable[[str], bytes]) ->
 
 def run(conn, root: Path, get_bytes: Callable[[str], bytes], config: DownloadConfig, progress) -> Counter:
     candidates = store.pdf_candidates(conn, config.commercial_only, config.languages or None)
-    rows = select(candidates, config.limit, config.per_language, config.seed, store.downloaded_by_language(conn))
+    caps = {"language": config.per_language, "publisher": config.per_publisher}
+    already = {column: store.downloaded_by(conn, column) for column in caps}
+    rows = select(candidates, config.limit, config.seed, caps, already)
     task = progress.add_task("PDFs", total=len(rows))
     outcome = Counter()
     with ThreadPoolExecutor(config.workers) as pool:

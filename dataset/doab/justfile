@@ -5,7 +5,7 @@ default:
 harvest *args:
     uv run python main.py harvest {{args}}
 
-# Download a sample of CC BY / BY-SA PDFs in fre, eng, ger, ita, e.g. `just doab download --per-language 400`
+# Download a sample of CC BY / BY-SA PDFs in fre, eng, ger, ita, e.g. `just doab download --per-language 400 --per-publisher 150`
 download *args:
     uv run python main.py download {{args}}
 

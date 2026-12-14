@@ -47,14 +47,26 @@ def server(broken=()):
 
 def test_select_caps_per_language_counting_previous_downloads():
     rows = [{"record_id": str(i), "language": lang} for i, lang in enumerate(["fre"] * 3 + ["eng"] * 3)]
-    picked = download.select(rows, None, 2, seed=1, already={"fre": 1})
+    picked = download.select(rows, None, seed=1, caps={"language": 2}, already={"language": {"fre": 1}})
     langs = sorted(r["language"] for r in picked)
     assert langs == ["eng", "eng", "fre"]
 
 
 def test_select_is_deterministic():
     rows = [{"record_id": str(i), "language": "eng"} for i in range(20)]
-    assert download.select(rows, 5, None, seed=3) == download.select(rows, 5, None, seed=3)
+    assert download.select(rows, 5, seed=3) == download.select(rows, 5, seed=3)
+
+
+def test_select_applies_language_and_publisher_caps_together():
+    rows = [{"record_id": f"{p}{i}", "language": "eng", "publisher": p} for p in "AB" for i in range(5)]
+    picked = download.select(rows, None, seed=2, caps={"language": 4, "publisher": 3, "unused": None})
+    by_publisher = sorted(r["publisher"] for r in picked)
+    assert len(picked) == 4 and by_publisher.count("A") <= 3 and by_publisher.count("B") <= 3
+
+
+def test_downloaded_by_rejects_unknown_column(conn):
+    with pytest.raises(ValueError):
+        store.downloaded_by(conn, "1; DROP TABLE documents")
 
 
 def test_pdf_info_rejects_non_pdf():

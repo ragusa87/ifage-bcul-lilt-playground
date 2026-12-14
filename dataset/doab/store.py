@@ -140,17 +140,19 @@ def pdf_candidates(conn, commercial_only: bool, languages: list[str] | None) -> 
         clauses.append(f"d.language IN ({', '.join('?' * len(languages))})")
         params.extend(languages)
     sql = (
-        "SELECT d.record_id, d.language, d.pdf_url FROM documents d "
+        "SELECT d.record_id, d.language, d.publisher, d.pdf_url FROM documents d "
         "LEFT JOIN pdf_files f ON f.record_id = d.record_id "
         f"WHERE {' AND '.join(clauses)} ORDER BY d.record_id"
     )
     return [dict(r) for r in conn.execute(sql, params)]
 
 
-def downloaded_by_language(conn) -> dict[str, int]:
+def downloaded_by(conn, column: str) -> dict[str, int]:
+    if column not in DOCUMENT_COLUMNS:
+        raise ValueError(f"unknown column {column}")
     sql = (
-        "SELECT d.language, COUNT(*) FROM pdf_files f JOIN documents d ON d.record_id = f.record_id "
-        "WHERE f.error IS NULL GROUP BY d.language"
+        f"SELECT d.{column}, COUNT(*) FROM pdf_files f JOIN documents d ON d.record_id = f.record_id "
+        f"WHERE f.error IS NULL GROUP BY d.{column}"
     )
     return {r[0]: r[1] for r in conn.execute(sql)}
 
