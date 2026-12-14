@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% block title %}Documents · SONAR dataset{% endblock %}
+{% block title %}{{ source.name }} · documents{% endblock %}
 {% block content %}
 {% set search = true %}
-{% include "_filters.html" %}
+{% include "_browse_filters.html" %}
 <div class="pager">
   <span>{{ "{:,}".format(total) }} documents · page {{ page }} / {{ pages }}</span>
   <nav class="pages">
@@ -12,18 +12,19 @@
   </nav>
 </div>
 <table class="card">
-  <tr><th>pid</th><th>Kind</th><th>Title</th><th>Authors</th><th>Lang</th><th class="num">Year</th><th class="num">Pages</th><th>Org</th><th>MARC</th></tr>
+  <tr><th>id</th><th>Kind</th><th>Title</th><th>Authors</th><th>Lang</th><th class="num">Year</th><th class="num">Pages</th><th>Organisation / publisher</th><th>PDF</th>{% if 'has_marc' in features %}<th>MARC</th>{% endif %}</tr>
   {% for row in rows %}
   <tr>
-    <td><a href="{{ url_for('document', pid=row.pid) }}">{{ row.pid }}</a></td>
-    <td>{{ row.kind_label }}</td>
+    <td><a href="{{ url_for('source_document', name=source.name, doc_id=row.id) }}">{{ row.id }}</a></td>
+    <td>{{ row.kind_label or '' }}</td>
     <td>{{ row.title or '' }}</td>
     <td>{{ row.authors | json_list }}</td>
     <td>{{ row.language or '' }}</td>
     <td class="num">{{ row.year or '' }}</td>
     <td class="num">{{ row.pages or '' }}</td>
-    <td>{{ row.organisations | json_list }}</td>
-    <td>{{ 'yes' if row.has_marc else '' }}</td>
+    <td>{{ row.groups | json_list }}</td>
+    <td class="{{ 'bad' if row.pdf_status == 'error' }}">{{ row.pdf_status or '' }}</td>
+    {% if 'has_marc' in features %}<td>{{ 'yes' if row.has_marc else '' }}</td>{% endif %}
   </tr>
   {% endfor %}
 </table>

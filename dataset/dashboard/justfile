@@ -1,7 +1,7 @@
 default:
     @just --list
 
-# Start the pipeline dashboard on http://127.0.0.1:5001 (all sources from dataset/sources.toml)
+# Start the dashboard on http://127.0.0.1:5001: OCR pipeline, label locations, and a browser per source (/sources/<name>)
 serve *args:
     uv run python app.py {{args}}
 

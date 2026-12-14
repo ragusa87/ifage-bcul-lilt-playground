@@ -4,13 +4,15 @@
 # remote: rclone destination root for `just ocr push`; enriched files land at <remote>/<enriched_dir>.
 # labels_table: table or view read by `just export locate`, columns id, kind, language, title, subtitle,
 # authors (JSON array) and year, with the same ids as `table`.
-# db_remote: rclone path of the DB snapshot (`just <source> db-push`), pulled by `just training data-pull`.
+# db_remote: rclone path of the DB snapshot (`just db-push <source>`), pulled by `just training data-pull`.
+# PDFs live at <raw_dir>/<id>.pdf, where id is the record id (Patrinum: <recid>-<n>); `just pdfs-push <source>` copies
+# them to <remote>/<raw_dir>.
 
 [sonar]
 private = false
 db = "dataset/sonar.ch/sonar.db"
-table = "documents"
-id_column = "pid"
+table = "ocr_documents"
+id_column = "id"
 url_column = "pdf_url"
 language_column = "language"
 kind_column = "kind"

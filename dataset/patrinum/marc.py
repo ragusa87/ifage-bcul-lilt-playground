@@ -142,4 +142,5 @@ def parse(record: ET.Element) -> dict:
         "size_hint": links[0]["size"] if links else None,
         "pdf_count": len(links),
         "marc_datestamp": control(record, "005"),
+        "links": links,
     }

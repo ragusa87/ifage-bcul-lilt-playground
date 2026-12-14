@@ -120,3 +120,8 @@ def test_sparse_strata_fall_back_to_greedy():
     strata = {str(i): split.decade(1900 + 10 * i) for i in range(50)}
     result = split.assign(groups, strata, set(), Ratios(), seed=1)
     assert Counter(result.values()) == {"train": 40, "val": 5, "test": 5}
+
+
+def test_group_ids_joins_identical_pdfs():
+    groups = split.group_ids([DocInfo("1", "A", sha256="h"), DocInfo("2", "B", sha256="h"), DocInfo("3", "C", sha256="k")])
+    assert groups["1"] == groups["2"] != groups["3"]

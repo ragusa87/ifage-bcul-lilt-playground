@@ -55,7 +55,7 @@ and stay in the DB, where training reads them only to score predictions.
    --limit 50]` picks the best layer of every usable document (OCR PDF when OCR is done, else the original;
    blacklisted and PDF-less documents left out), groups them and writes `exports` + `export_documents`.
 2. `just export build sonar s1 [--jobs 8 --retry-failed]` writes the pending documents' files; resumable.
-3. `just export push sonar s1 [--dry-run]` uploads the built files, then `just sonar db-push` publishes the split.
+3. `just export push sonar s1 [--dry-run]` uploads the built files, then `just db-push sonar` publishes the split.
 
 Grouping (`split.py`, `--strategy group`), so near-identical documents never sit on both sides of the split:
 

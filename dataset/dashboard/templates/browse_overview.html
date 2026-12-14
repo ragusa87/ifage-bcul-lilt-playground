@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}{{ source.name }} · overview{% endblock %}
+{% block head %}<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>{% endblock %}
+{% block content %}
+{% set search = false %}
+{% set features = data.features %}
+{% include "_browse_filters.html" %}
+<div class="card">
+  <div class="big">{{ "{:,}".format(data.total) }}</div>
+  <div class="muted">documents matching · <a href="{{ url_for('source_documents', name=source.name) }}{{ query_with() }}">browse</a>{% if source.private %} · PDFs are private and never served{% endif %}</div>
+</div>
+<div class="grid">
+  <div class="card"><h2>Kind</h2><canvas class="chart" id="kinds"></canvas></div>
+  <div class="card"><h2>Language</h2><canvas class="chart" id="languages"></canvas></div>
+  <div class="card"><h2>Year</h2><canvas class="chart" id="years"></canvas></div>
+  <div class="card"><h2>Organisation / publisher (top 25)</h2><canvas class="chart" id="groups"></canvas></div>
+  <div class="card"><h2>PDF</h2><canvas class="chart" id="pdf"></canvas></div>
+  <div class="card"><h2>Pages</h2><canvas class="chart" id="pages"></canvas></div>
+  <div class="card"><h2>Title length (characters)</h2><canvas class="chart" id="title_length"></canvas></div>
+  <div class="card"><h2>Author count</h2><canvas class="chart" id="author_count"></canvas></div>
+  <div class="card">
+    <h2>Field coverage</h2>
+    <table>
+      <tr><th>Field</th><th class="num">Count</th><th class="num">Base</th><th class="num">%</th><th style="width:30%"></th></tr>
+      {% for row in data.coverage %}
+      <tr><td>{{ row.field }}</td><td class="num">{{ row.count }}</td><td class="num">{{ row.base }}</td><td class="num">{{ row.pct }}</td><td><div class="bar" style="width: {{ row.pct }}%"></div></td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  <div class="card">
+    <h2>Rejected records</h2>
+    {% if data.rejects %}
+    <table>{% for reason, n in data.rejects %}<tr><td>{{ reason }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</table>
+    {% else %}<p class="muted">None.</p>{% endif %}
+  </div>
+</div>
+<div class="card">
+  <h2>Harvest log</h2>
+  <table>
+    <tr><th>Batch</th><th>Query</th><th class="num">Total</th><th class="num">Kept</th><th class="num">Pages</th><th>Skipped</th><th>Finished</th></tr>
+    {% for row in data.harvest %}
+    <tr><td>{{ row.batch }}</td><td class="muted">{{ row.query or '' }}</td><td class="num">{{ row.total if row.total is not none else '' }}</td><td class="num">{{ row.kept if row.kept is not none else '' }}</td><td class="num">{{ row.pages if row.pages is not none else '' }}</td><td>{{ row.skipped or '' }}</td><td class="muted">{{ row.finished_at or '' }}</td></tr>
+    {% endfor %}
+  </table>
+</div>
+<script>
+const data = {{ {
+  "kinds": {"labels": data.kinds | map(attribute=1) | list, "values": data.kinds | map(attribute=2) | list},
+  "languages": {"labels": data.languages | map(attribute=0) | list, "values": data.languages | map(attribute=1) | list},
+  "years": {"labels": data.years | map(attribute=0) | list, "values": data.years | map(attribute=1) | list},
+  "groups": {"labels": data.groups | map(attribute=0) | list, "values": data.groups | map(attribute=1) | list},
+  "pdf": {"labels": data.pdf | map(attribute=0) | list, "values": data.pdf | map(attribute=1) | list},
+  "pages": {"labels": data.pages | map(attribute=0) | list, "values": data.pages | map(attribute=1) | list},
+  "title_length": {"labels": data.title_length | map(attribute=0) | list, "values": data.title_length | map(attribute=1) | list},
+  "author_count": {"labels": data.author_count | map(attribute=0) | list, "values": data.author_count | map(attribute=1) | list}
+} | tojson }};
+const horizontal = new Set(["kinds", "groups", "languages"]);
+for (const [id, series] of Object.entries(data)) {
+  new Chart(document.getElementById(id), {
+    type: "bar",
+    data: { labels: series.labels.map(l => l ?? "none"), datasets: [{ data: series.values, backgroundColor: "#2a6fdb" }] },
+    options: { indexAxis: horizontal.has(id) ? "y" : "x", plugins: { legend: { display: false } }, maintainAspectRatio: false, responsive: true }
+  });
+}
+</script>
+{% endblock %}

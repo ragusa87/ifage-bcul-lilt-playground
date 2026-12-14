@@ -27,3 +27,37 @@ mount-public *args:
 mount-private *args:
     mkdir -p mnt/private
     rclone mount ifage_private: mnt/private {{mount_flags}} {{args}}
+
+source_config := "python3 -I dataset/ocr/source_config.py"
+
+# Upload a consistent snapshot of a source DB to its db_remote, e.g. `just db-push sonar`
+db-push source:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    db="$({{source_config}} db dataset/sources.toml {{quote(source)}})"
+    remote="$({{source_config}} db-remote dataset/sources.toml {{quote(source)}})"
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    sqlite3 "$db" "VACUUM INTO '$tmp/snapshot.db'"
+    rclone copyto "$tmp/snapshot.db" "$remote" --s3-no-check-bucket --progress
+
+# Download a source DB from its db_remote, replacing the local copy, e.g. `just db-pull doab`
+db-pull source:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    db="$({{source_config}} db dataset/sources.toml {{quote(source)}})"
+    rclone copyto "$({{source_config}} db-remote dataset/sources.toml {{quote(source)}})" "$db.part" --progress
+    rm -f "$db-wal" "$db-shm"
+    mv "$db.part" "$db"
+
+# Upload a source's downloaded PDFs to <remote>/<raw_dir>, e.g. `just pdfs-push doab`
+pdfs-push source *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    data="${IFAGE_DATA_DIR:?IFAGE_DATA_DIR is not set; see .env.example}"
+    raw="$({{source_config}} raw-dir dataset/sources.toml {{quote(source)}})"
+    rclone copy "$data/$raw" "$({{source_config}} pdfs-target dataset/sources.toml {{quote(source)}})" --include "*.pdf" --s3-no-check-bucket --progress {{args}}
+
+# Counts per source (documents, rejects, harvest batches, PDFs), e.g. `just stats doab`
+stats source *args:
+    just {{source}} stats {{args}}

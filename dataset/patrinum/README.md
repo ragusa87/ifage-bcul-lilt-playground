@@ -1,7 +1,7 @@
 # patrinum
 
 Harvests the BCUL digital legal deposit (DLN) monographs from [Patrinum](https://patrinum.ch) (TIND) into
-`patrinum.db`. The DB is private: it lives only locally and in the encrypted bucket (`just patrinum db-push`).
+`patrinum.db`. The DB is private: it lives only locally and in the encrypted bucket (`just db-push patrinum`).
 
 ## Channels
 
@@ -26,7 +26,7 @@ channel waits 5 s before each request:
 
 | Code | Delay | On errors |
 | ---- | ----- | --------- |
-| `harvest` (`http_client.Fetcher`) | `--delay 5` before every request, retries included | retries 429 / 5xx and network errors with exponential backoff |
+| `harvest`, `download` (`ifage_common.http.Fetcher`) | `--delay 5` before every request, retries included | retries 429 / 5xx and network errors with exponential backoff |
 | `api-search`, `api-smoke` | fixed 5 s before each files and download request | none, one try per request |
 | future files client | same 5 s default, configurable | must back off on 429 / 503 and honour `Retry-After` |
 
@@ -59,7 +59,10 @@ Staff emails (`856 $f`, which sits alone in `856 0_`, and `951`) are stripped be
 
 Tables: `documents` (kept), `raw_records` (stripped MARCXML of every collection record, so `reparse` can change
 the filter without re-harvesting), `rejects`, `harvest_log` (collection size, pages, finished time),
-and `record_files` / `pdf_files` (keyed by sha256) for the API download step.
+`pdf_links` (one row per 856 link, rebuilt by `harvest` and `reparse`), `record_files`, and the shared `pdf_files`.
+1,751 of 7,370 records have several PDFs, so each file gets its own id `<recid>-<n>` (n in 856 order); the views join
+files to their record through `pdf_files.record_id`. The MARC metadata is public; the PDFs are not, and stay local and
+in the encrypted bucket only.
 
 ## Content types
 
@@ -108,17 +111,18 @@ just patrinum api-smoke 3          # token check: 3 PDFs, prints no content
 3. **Full harvest**: `just patrinum harvest`, then `just patrinum stats`. Expect `documents` close to 7,371
    (DNLBooks). Periodicals should land in `not_book`. Investigate any large gap by reason, adjust `marc.py`,
    then `just patrinum reparse`. Sum `size_hint` to size the PDF download and the external drive.
-   Push the DB with `just patrinum db-push`.
+   Push the DB with `just db-push patrinum`.
 4. **API client** (once the token arrives): `PATRINUM_TOKEN` in `.env` and `.env.example`, sent as
    `Authorization: Token …`.
    - `ids`: page `/api/v1/search?c=DNLBooks` and diff the id list against `documents`. Records missing on
      either side become a reject reason or a filter fix.
    - `files`: `/api/v1/record/{recid}/files` into `record_files` (name, format, checksum, size) and the raw JSON
      into `raw_records` (`tind_files_json`). Note records with several PDFs.
-   - `download`: PDFs into `$IFAGE_DATA_DIR/patrinum/pdf/<sha256>.pdf`, verify the TIND checksum, record pages
-     in `pdf_files`. Reuse the SONAR `download.py` pattern (workers, `.part` files, resumable).
-   - `pdfs-push`: rclone to `ifage_private:patrinum/pdf` only.
-5. **OCR**: ready. `just ocr run patrinum` reads the `ocr_documents` view (ids are PDF hashes) from
+   - `download` (built, untested against the live API): `just patrinum download --limit 2` fetches the 856 URLs
+     with the token, one request every 5 s, into `$IFAGE_DATA_DIR/patrinum/pdf/<recid>-<n>.pdf` and records pages
+     and sha256 in `pdf_files`. Checking the TIND checksum is still to do.
+   - `just pdfs-push patrinum`: rclone to `ifage_private:patrinum/pdf` only.
+5. **OCR**: ready. `just ocr run patrinum` reads the `ocr_documents` view (ids are `<recid>-<n>`) from
    `$IFAGE_DATA_DIR/patrinum/pdf`, offline (`--network none`). Compare the ~20% expected scans with
    `born_digital = 0` against the OCR classifier.
 6. **Labels and test set**: build title/author/date labels from `documents` (see the MARC → labels table in

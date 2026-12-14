@@ -31,6 +31,11 @@ def push_target(config: Path, name: str) -> str:
     return f"{root}{'' if root.endswith(':') else '/'}{load(config, name)['enriched_dir']}"
 
 
+def pdfs_target(config: Path, name: str) -> str:
+    root = remote(config, name)
+    return f"{root}{'' if root.endswith(':') else '/'}{load(config, name)['raw_dir']}"
+
+
 def field(key: str):
     return lambda config, name: load(config, name)[key]
 
@@ -39,7 +44,10 @@ COMMANDS = {
     "network": docker_network_flag,
     "remote": remote,
     "push-target": push_target,
+    "pdfs-target": pdfs_target,
     "db": field("db"),
+    "db-remote": field("db_remote"),
+    "raw-dir": field("raw_dir"),
     "enriched-dir": field("enriched_dir"),
 }
 

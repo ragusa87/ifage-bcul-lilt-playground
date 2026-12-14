@@ -3,9 +3,11 @@ import urllib.error
 import pymupdf
 import pytest
 
+from ifage_common import download as engine
+from ifage_common.progress import NullProgress
+
 import download
 import store
-from harvest import NullProgress
 from tests.test_store import add
 
 
@@ -25,47 +27,6 @@ def conn():
     connection.close()
 
 
-def test_pdf_info():
-    data = make_pdf(3)
-    info = download.pdf_info(data)
-    assert info["pages"] == 3 and info["size"] == len(data) and len(info["sha256"]) == 64
-
-
-def test_pdf_info_rejects_garbage():
-    with pytest.raises(Exception):
-        download.pdf_info(b"<html>not a pdf</html>")
-
-
-def test_select_is_seeded_and_stratified():
-    rows = [{"pid": str(i), "kind": "a" if i < 10 else "b"} for i in range(30)]
-    first = download.select(rows, None, 3, seed=1)
-    assert [r["pid"] for r in first] == [r["pid"] for r in download.select(rows, None, 3, seed=1)]
-    assert sorted(r["kind"] for r in first) == ["a"] * 3 + ["b"] * 3
-    assert len(download.select(rows, 5, None, seed=1)) == 5
-    assert len(download.select(rows, None, None, seed=1)) == 30
-
-
-def test_fetch_one_writes_file_and_reuses_it(tmp_path):
-    data = make_pdf(2)
-    calls = []
-    row = {"pid": "7", "pdf_url": "https://x/7.pdf"}
-    result = download.fetch_one(row, tmp_path, lambda url: calls.append(url) or data)
-    assert result["pages"] == 2 and result["error"] is None
-    assert download.pdf_path(tmp_path, "7").read_bytes() == data
-    assert download.fetch_one(row, tmp_path, lambda url: calls.append(url) or data)["pages"] == 2
-    assert calls == ["https://x/7.pdf"]
-
-
-def test_fetch_one_records_errors_without_writing(tmp_path):
-    def not_found(url):
-        raise urllib.error.HTTPError(url, 404, "nf", {}, None)
-
-    row = {"pid": "8", "pdf_url": "https://x/8.pdf"}
-    assert download.fetch_one(row, tmp_path, not_found)["error"] == "HTTP 404"
-    assert download.fetch_one(row, tmp_path, lambda url: b"<html>")["error"]
-    assert not download.pdf_path(tmp_path, "8").exists()
-
-
 def test_run_stores_results_and_skips_done(conn, tmp_path):
     for pid in ("1", "2"):
         add(conn, pid=pid)
@@ -77,15 +38,22 @@ def test_run_stores_results_and_skips_done(conn, tmp_path):
             raise urllib.error.HTTPError(url, 500, "err", {}, None)
         return pdf
 
-    outcome = download.run(conn, tmp_path, get_bytes, download.DownloadConfig(workers=2), NullProgress())
+    config = engine.DownloadConfig(workers=2, caps=download.caps(None))
+    outcome = engine.run(conn, tmp_path, download.fetch(get_bytes), config, NullProgress())
     assert outcome == {"ok": 1, "error": 1}
-    rows = {r["pid"]: dict(r) for r in conn.execute("SELECT * FROM pdf_files")}
-    assert rows["1"]["pages"] == 4 and rows["1"]["error"] is None
+    rows = {r["id"]: dict(r) for r in conn.execute("SELECT * FROM pdf_files")}
+    assert rows["1"]["pages"] == 4 and rows["1"]["error"] is None and rows["1"]["record_id"] == "1"
     assert rows["2"]["error"] == "HTTP 500"
-    assert [c["pid"] for c in store.pdf_candidates(conn)] == ["2"]
+    assert (tmp_path / "1.pdf").exists()
+    assert [c["id"] for c in engine.candidates(conn, {}, retry=False)] == ["2"]
 
 
-def test_run_fills_missing_document_pages(conn, tmp_path):
+def test_per_kind_cap_and_pages_filled(conn, tmp_path):
     add(conn, pid="1", extent=None)
-    download.run(conn, tmp_path, lambda url: make_pdf(5), download.DownloadConfig(workers=1), NullProgress())
-    assert store.get_document(conn, "1")["pages"] == 5
+    add(conn, pid="2", extent=None)
+    add(conn, pid="3", documentType="coar:c_6501", extent=None)
+    config = engine.DownloadConfig(workers=1, caps=download.caps(1))
+    assert engine.run(conn, tmp_path, download.fetch(lambda url: make_pdf(5)), config, NullProgress()) == {"ok": 2}
+    download.after(conn)
+    assert sorted(engine.downloaded_by(conn, "kind").values()) == [1, 1]
+    assert conn.execute("SELECT COUNT(*) FROM documents WHERE pages = 5").fetchone()[0] == 2

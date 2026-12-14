@@ -1,18 +1,10 @@
 from collections.abc import Callable
 
+from ifage_common import sourcedb
+from ifage_common.progress import NullProgress
+
 import records
 import store
-
-
-class NullProgress:
-    def add_task(self, *args, **kwargs):
-        return 0
-
-    def update(self, *args, **kwargs):
-        pass
-
-    def advance(self, *args, **kwargs):
-        pass
 
 
 def ingest_shard(conn, shard: str, rows: list[dict], fetched_at: str) -> int:
@@ -22,13 +14,13 @@ def ingest_shard(conn, shard: str, rows: list[dict], fetched_at: str) -> int:
         record_id = str(row.get("record_id") or "")
         if doc is None:
             if record_id:
-                store.reject(conn, record_id, "missing_title_or_pdf")
+                sourcedb.reject(conn, record_id, "missing_title_or_pdf")
             continue
         store.upsert_document(conn, doc, fetched_at)
         if row.get("raw_marc"):
-            store.upsert_raw(conn, doc["record_id"], row["raw_marc"], shard, fetched_at)
+            sourcedb.upsert_raw(conn, doc["record_id"], "marc_json", row["raw_marc"], fetched_at, batch=shard)
         kept += 1
-    store.log_shard(conn, shard, len(rows), kept)
+    sourcedb.log_batch(conn, shard, total=len(rows), kept=kept)
     conn.commit()
     return kept
 
@@ -42,7 +34,7 @@ def run(
     progress=None,
 ) -> dict[str, int]:
     progress = progress or NullProgress()
-    done = set() if refresh else store.finished_shards(conn)
+    done = set() if refresh else sourcedb.finished_batches(conn)
     todo = [p for p in paths if p not in done][:limit]
     task = progress.add_task("shards", total=len(todo))
     summary = {}

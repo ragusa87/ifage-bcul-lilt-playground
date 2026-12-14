@@ -11,21 +11,21 @@ image. Results are recorded in the source DB (`ocr_runs`, `objects`).
 | Key | Relative to | SONAR | Patrinum |
 | --- | ----------- | ----- | -------- |
 | `db` | repo root | `dataset/sonar.ch/sonar.db` | `dataset/patrinum/patrinum.db` |
-| `raw_dir` | `$IFAGE_DATA_DIR` | `sonar.ch/pdf/<pid>.pdf` | `patrinum/pdf/<sha256>.pdf` |
+| `raw_dir` | `$IFAGE_DATA_DIR` | `sonar.ch/pdf/<pid>.pdf` | `patrinum/pdf/<recid>-<n>.pdf` |
 | `enriched_dir` | `$IFAGE_DATA_DIR` | `sonar.ch/enriched/pdf/` | `patrinum/enriched/pdf/` |
 | `fetch` | | `true` | `false` |
 
 `private = true` (the default when the key is missing) also forces `--network none`. `fetch = false` marks a source
 whose PDFs are never downloaded: a missing raw PDF fails the document instead of being downloaded, and the
-container runs with `--network none`. Patrinum reads the `ocr_documents` view (downloaded PDFs joined to their
-record), so its ids are PDF hashes.
+container runs with `--network none`. Every source reads its `ocr_documents` view: downloaded PDFs, one id per sha256,
+joined to their record. A new document therefore needs `just <source> download` before OCR.
 
 ## Adding a source
 
 Any source works without code changes: add a `[name]` entry to `dataset/sources.toml`. The source must provide a table or
 view with the four configured columns (id, PDF URL, language, kind) and keep its PDFs at
-`$IFAGE_DATA_DIR/<raw_dir>/<id>.pdf`. When the files are not named by the table's id (Patrinum names them by hash),
-expose a view that maps them. Set `fetch = false` for private sources.
+`$IFAGE_DATA_DIR/<raw_dir>/<id>.pdf`, which the shared download engine does (see `dataset/README.md`). Set
+`fetch = false` for private sources.
 
 ## Usage
 

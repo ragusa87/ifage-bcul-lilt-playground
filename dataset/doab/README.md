@@ -7,7 +7,7 @@ Open-access books from [biglam/doab-metadata-extraction](https://huggingface.co/
 
 - `harvest` reads only the metadata columns of the 20 parquet shards over HTTP, about 35 MB in total. The page
   images and page texts (~9 GB) are never downloaded. The full MARC record (JSON) goes to `raw_records`.
-- `download` fetches the original PDFs from `url_pdf` (mostly OAPEN) into `$IFAGE_DATA_DIR/doab/pdf/<sha256>.pdf`.
+- `download` fetches the original PDFs from `url_pdf` (mostly OAPEN) into `$IFAGE_DATA_DIR/doab/pdf/<record_id>.pdf`.
   PDFs average ~9 MB, so take a sample: `just doab download --per-language 400 --per-publisher 150` caps each language at 400 PDFs
   (French and Italian have fewer; estimated from one shard: ~1,200 PDFs, about 11 GB).
   By default only French, English, German and Italian are downloaded; `--languages all` lifts that.
@@ -31,8 +31,12 @@ the text may count as a derivative. On one shard: 249 CC BY, 7 CC BY-SA, 149 NC 
 | Author | `authors`, else `editors`, turned into natural order; raw 245 $c in `author_statement` |
 | Date   | first 4-digit year of `publication_year`                       |
 
-`label_documents`, `ocr_documents` and `split_metadata` are keyed by PDF sha256, like Patrinum. Two records that
-point to the same PDF collapse to one document.
+Every view is keyed by `record_id`, and `pdf_files` keeps each PDF's sha256. `ocr_documents` goes through the shared
+`pdf_documents` view, so two records pointing to the same PDF are OCRed once. `label_documents` lists every downloaded
+record, and `split_metadata` exposes the sha256 so a new split keeps identical PDFs in the same group.
+
+PDFs downloaded before 2026-12-14 were named `<sha256>.pdf`. After `just doab migrate`, `just doab rename-pdfs --dry-run`
+then `just doab rename-pdfs` renames them locally and in the bucket (a server-side `rclone copyto`/`moveto`), once.
 
 ## Limits
 

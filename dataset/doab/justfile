@@ -5,36 +5,21 @@ default:
 harvest *args:
     uv run python main.py harvest {{args}}
 
-# Download a sample of CC BY / BY-SA PDFs in fre, eng, ger, ita, e.g. `just doab download --per-language 400 --per-publisher 150`
+# Download a sample of CC BY / BY-SA PDFs as <record_id>.pdf, e.g. `just doab download --per-language 400 --per-publisher 150`
 download *args:
     uv run python main.py download {{args}}
 
-# Counts by licence and language, download totals
+# Counts by licence and language, rejects, download totals
 stats *args:
     uv run python main.py stats {{args}}
 
+# Port doab.db to the shared schema; writes doab-pre-migrate.db first, e.g. `just doab migrate --db /tmp/copy.db`
+migrate *args:
+    uv run python main.py migrate {{args}}
+
+# One-off: rename PDFs named <sha256>.pdf to <record_id>.pdf, locally and in S3, e.g. `just doab rename-pdfs --dry-run`
+rename-pdfs *args:
+    uv run python rename_pdfs.py {{args}}
+
 test *args:
     uv run pytest {{args}}
-
-db_remote := "ifage_public:" + env("IFAGE_PUBLIC_BUCKET", "ifage-public") + "/doab/doab.db"
-
-# Upload a consistent snapshot of doab.db to the public bucket
-db-push:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' EXIT
-    sqlite3 doab.db "VACUUM INTO '$tmp/doab.db'"
-    rclone copyto "$tmp/doab.db" "{{db_remote}}" --s3-no-check-bucket --progress
-
-# Download doab.db from the public bucket, replacing the local copy
-db-pull:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    rclone copyto "{{db_remote}}" doab.db.part --progress
-    rm -f doab.db-wal doab.db-shm
-    mv doab.db.part doab.db
-
-# Upload downloaded PDFs to the public bucket
-pdfs-push:
-    rclone copy "${IFAGE_DATA_DIR:?IFAGE_DATA_DIR is not set}/doab/pdf" "ifage_public:{{env("IFAGE_PUBLIC_BUCKET", "ifage-public")}}/doab/pdf" --include "*.pdf" --s3-no-check-bucket --progress

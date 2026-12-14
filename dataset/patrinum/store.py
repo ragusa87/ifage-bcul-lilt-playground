@@ -1,19 +1,9 @@
 import json
 import sqlite3
-from datetime import UTC, datetime
 
-RAW_SCHEMA = """
-CREATE TABLE IF NOT EXISTS raw_records (
-  recid      TEXT NOT NULL,
-  source     TEXT NOT NULL CHECK (source IN ('marcxml', 'tind_files_json')),
-  payload    TEXT NOT NULL,
-  datestamp  TEXT,
-  fetched_at TEXT NOT NULL,
-  PRIMARY KEY (recid, source)
-);
-"""
+from ifage_common import sourcedb
 
-SCHEMA = RAW_SCHEMA + """
+SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
   recid            TEXT PRIMARY KEY,
   record_type      TEXT,
@@ -42,12 +32,6 @@ CREATE TABLE IF NOT EXISTS documents (
   marc_datestamp   TEXT,
   harvested_at     TEXT NOT NULL
 );
-CREATE TABLE IF NOT EXISTS rejects (
-  recid       TEXT PRIMARY KEY,
-  reason      TEXT NOT NULL,
-  datestamp   TEXT,
-  rejected_at TEXT NOT NULL
-);
 CREATE TABLE IF NOT EXISTS record_files (
   recid     TEXT NOT NULL REFERENCES documents(recid),
   name      TEXT NOT NULL,
@@ -57,39 +41,51 @@ CREATE TABLE IF NOT EXISTS record_files (
   listed_at TEXT NOT NULL,
   PRIMARY KEY (recid, name)
 );
-CREATE TABLE IF NOT EXISTS pdf_files (
-  sha256        TEXT PRIMARY KEY,
-  recid         TEXT NOT NULL REFERENCES documents(recid),
-  file_name     TEXT NOT NULL,
-  size          INTEGER,
-  pages         INTEGER,
-  checksum_ok   INTEGER,
-  error         TEXT,
-  downloaded_at TEXT NOT NULL
+CREATE TABLE IF NOT EXISTS pdf_links (
+  recid      TEXT NOT NULL,
+  n          INTEGER NOT NULL,
+  url        TEXT NOT NULL,
+  uuid       TEXT,
+  size_hint  INTEGER,
+  PRIMARY KEY (recid, n)
 );
-CREATE TABLE IF NOT EXISTS harvest_log (
-  set_spec      TEXT PRIMARY KEY,
-  complete_size INTEGER,
-  pages         INTEGER NOT NULL,
-  token         TEXT,
-  started_at    TEXT NOT NULL,
-  finished_at   TEXT
-);
-CREATE VIEW IF NOT EXISTS ocr_documents AS
-  SELECT p.sha256 AS id, d.pdf_url, d.language, d.content_type AS kind, d.recid
-  FROM pdf_files p JOIN documents d ON d.recid = p.recid
-  WHERE p.error IS NULL;
-CREATE VIEW IF NOT EXISTS label_documents AS
-  SELECT p.sha256 AS id, d.content_type AS kind, d.language, d.title, d.subtitle, d.authors, d.year
-  FROM pdf_files p JOIN documents d ON d.recid = p.recid
-  WHERE p.error IS NULL;
-CREATE VIEW IF NOT EXISTS split_metadata AS
-  SELECT p.sha256 AS id, d.publisher, NULL AS institution, d.series, d.year
-  FROM pdf_files p JOIN documents d ON d.recid = p.recid
-  WHERE p.error IS NULL;
 CREATE INDEX IF NOT EXISTS documents_year ON documents(year);
-CREATE INDEX IF NOT EXISTS rejects_reason ON rejects(reason);
 """
+
+FILE_ID = "l.recid || '-' || l.n"
+VIEWS = [
+    f"""CREATE VIEW download_candidates AS
+  SELECT {FILE_ID} AS id, l.recid AS record_id, l.url AS pdf_url, d.language, d.born_digital, l.size_hint,
+         CAST(l.recid AS INTEGER) * 1000 + l.n AS sort_key
+  FROM pdf_links l JOIN documents d ON d.recid = l.recid""",
+    """CREATE VIEW ocr_documents AS
+  SELECT v.id, d.pdf_url, d.language, d.content_type AS kind, d.recid
+  FROM pdf_documents v JOIN documents d ON d.recid = v.record_id""",
+    """CREATE VIEW label_documents AS
+  SELECT p.id, d.content_type AS kind, d.language, d.title, d.subtitle, d.authors, d.year
+  FROM pdf_files p JOIN documents d ON d.recid = p.record_id WHERE p.error IS NULL""",
+    """CREATE VIEW split_metadata AS
+  SELECT p.id, d.publisher, NULL AS institution, d.series, d.year, p.sha256
+  FROM pdf_files p JOIN documents d ON d.recid = p.record_id WHERE p.error IS NULL""",
+    """CREATE VIEW browse_documents AS
+  SELECT d.recid AS id, d.content_type AS kind, d.content_type AS kind_label, d.title, d.subtitle, d.authors,
+         d.author_count, d.language, d.year, d.publisher, json_array(d.publisher) AS groups, d.pages, d.pdf_url,
+         NULL AS license,
+         (SELECT CASE WHEN COUNT(*) = 0 THEN NULL WHEN SUM(f.error IS NULL) > 0 THEN 'ok' ELSE 'error' END
+          FROM pdf_files f WHERE f.record_id = d.recid) AS pdf_status,
+         NULL AS is_article, NULL AS has_marc, CAST(d.recid AS INTEGER) AS sort_key
+  FROM documents d""",
+]
+
+PORTS = [
+    sourcedb.Port("raw_records", "SELECT recid, CASE source WHEN 'oai_marcxml' THEN 'marcxml' ELSE source END, payload, "
+                                 "NULL, datestamp, fetched_at FROM raw_records_old", lambda cols: "recid" in cols),
+    sourcedb.Port("rejects", "SELECT recid, reason, datestamp, rejected_at FROM rejects_old", lambda cols: "recid" in cols),
+    sourcedb.Port("harvest_log", "SELECT set_spec, NULL, complete_size, NULL, pages, NULL, started_at, finished_at "
+                                 "FROM harvest_log_old", lambda cols: "set_spec" in cols),
+    sourcedb.Port("pdf_files", "SELECT sha256, recid, file_name, sha256, size, pages, checksum_ok, error, downloaded_at "
+                               "FROM pdf_files_old", lambda cols: "recid" in cols),
+]
 
 DOCUMENT_COLUMNS = (
     "recid", "record_type", "content_type", "born_digital", "title", "subtitle", "author_statement",
@@ -100,30 +96,15 @@ DOCUMENT_COLUMNS = (
 JSON_COLUMNS = {"authors", "isbn"}
 
 
-def now() -> str:
-    return datetime.now(UTC).isoformat(timespec="seconds")
+now = sourcedb.now
 
 
 def connect(path: str) -> sqlite3.Connection:
-    conn = sqlite3.connect(path)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL")
-    migrate_raw_source(conn)
-    conn.executescript(SCHEMA)
-    return conn
+    return sourcedb.open_db(path, "patrinum", SCHEMA, VIEWS, check_same_thread=False)
 
 
-def migrate_raw_source(conn: sqlite3.Connection) -> None:
-    row = conn.execute("SELECT sql FROM sqlite_master WHERE name = 'raw_records'").fetchone()
-    if not row or "'oai_marcxml'" not in row[0]:
-        return
-    conn.executescript(
-        "ALTER TABLE raw_records RENAME TO raw_records_old;"
-        + RAW_SCHEMA
-        + "INSERT INTO raw_records SELECT recid, "
-        "CASE source WHEN 'oai_marcxml' THEN 'marcxml' ELSE source END, payload, datestamp, fetched_at "
-        "FROM raw_records_old; DROP TABLE raw_records_old;"
-    )
+def migrate(path: str, snapshot: bool = True) -> dict:
+    return sourcedb.migrate(path, SCHEMA, VIEWS, PORTS, snapshot=snapshot)
 
 
 def upsert_document(conn: sqlite3.Connection, doc: dict, harvested_at: str) -> None:
@@ -135,53 +116,32 @@ def upsert_document(conn: sqlite3.Connection, doc: dict, harvested_at: str) -> N
         f"ON CONFLICT(recid) DO UPDATE SET {updates}",
         row,
     )
-    conn.execute("DELETE FROM rejects WHERE recid = ?", (doc["recid"],))
+    set_links(conn, doc["recid"], doc.get("links", []))
+    sourcedb.clear_reject(conn, doc["recid"])
+
+
+def set_links(conn, recid: str, links: list[dict]) -> None:
+    conn.execute("DELETE FROM pdf_links WHERE recid = ?", (recid,))
+    conn.executemany(
+        "INSERT INTO pdf_links (recid, n, url, uuid, size_hint) VALUES (?, ?, ?, ?, ?)",
+        [(recid, n, link["url"], link.get("uuid"), link.get("size")) for n, link in enumerate(links, 1)],
+    )
 
 
 def reject(conn: sqlite3.Connection, recid: str, reason: str, datestamp: str | None, rejected_at: str) -> None:
     conn.execute("DELETE FROM documents WHERE recid = ?", (recid,))
-    conn.execute(
-        "INSERT INTO rejects (recid, reason, datestamp, rejected_at) VALUES (?, ?, ?, ?) "
-        "ON CONFLICT(recid) DO UPDATE SET reason=excluded.reason, datestamp=excluded.datestamp, "
-        "rejected_at=excluded.rejected_at",
-        (recid, reason, datestamp, rejected_at),
-    )
+    conn.execute("DELETE FROM pdf_links WHERE recid = ?", (recid,))
+    sourcedb.reject(conn, recid, reason, datestamp, rejected_at)
 
 
-def upsert_raw(conn, recid: str, source: str, payload: str, datestamp: str | None, fetched_at: str) -> None:
-    conn.execute(
-        "INSERT INTO raw_records (recid, source, payload, datestamp, fetched_at) VALUES (?, ?, ?, ?, ?) "
-        "ON CONFLICT(recid, source) DO UPDATE SET payload=excluded.payload, datestamp=excluded.datestamp, "
-        "fetched_at=excluded.fetched_at",
-        (recid, source, payload, datestamp, fetched_at),
-    )
-
-
-def delete_raw(conn, recid: str) -> None:
-    conn.execute("DELETE FROM raw_records WHERE recid = ?", (recid,))
-
-
-def raw_records(conn, source: str = "marcxml"):
-    return conn.execute("SELECT recid, payload, datestamp FROM raw_records WHERE source = ? ORDER BY recid", (source,))
-
-
-def harvest_state(conn, set_spec: str) -> sqlite3.Row | None:
-    return conn.execute("SELECT * FROM harvest_log WHERE set_spec = ?", (set_spec,)).fetchone()
-
-
-def start_harvest(conn, set_spec: str) -> None:
-    conn.execute(
-        "INSERT INTO harvest_log (set_spec, pages, started_at) VALUES (?, 0, ?) "
-        "ON CONFLICT(set_spec) DO UPDATE SET complete_size=NULL, pages=0, token=NULL, "
-        "started_at=excluded.started_at, finished_at=NULL",
-        (set_spec, now()),
-    )
+def harvest_state(conn, collection: str) -> sqlite3.Row | None:
+    return conn.execute("SELECT * FROM harvest_log WHERE batch = ?", (collection,)).fetchone()
 
 
 def save_progress(conn, collection: str, total: int | None, complete: bool) -> None:
     conn.execute(
-        "UPDATE harvest_log SET pages = pages + 1, complete_size = COALESCE(?, complete_size), "
-        "finished_at = CASE WHEN ? THEN ? END WHERE set_spec = ?",
+        "UPDATE harvest_log SET pages = pages + 1, total = COALESCE(?, total), "
+        "finished_at = CASE WHEN ? THEN ? END WHERE batch = ?",
         (total, complete, now(), collection),
     )
 
@@ -191,22 +151,22 @@ def prune(conn, keep: set[str]) -> int:
     conn.execute("DELETE FROM keep_ids")
     conn.executemany("INSERT INTO keep_ids VALUES (?)", ((r,) for r in keep))
     dropped = conn.execute(
-        "SELECT COUNT(*) FROM (SELECT recid FROM documents UNION SELECT recid FROM rejects "
-        "UNION SELECT recid FROM raw_records) WHERE recid NOT IN (SELECT recid FROM keep_ids)"
+        "SELECT COUNT(*) FROM (SELECT recid AS id FROM documents UNION SELECT id FROM rejects "
+        "UNION SELECT id FROM raw_records) WHERE id NOT IN (SELECT recid FROM keep_ids)"
     ).fetchone()[0]
-    for table in ("documents", "rejects", "raw_records"):
-        conn.execute(f"DELETE FROM {table} WHERE recid NOT IN (SELECT recid FROM keep_ids)")
+    for table, column in (("documents", "recid"), ("pdf_links", "recid"), ("rejects", "id"), ("raw_records", "id")):
+        conn.execute(f"DELETE FROM {table} WHERE {column} NOT IN (SELECT recid FROM keep_ids)")
     return dropped
 
 
 def summary(conn) -> dict:
     one = lambda sql: conn.execute(sql).fetchone()[0]
     return {
-        "documents": one("SELECT COUNT(*) FROM documents"),
+        **sourcedb.summary(conn),
         "born_digital": one("SELECT COALESCE(SUM(born_digital), 0) FROM documents"),
         "size_hint_bytes": one("SELECT COALESCE(SUM(size_hint), 0) FROM documents"),
         "multi_pdf": one("SELECT COUNT(*) FROM documents WHERE pdf_count > 1"),
-        "rejects": dict(conn.execute("SELECT reason, COUNT(*) FROM rejects GROUP BY reason ORDER BY 2 DESC").fetchall()),
+        "pdf_links": one("SELECT COUNT(*) FROM pdf_links"),
         "coverage": dict(
             zip(
                 ("title", "subtitle", "author", "year", "year_from_008", "publisher", "language", "pages", "series"),

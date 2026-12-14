@@ -1,6 +1,6 @@
 import pytest
 
-from source_config import docker_network_flag, push_target, remote
+from source_config import docker_network_flag, pdfs_target, push_target, remote
 
 CONFIG = """
 [public]
@@ -74,3 +74,10 @@ def test_push_target_joins_remote_and_enriched_dir(tmp_path):
     path.write_text('[a]\nenriched_dir = "a/enriched/pdf"\nremote = "r:bucket"\n[b]\nenriched_dir = "b/e"\nremote = "crypt:"\n')
     assert push_target(path, "a") == "r:bucket/a/enriched/pdf"
     assert push_target(path, "b") == "crypt:b/e"
+
+
+def test_pdfs_target_joins_remote_and_raw_dir(tmp_path):
+    path = tmp_path / "sources.toml"
+    path.write_text('[a]\nremote = "r:bucket"\nraw_dir = "a/pdf"\n[b]\nremote = "crypt:"\nraw_dir = "b/pdf"\n')
+    assert pdfs_target(path, "a") == "r:bucket/a/pdf"
+    assert pdfs_target(path, "b") == "crypt:b/pdf"

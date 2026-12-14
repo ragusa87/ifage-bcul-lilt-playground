@@ -112,7 +112,8 @@ def group_documents(docs: list[Doc], meta: dict[str, dict], found: dict[str, Ins
     clusters = dict.fromkeys((d.id for d in docs), None) | dict(zip(with_fp, labels, strict=True))
     infos = [split.DocInfo(d.id, d.labels.title, d.labels.authors[0] if d.labels.authors else None,
                            meta.get(d.id, {}).get("institution"), meta.get(d.id, {}).get("series"),
-                           found[d.id].producer, d.labels.year, clusters[d.id]) for d in docs]
+                           found[d.id].producer, d.labels.year, clusters[d.id], meta.get(d.id, {}).get("sha256"))
+             for d in docs]
     return split.group_ids(infos), clusters
 
 

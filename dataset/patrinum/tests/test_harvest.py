@@ -4,6 +4,7 @@ import pytest
 
 import harvest
 import store
+from ifage_common import sourcedb
 from tests.fixtures import marc_xml, tind_page
 
 NO_PDF = {"drop": ("856",)}
@@ -45,9 +46,9 @@ def test_run_pages_until_total_and_finishes(conn):
     assert outcome == {"kept": 2, "no_pdf": 1, "pruned": 0}
     assert len(server.calls) == 2 and server.calls[1].endswith("search_id=s1")
     assert [r[0] for r in conn.execute("SELECT recid FROM documents ORDER BY recid")] == ["1", "3"]
-    assert dict(conn.execute("SELECT recid, reason FROM rejects").fetchall()) == {"2": "no_pdf"}
+    assert dict(conn.execute("SELECT id, reason FROM rejects").fetchall()) == {"2": "no_pdf"}
     state = store.harvest_state(conn, harvest.DEFAULT_COLLECTION)
-    assert (state["pages"], state["complete_size"]) == (2, 3)
+    assert (state["pages"], state["total"]) == (2, 3)
     assert state["finished_at"]
 
 
@@ -59,7 +60,7 @@ def test_empty_page_ends_the_run(conn):
 
 def test_raw_records_are_stripped_of_staff_fields(conn):
     run(conn, two_pages())
-    payloads = [r["payload"] for r in store.raw_records(conn)]
+    payloads = [r["payload"] for r in sourcedb.raw_records(conn, "marcxml")]
     assert len(payloads) == 3
     assert all("staff@example.org" not in p for p in payloads)
 
@@ -88,21 +89,29 @@ def test_reparse_reapplies_filter(conn):
     assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 2
 
 
-def test_old_oai_raw_source_is_migrated(tmp_path):
+def test_old_shape_is_migrated(tmp_path):
     path = str(tmp_path / "old.db")
-
     old = sqlite3.connect(path)
     old.executescript(
         "CREATE TABLE raw_records (recid TEXT NOT NULL, source TEXT NOT NULL CHECK (source IN "
         "('oai_marcxml', 'tind_files_json')), payload TEXT NOT NULL, datestamp TEXT, fetched_at TEXT NOT NULL, "
         "PRIMARY KEY (recid, source));"
+        "CREATE TABLE rejects (recid TEXT PRIMARY KEY, reason TEXT NOT NULL, datestamp TEXT, rejected_at TEXT NOT NULL);"
+        "CREATE TABLE harvest_log (set_spec TEXT PRIMARY KEY, complete_size INTEGER, pages INTEGER NOT NULL, token TEXT,"
+        " started_at TEXT NOT NULL, finished_at TEXT);"
+        "CREATE INDEX rejects_reason ON rejects(reason);"
         "INSERT INTO raw_records VALUES ('1', 'oai_marcxml', '<record/>', NULL, 'now');"
+        "INSERT INTO rejects VALUES ('1', 'no_pdf', NULL, 'now');"
+        "INSERT INTO harvest_log VALUES ('DNLBooks', 3, 2, NULL, 'now', 'now');"
     )
     old.commit()
     old.close()
+    with pytest.raises(sourcedb.OutdatedSchema):
+        store.connect(path)
+    assert store.migrate(path) == {"raw_records": (1, 1), "rejects": (1, 1), "harvest_log": (1, 1)}
     conn = store.connect(path)
-    assert [tuple(r) for r in conn.execute("SELECT recid, source FROM raw_records")] == [("1", "marcxml")]
-    store.upsert_raw(conn, "2", "marcxml", "<record/>", None, "now")
+    assert [tuple(r) for r in conn.execute("SELECT id, source FROM raw_records")] == [("1", "marcxml")]
+    assert store.harvest_state(conn, "DNLBooks")["total"] == 3
 
 
 def test_summary_has_counts_only(conn):
@@ -115,14 +124,27 @@ def test_summary_has_counts_only(conn):
     assert summary["coverage"]["title"] == 2
 
 
-def test_ocr_view_lists_downloaded_pdfs_by_hash(conn):
+def test_each_pdf_link_is_a_download_candidate_named_recid_n(conn):
     run(conn, two_pages())
-    conn.execute(
-        "INSERT INTO pdf_files (sha256, recid, file_name, downloaded_at) VALUES ('abc', '1', 'a.pdf', 'now')"
-    )
+    rows = [tuple(r) for r in conn.execute("SELECT id, record_id, pdf_url FROM download_candidates ORDER BY sort_key")]
+    assert rows[0] == ("1-1", "1", "https://patrinum.ch/record/1/files/a.pdf")
+    assert len(rows) == 2
+
+
+def test_views_join_files_to_their_record(conn):
+    run(conn, two_pages())
+    sourcedb.upsert_pdf_file(conn, "1-1", "1", "now", sha256="abc", pages=3)
+    sourcedb.upsert_pdf_file(conn, "1-2", "1", "now", sha256="abc", pages=3)
     rows = [tuple(r) for r in conn.execute("SELECT id, language, kind, recid FROM ocr_documents")]
-    assert rows == [("abc", "fre", "Brochures", "1")]
-    labels = conn.execute("SELECT id, kind, language, title IS NOT NULL, year IS NOT NULL FROM label_documents")
-    assert [tuple(r) for r in labels] == [("abc", "Brochures", "fre", 1, 1)]
-    meta = conn.execute("SELECT id, institution, year IS NOT NULL FROM split_metadata")
-    assert [tuple(r) for r in meta] == [("abc", None, 1)]
+    assert rows == [("1-1", "fre", "Brochures", "1")]
+    labels = conn.execute("SELECT id, kind, language, title IS NOT NULL, year IS NOT NULL FROM label_documents ORDER BY id")
+    assert [tuple(r) for r in labels] == [("1-1", "Brochures", "fre", 1, 1), ("1-2", "Brochures", "fre", 1, 1)]
+    meta = conn.execute("SELECT id, institution, sha256 FROM split_metadata ORDER BY id")
+    assert [tuple(r) for r in meta] == [("1-1", None, "abc"), ("1-2", None, "abc")]
+    assert conn.execute("SELECT pdf_status FROM browse_documents WHERE id = '1'").fetchone()[0] == "ok"
+
+
+def test_prune_and_reject_drop_links(conn):
+    run(conn, two_pages())
+    run(conn, {None: tind_page([marc_xml("1")], total=1, search_id=None)})
+    assert [r[0] for r in conn.execute("SELECT DISTINCT recid FROM pdf_links")] == ["1"]

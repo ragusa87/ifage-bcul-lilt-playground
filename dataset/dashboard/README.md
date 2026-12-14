@@ -7,9 +7,13 @@ source shows up without code changes. The source selector in the header filters 
 | Page | Reads | Shows |
 | --- | --- | --- |
 | Pipeline (`/`) | `<table>` from `sources.toml`, `ocr_runs`, `label_docs` | OCR status per source (pending = documents without a run), born-digital / mixed / scanned, pages OCRed, OCR hours, rotated documents with pages and angles, runs not yet checked for rotation, OCR failures with their error, locate status |
+| Source browser (`/sources/<name>`) | `browse_documents`, `rejects`, `harvest_log`, `pdf_files`, `raw_records` | per source: filters (kind, language, organisation or publisher, years, PDF status, MARC and articles when the source has them), charts, field coverage, rejects, harvest log, a paginated list, and a detail page with the raw records and PDF files |
 | Label locations (`/labels`) | `label_*` views from `just export stats <source>`, `label_locations`; PDF toggle: model input (OCR when available), original, OCR, original of OCRed documents only | found rate per field, first match page, match closest to the end, vertical band, first N + last M coverage, heatmap of match box centres on a 10x10 page grid |
 
 A source without a DB shows "no DB yet"; one without the stats views is listed with the command to create them.
 Label stats are cached per source until `label_docs` changes (a new locate run), since the views take ~20 s on SONAR.
 With `$IFAGE_DATA_DIR` set, rotated documents of public sources link to their original and OCR PDFs, served locally
-only. Sources marked `private` (or without the key) never get PDF links, and `/pdf/...` answers 404 for them.
+only. Sources marked `private` (or without the key) never get PDF links, and `/pdf/...` answers 404 for them; their
+metadata can still be browsed. For public sources with `fetch = true`, `/pdf/<source>/raw/<id>` downloads a missing PDF
+once into the raw dir (this replaces SONAR's former `just sonar serve`). A DB without `browse_documents` gets a 409
+asking for `just <source> migrate`.

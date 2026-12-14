@@ -5,6 +5,9 @@ from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 
+from ifage_common import sourcedb
+from ifage_common.progress import NullProgress
+
 import sonar_api
 import store
 import swisscovery
@@ -23,17 +26,6 @@ class HarvestConfig:
 class SliceResult:
     kept: int = 0
     skipped: Counter = field(default_factory=Counter)
-
-
-class NullProgress:
-    def add_task(self, *args, **kwargs):
-        return 0
-
-    def update(self, *args, **kwargs):
-        pass
-
-    def advance(self, *args, **kwargs):
-        pass
 
 
 def discover_slices(get_json: Callable[[str], dict], config: HarvestConfig) -> list[sonar_api.Slice]:
@@ -59,9 +51,11 @@ def process_hits(conn, hits: Iterable[dict], result: SliceResult, quota: int | N
         doc, reason = sonar_api.parse_document(metadata)
         if reason:
             result.skipped[reason] += 1
+            if metadata.get("pid"):
+                sourcedb.reject(conn, str(metadata["pid"]), reason, rejected_at=fetched_at)
             continue
         store.upsert_document(conn, doc, fetched_at)
-        store.upsert_raw(conn, doc["pid"], "sonar_json", json.dumps(metadata, ensure_ascii=False), fetched_at)
+        sourcedb.upsert_raw(conn, doc["pid"], "sonar_json", json.dumps(metadata, ensure_ascii=False), fetched_at)
         result.kept += 1
     return quota is not None and result.kept >= quota
 
@@ -84,6 +78,7 @@ def harvest_slice(conn, pool, get_json, s: sonar_api.Slice, batch_size: int, pro
         for response, error in pool.map(lambda url: safe(get_json, url), urls):
             if error:
                 result.skipped["page_error"] += 1
+                progress.update(task, errors=result.skipped["page_error"])
             elif not done:
                 done = process_hits(conn, response["hits"]["hits"], result, s.quota, store.now())
             progress.advance(task)
@@ -98,15 +93,16 @@ def harvest_slice(conn, pool, get_json, s: sonar_api.Slice, batch_size: int, pro
 
 def harvest_marc(conn, pool, get_bytes: Callable[[str], bytes], progress) -> dict:
     todo = store.missing_marc(conn)
-    task = progress.add_task("swisscovery MARC", total=len(todo))
+    task = progress.add_task("swisscovery MARC", total=len(todo), errors=0)
     stats = Counter(total=len(todo))
     for (pid, _), (record, error) in zip(todo, pool.map(lambda item: safe(fetch_marc(get_bytes), item[1]), todo)):
         if error:
             stats["error"] += 1
+            progress.update(task, errors=stats["error"])
         elif record is None:
             stats["not_found"] += 1
         else:
-            store.upsert_raw(conn, pid, "swisscovery_marcxml", record, store.now())
+            sourcedb.upsert_raw(conn, pid, "swisscovery_marcxml", record, store.now())
             store.set_pages_if_missing(conn, pid, swisscovery.marc_pages(record))
             stats["stored"] += 1
         progress.advance(task)
@@ -123,21 +119,22 @@ def fetch_marc(get_bytes: Callable[[str], bytes]) -> Callable[[str], str | None]
 def run(conn, get_json, get_bytes, config: HarvestConfig, progress=None) -> dict:
     progress = progress or NullProgress()
     slices = discover_slices(get_json, config)
-    todo = [s for s in slices if config.refresh or config.limit or not store.finished_slice(conn, s.name, s.total)]
-    overall = progress.add_task("overall", total=sum(len(s.pages) for s in todo))
-    tasks = {s.name: progress.add_task(s.name, total=len(s.pages)) for s in todo}
+    todo = [s for s in slices if config.refresh or config.limit or not sourcedb.finished_batch(conn, s.name, s.total)]
+    overall = progress.add_task("overall", total=sum(len(s.pages) for s in todo), errors=0)
+    tasks = {s.name: progress.add_task(s.name, total=len(s.pages), errors=0) for s in todo}
     summary = {}
     with ThreadPoolExecutor(max_workers=config.workers) as pool:
         for s in todo:
             result = harvest_slice(conn, pool, get_json, s, config.workers * 2, progress, tasks[s.name], overall)
             finished = not config.limit and not result.skipped.get("page_error")
-            store.log_slice(conn, s.name, s.query, s.total, result.kept, dict(result.skipped), finished=finished)
+            sourcedb.log_batch(conn, s.name, query=s.query, total=s.total, kept=result.kept,
+                               skipped=dict(result.skipped), finished=finished)
             conn.commit()
             summary[s.name] = {"total": s.total, "kept": result.kept, "skipped": dict(result.skipped)}
         marc = harvest_marc(conn, pool, get_bytes, progress)
-    store.log_slice(
-        conn, "swisscovery", "alma.mms_id", marc.get("total", 0), marc.get("stored", 0),
-        {k: marc.get(k, 0) for k in ("not_found", "error")}, finished=True,
+    sourcedb.log_batch(
+        conn, "swisscovery", query="alma.mms_id", total=marc.get("total", 0), kept=marc.get("stored", 0),
+        skipped={k: marc.get(k, 0) for k in ("not_found", "error")},
     )
     conn.commit()
     summary["swisscovery"] = marc
@@ -146,13 +143,13 @@ def run(conn, get_json, get_bytes, config: HarvestConfig, progress=None) -> dict
 
 def reparse(conn) -> int:
     count = 0
-    for row in store.raw_records(conn, "sonar_json").fetchall():
+    for row in sourcedb.raw_records(conn, "sonar_json").fetchall():
         doc, reason = sonar_api.parse_document(json.loads(row["payload"]))
         if doc:
             store.upsert_document(conn, doc, row["fetched_at"])
             count += 1
-    for row in store.raw_records(conn, "swisscovery_marcxml").fetchall():
-        store.set_pages_if_missing(conn, row["pid"], swisscovery.marc_pages(row["payload"]))
+    for row in sourcedb.raw_records(conn, "swisscovery_marcxml").fetchall():
+        store.set_pages_if_missing(conn, row["id"], swisscovery.marc_pages(row["payload"]))
     store.fill_pages_from_pdfs(conn)
     conn.commit()
     return count

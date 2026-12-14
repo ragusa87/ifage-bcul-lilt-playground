@@ -1,10 +1,9 @@
 [project]
 name = "sonar-harvester"
 version = "0.1.0"
-description = "Harvest SONAR (sonar.ch) metadata and swisscovery MARCXML into SQLite, with a Flask dashboard"
+description = "Harvest SONAR (sonar.ch) metadata and swisscovery MARCXML into SQLite and download PDFs"
 requires-python = ">=3.12"
 dependencies = [
-    "flask>=3.0",
     "ifage-common",
     "pymupdf>=2.2",
     "rich>=13.7",

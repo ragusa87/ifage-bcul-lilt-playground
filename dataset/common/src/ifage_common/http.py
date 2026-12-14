@@ -5,13 +5,15 @@ import urllib.error
 import urllib.request
 from collections.abc import Callable
 
-USER_AGENT = "sonar-harvester/0.1 (research dataset)"
+DEFAULT_USER_AGENT = "bcul-ifage-harvester/0.1 (research dataset)"
 RETRY_STATUS = {429, 500, 502, 503, 504}
 
 
 class Fetcher:
     def __init__(
         self,
+        user_agent: str = DEFAULT_USER_AGENT,
+        headers: dict[str, str] | None = None,
         delay: float = 0.1,
         retries: int = 4,
         backoff: float = 1.0,
@@ -19,6 +21,7 @@ class Fetcher:
         urlopen: Callable = urllib.request.urlopen,
         sleep: Callable[[float], None] = time.sleep,
     ):
+        self.headers = {"User-Agent": user_agent, **(headers or {})}
         self.delay = delay
         self.retries = retries
         self.backoff = backoff
@@ -27,7 +30,7 @@ class Fetcher:
         self._sleep = sleep
 
     def get_bytes(self, url: str) -> bytes:
-        request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+        request = urllib.request.Request(url, headers=self.headers)
         for attempt in range(self.retries + 1):
             if self.delay:
                 self._sleep(self.delay)

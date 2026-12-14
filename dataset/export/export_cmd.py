@@ -152,6 +152,6 @@ def cmd_push(args, sources: dict[str, Source], console: Console) -> int:
         return 0
     store.mark_export_uploaded(conn, source.name, args.name)
     conn.commit()
-    console.print(f"pushed {len(built)} files to {target}; now push the DB (`just {source.name} db-push`) so "
+    console.print(f"pushed {len(built)} files to {target}; now push the DB (`just db-push {source.name}`) so "
                   "training sees the split")
     return 0

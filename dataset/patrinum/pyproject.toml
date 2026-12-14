@@ -3,7 +3,7 @@ name = "patrinum-harvester"
 version = "0.1.0"
 description = "Harvest BCUL DLN monograph MARC records from Patrinum (TIND) into SQLite"
 requires-python = ">=3.12"
-dependencies = []
+dependencies = ["ifage-common", "rich>=13.7"]
 
 [dependency-groups]
 dev = ["pytest>=8.0"]
@@ -14,3 +14,6 @@ package = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+
+[tool.uv.sources]
+ifage-common = { path = "../common", editable = true }

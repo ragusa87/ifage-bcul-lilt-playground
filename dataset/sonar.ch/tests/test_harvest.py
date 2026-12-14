@@ -4,6 +4,8 @@ from urllib.parse import parse_qs, urlparse
 import harvest
 import sonar_api
 import store
+from ifage_common import browse, sourcedb
+from ifage_common.browse import Filters
 from tests.fixtures import SRU_RESPONSE, hit, pdf_file
 
 
@@ -49,16 +51,16 @@ def test_full_run_is_idempotent():
     assert summary["article lang=fre"]["kept"] == 120
     assert "article lang=ger" not in summary
     assert summary["swisscovery"] == {"total": 148, "stored": 148}
-    assert store.count(conn, store.Filters()) == 273
-    assert store.count(conn, store.Filters(article=True)) == 120
-    assert store.count(conn, store.Filters(has_marc=True)) == 148
+    assert browse.count(conn, Filters()) == 273
+    assert browse.count(conn, Filters(article=True)) == 120
+    assert browse.count(conn, Filters(has_marc=True)) == 148
 
     calls = len(api.urls)
     again = harvest.run(conn, api.get_json, api.get_bytes, config)
     assert set(again) == {"swisscovery"}
     assert again["swisscovery"] == {"total": 0}
     assert len(api.urls) - calls == 3
-    assert store.count(conn, store.Filters()) == 273
+    assert browse.count(conn, Filters()) == 273
 
 
 def test_article_sample_is_reproducible():
@@ -75,7 +77,7 @@ def test_limit_spreads_over_slices_and_does_not_finish():
     api = make_api()
     summary = harvest.run(conn, api.get_json, api.get_bytes, harvest.HarvestConfig(limit=6, article_quotas={"fre": 100}))
     assert [summary[k]["kept"] for k in ("kind=coar:c_db06", "kind=coar:c_2f33", "article lang=fre")] == [2, 2, 2]
-    assert all(row["finished_at"] is None for row in store.harvest_summary(conn) if row["slice"] != "swisscovery")
+    assert all(row["finished_at"] is None for row in sourcedb.harvest_log(conn) if row["batch"] != "swisscovery")
 
 
 def test_page_errors_are_counted():
@@ -89,7 +91,7 @@ def test_page_errors_are_counted():
     conn = store.connect(":memory:")
     summary = harvest.run(conn, flaky, api.get_bytes, harvest.HarvestConfig(article_quotas={}))
     assert summary["kind=coar:c_db06"]["skipped"]["page_error"] == 1
-    assert not store.finished_slice(conn, "kind=coar:c_db06", 150)
+    assert not sourcedb.finished_batch(conn, "kind=coar:c_db06", 150)
 
 
 def test_marc_not_found_and_errors():
@@ -114,7 +116,7 @@ def test_reparse_rebuilds_documents():
     assert harvest.reparse(conn) == 153
     assert conn.execute("SELECT COUNT(*) FROM documents WHERE title = 'broken'").fetchone()[0] == 0
     assert conn.execute("SELECT COUNT(*) FROM documents WHERE pages IS NULL").fetchone()[0] == 0
-    payload = conn.execute("SELECT payload FROM raw_records WHERE pid = '3' AND source = 'sonar_json'").fetchone()[0]
+    payload = conn.execute("SELECT payload FROM raw_records WHERE id = '3' AND source = 'sonar_json'").fetchone()[0]
     assert json.loads(payload)["pid"] == "3"
 
 
@@ -123,6 +125,6 @@ def test_reparse_keeps_pdf_page_counts():
 
     conn = store.connect(":memory:")
     add(conn, pid="1", extent=None)
-    store.upsert_pdf_file(conn, "1", 10, "a", 9, None, "now")
+    sourcedb.upsert_pdf_file(conn, "1", "1", "now", size=10, sha256="a", pages=9)
     harvest.reparse(conn)
     assert store.get_document(conn, "1")["pages"] == 9

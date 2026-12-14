@@ -11,14 +11,21 @@
       {% for lang in options.languages %}<option {{ 'selected' if args.get('language') == lang }}>{{ lang }}</option>{% endfor %}
     </select>
   </label>
-  <label>Organisation
-    <select name="organisation">
+  <label>Organisation / publisher
+    <select name="group">
       <option value="">all</option>
-      {% for org in options.organisations %}<option {{ 'selected' if args.get('organisation') == org }}>{{ org }}</option>{% endfor %}
+      {% for group in options.groups %}<option {{ 'selected' if args.get('group') == group }}>{{ group }}</option>{% endfor %}
     </select>
   </label>
   <label>Year from <input type="number" name="year_from" value="{{ args.get('year_from', '') }}" style="width:90px"></label>
   <label>Year to <input type="number" name="year_to" value="{{ args.get('year_to', '') }}" style="width:90px"></label>
+  <label>PDF
+    <select name="pdf">
+      <option value="">any</option>
+      {% for value, label in [('ok', 'downloaded'), ('error', 'failed'), ('none', 'not downloaded')] %}<option value="{{ value }}" {{ 'selected' if args.get('pdf') == value }}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  {% if 'has_marc' in features %}
   <label>MARC
     <select name="has_marc">
       <option value="">any</option>
@@ -26,6 +33,8 @@
       <option value="0" {{ 'selected' if args.get('has_marc') == '0' }}>without MARC</option>
     </select>
   </label>
+  {% endif %}
+  {% if 'is_article' in features %}
   <label>Articles
     <select name="article">
       <option value="">any</option>
@@ -33,7 +42,8 @@
       <option value="1" {{ 'selected' if args.get('article') == '1' }}>articles</option>
     </select>
   </label>
-  {% if search %}<label>Search <input type="search" name="q" value="{{ args.get('q', '') }}" placeholder="title, author or pid"></label>{% endif %}
+  {% endif %}
+  {% if search %}<label>Search <input type="search" name="q" value="{{ args.get('q', '') }}" placeholder="title, author or id"></label>{% endif %}
   <button type="submit">Apply</button>
   <a href="?">reset</a>
 </form>

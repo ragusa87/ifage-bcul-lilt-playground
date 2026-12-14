@@ -8,9 +8,12 @@ The course grades fine-tuning on a dataset we prepared ourselves, so the project
 ## Hard rules
 
 - **Private documents never reach an LLM**, coding agents included. Do not open, print, cat, grep or paste
-  the contents of private PDFs, extracted text, SQLite rows or dataset exports. Work on schemas, counts,
-  metrics and public samples only. When you need to see real data, ask the user to run the command and share
-  an anonymised summary.
+  the contents of private PDFs, text extracted from them (OCR output, words and boxes, located labels) or dataset
+  exports. Work on schemas, counts, metrics and public samples only. When you need to see real data, ask the user
+  to run the command and share an anonymised summary.
+- Patrinum's catalogue metadata (MARC records: titles, authors, dates, publishers) is public, as on patrinum.ch, so its
+  `documents`, `raw_records` and `rejects` rows may be read and browsed. Its PDFs are not: they are downloaded and opened
+  only locally, never served by the dashboard, never pushed outside the encrypted private remote.
 - Training on private data runs only on a Swiss GPU (no Colab). Weights trained on private data stay in Switzerland.
   Pre-training on public data may run abroad, and its weights may move to Switzerland, never back out.
 - Monitoring logs metrics only and never document text.
@@ -60,15 +63,17 @@ artifacts move between them as files (JSONL/HF exports, weights) rather than thr
 
 ## Storage and reproducibility
 
-- SQLite, keyed by PDF hash, is the source of truth. It is edited locally and replicated to S3.
+- SQLite, keyed by the source record id (with the PDF sha256 kept per file to drop duplicates), is the source of truth.
+  It is edited locally and replicated to S3.
 - Each source (SONAR, Patrinum, ...) has its own DB, listed in `dataset/sources.toml`. Keep their schemas aligned:
   a pipeline step (OCR, locate, ...) owns its tables and creates or migrates them identically in every source DB,
   and source-specific columns are mapped through a view with shared column names (`ocr_documents`,
   `label_documents`) rather than special-cased in the step. When a source cannot provide something, say so in
   its README instead of diverging silently.
 - Mark every source under NDA `private = true` in `dataset/sources.toml` (a missing key counts as private): its OCR
-  runs offline and the dashboard never serves its PDFs.
-- An encrypted Swiss S3 bucket holds the PDFs (stored by hash), frozen dataset exports and the weights.
+  runs offline and the dashboard never serves its PDFs (it may still browse the source's metadata).
+- An encrypted Swiss S3 bucket holds the PDFs (stored as `<source>/pdf/<id>.pdf`, with the sha256 kept in `pdf_files`),
+  frozen dataset exports and the weights.
 - Train/val/test live in the source DB (`exports`, `export_documents`), split by group (same work, layout cluster,
   institution, series, PDF producer) so near-identical documents never sit on both sides. The ~200 hand-checked
   documents are pinned to test (`test_pins`). Model-input files hold one document each and never contain the
@@ -115,7 +120,7 @@ The jury slides are built from `JOURNAL.md`. At the end of every session, add an
 
 | Area      | Recipes                                                                 |
 | --------- | ----------------------------------------------------------------------- |
-| Sync      | `db-pull` `db-push` `pdfs-sync`                                         |
+| Sync      | `db-pull` `db-push` `pdfs-push` (root, driven by `dataset/sources.toml`) |
 | Dataset   | `harvest` `download` `ocr` `extract` `label`                            |
 | Training  | `calibrate`                                                             |
 | Inference | `predict` `compare`                                                     |

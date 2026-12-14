@@ -5,6 +5,11 @@ default:
 harvest *args:
     uv run python main.py harvest {{args}}
 
+# Download the PDFs of every MARC 856 link as <recid>-<n>.pdf into $IFAGE_DATA_DIR/patrinum/pdf (local only, one
+# request every 5 s), e.g. `just patrinum download --limit 2`
+download *args:
+    uv run python main.py download {{args}}
+
 # Re-apply the filter and parser to the stored raw MARC
 reparse *args:
     uv run python main.py reparse {{args}}
@@ -13,33 +18,18 @@ reparse *args:
 stats *args:
     uv run python main.py stats {{args}}
 
+# Port patrinum.db to the shared schema and rebuild pdf_links; writes patrinum-pre-migrate.db first
+migrate *args:
+    uv run python main.py migrate {{args}}
+
 test *args:
     uv run pytest {{args}}
-
-db_remote := "ifage_private:patrinum/patrinum.db"
-
-# Upload a consistent snapshot of patrinum.db to the encrypted private bucket
-db-push:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' EXIT
-    sqlite3 patrinum.db "VACUUM INTO '$tmp/patrinum.db'"
-    rclone copyto "$tmp/patrinum.db" "{{db_remote}}" --s3-no-check-bucket --progress
-
-# Download patrinum.db from the encrypted private bucket, replacing the local copy
-db-pull:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    rclone copyto "{{db_remote}}" patrinum.db.part --progress
-    rm -f patrinum.db-wal patrinum.db-shm
-    mv patrinum.db.part patrinum.db
 
 # Search a TIND collection through the API, printing status, total and record ids, e.g. `just patrinum api-search Articles 10`
 api-search collection="DNLBooks" n="10":
     uv run --no-project python -I api_search.py "{{collection}}" {{n}}
 
-# Check the TIND API token: search DNLBooks, list files and download N PDFs into $IFAGE_DATA_DIR/patrinum/pdf;
+# Check the TIND API token: search DNLBooks, list files and download N PDFs into $IFAGE_DATA_DIR/patrinum/smoke;
 # prints status codes, field names, sizes and page counts only
 api-smoke n="3":
     uv run --no-project --with pymupdf python -I api_smoke.py {{n}}

@@ -281,10 +281,14 @@ version = "0.1.0"
 source = { editable = "../common" }
 dependencies = [
     { name = "pymupdf" },
+    { name = "rich" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pymupdf", specifier = ">=1.25" }]
+requires-dist = [
+    { name = "pymupdf", specifier = ">=1.25" },
+    { name = "rich", specifier = ">=13.7" },
+]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = ">=8.0" }]

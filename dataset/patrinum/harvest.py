@@ -2,6 +2,8 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from ifage_common import sourcedb
+
 import marc
 import store
 import tind
@@ -33,13 +35,13 @@ def ingest(conn, records, when: str) -> tuple[Counter, set[str]]:
             outcome["no_recid"] += 1
             continue
         seen.add(recid)
-        store.upsert_raw(conn, recid, "marcxml", marc.to_xml(record), marc.control(record, "005"), when)
+        sourcedb.upsert_raw(conn, recid, "marcxml", marc.to_xml(record), when, datestamp=marc.control(record, "005"))
         outcome[classify(conn, recid, record, when)] += 1
     return outcome, seen
 
 
 def run(conn, get_bytes: Callable[[str], bytes], config: HarvestConfig, on_page=None) -> Counter:
-    store.start_harvest(conn, config.collection)
+    sourcedb.start_batch(conn, config.collection, f"c={config.collection}")
     total, seen = Counter(), set()
     search_id, pages, complete = None, 0, False
     while config.max_pages is None or pages < config.max_pages:
@@ -65,7 +67,7 @@ def run(conn, get_bytes: Callable[[str], bytes], config: HarvestConfig, on_page=
 def reparse(conn) -> Counter:
     when = store.now()
     outcome = Counter()
-    for row in store.raw_records(conn).fetchall():
-        outcome[classify(conn, row["recid"], marc.from_xml(row["payload"]), when)] += 1
+    for row in sourcedb.raw_records(conn, "marcxml").fetchall():
+        outcome[classify(conn, row["id"], marc.from_xml(row["payload"]), when)] += 1
     conn.commit()
     return outcome

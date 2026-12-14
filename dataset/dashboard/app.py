@@ -5,8 +5,11 @@ from collections import Counter
 from pathlib import Path
 
 from flask import Flask, abort, render_template, request, send_file
-from ifage_common import datadir, window
+from ifage_common import browse, datadir, window
+from ifage_common.download import write_atomic
+from ifage_common.http import Fetcher
 
+import browser
 import queries
 from sources import Source, connect, load_sources
 
@@ -100,14 +103,43 @@ def labels_data(sources: list[Source], cache: dict | None = None, view: str = qu
     }
 
 
-def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: window.PageWindow = window.PageWindow()) -> Flask:
+def download_pdf(url: str) -> bytes:
+    return Fetcher("bcul-ifage-dashboard/0.1", delay=0, retries=2).get_bytes(url)
+
+
+def pdf_url(source: Source, doc_id: str) -> str | None:
+    conn = connect(source)
+    if conn is None:
+        return None
+    try:
+        row = conn.execute("SELECT pdf_url FROM download_candidates WHERE id = ?", (doc_id,)).fetchone()
+    finally:
+        conn.close()
+    return row[0] if row else None
+
+
+def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: window.PageWindow = window.PageWindow(),
+               fetch_pdf=download_pdf) -> Flask:
     app = Flask(__name__)
     label_cache: dict = {}
+    app.add_template_filter(browser.json_list, "json_list")
+
+    def source_db(name: str):
+        if name not in sources:
+            abort(404)
+        conn = connect(sources[name])
+        if conn is None:
+            abort(404)
+        if not browse.has_view(conn):
+            conn.close()
+            abort(409, f"{name} has no browse_documents view; run `just {name} migrate`")
+        return sources[name], conn
 
     @app.context_processor
     def helpers():
         current = request.args.get("source")
-        return {"pct": pct, "shade": shade, "window_fields": queries.WINDOW_FIELDS, "sources": sources, "current": current if current in sources else None,
+        return {"query_with": lambda **changes: browser.query_with(request.args.to_dict(), **changes),
+                "pct": pct, "shade": shade, "window_fields": queries.WINDOW_FIELDS, "sources": sources, "current": current if current in sources else None,
                 "fields": queries.FIELDS, "data_dir": data_dir, "page_window": page_window}
 
     @app.route("/")
@@ -125,6 +157,38 @@ def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: w
             cells=range(queries.HEATMAP_CELLS),
         )
 
+    @app.route("/sources/<name>")
+    def source_overview(name):
+        source, conn = source_db(name)
+        try:
+            filters = browser.parse_filters(request.args)
+            return render_template("browse_overview.html", source=source, data=browser.overview_data(conn, filters),
+                                   options=browse.filter_options(conn), args=request.args)
+        finally:
+            conn.close()
+
+    @app.route("/sources/<name>/documents")
+    def source_documents(name):
+        source, conn = source_db(name)
+        try:
+            filters = browser.parse_filters(request.args)
+            data = browser.list_data(conn, filters, request.args.get("page", 1, type=int))
+            return render_template("browse_documents.html", source=source, options=browse.filter_options(conn),
+                                   args=request.args, **data)
+        finally:
+            conn.close()
+
+    @app.route("/sources/<name>/documents/<doc_id>")
+    def source_document(name, doc_id):
+        source, conn = source_db(name)
+        try:
+            data = browser.detail_data(conn, doc_id)
+        finally:
+            conn.close()
+        if data is None:
+            abort(404)
+        return render_template("browse_document.html", source=source, **data)
+
     @app.route("/pdf/<source>/<layer>/<doc_id>")
     def pdf(source, layer, doc_id):
         if data_dir is None or source not in sources or sources[source].private:
@@ -133,9 +197,14 @@ def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: w
             abort(404)
         folder = sources[source].raw_dir if layer == "raw" else sources[source].enriched_dir
         path = data_dir / folder / f"{doc_id}.pdf"
+        if not path.exists() and layer == "raw" and sources[source].fetch:
+            url = pdf_url(sources[source], doc_id)
+            if url:
+                write_atomic(path, fetch_pdf(url))
         if not path.exists():
             abort(404)
-        return send_file(path, mimetype="application/pdf")
+        download = request.args.get("download") == "1"
+        return send_file(path, mimetype="application/pdf", as_attachment=download, download_name=f"{doc_id}.pdf")
 
     return app
 

@@ -18,7 +18,7 @@ Inputs are words with boxes from French (plus German and Italian) PDFs, no page 
 
 The CPU side (`dataset/export`) does all PDF work: `just export split` assigns documents to train / val / test in the
 source DB, `just export build` writes one model-input Parquet file per document (words, boxes, BIO tags, token
-windows, no document labels), `just export push` uploads them, and `just <source> db-push` publishes the DB with the
+windows, no document labels), `just export push` uploads them, and `just db-push <source>` publishes the DB with the
 split. The GPU host never opens a PDF or runs the tokenizer: it downloads the DB and those files, feeds the model
 `input_ids`, `bbox` and `labels` only, and reads the DB labels (`label_documents`) only in `eval`.
 
@@ -55,7 +55,7 @@ public bucket.
 ## Two stages
 
 1. Local CPU: `just export split sonar s1 --jobs 8`, `just export build sonar s1 --jobs 8`, `just export push sonar s1`,
-   `just sonar db-push`.
+   `just db-push sonar`.
 2. Any GPU (public data may train abroad): clone the repo, write `.env` (no `IFAGE_SWISS_HOST`), then
    `just training data-pull sonar s1`, `just training train stage1 --source sonar --export s1`,
    `just training eval stage1 --source sonar --export s1`, `just training weights-push stage1`.

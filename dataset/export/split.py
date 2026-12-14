@@ -24,6 +24,7 @@ class DocInfo:
     producer: str | None = None
     year: int | None = None
     cluster: int | None = None
+    sha256: str | None = None
 
 
 @dataclass(frozen=True)
@@ -76,6 +77,10 @@ def dedup_key(doc: DocInfo) -> str | None:
     return f"{title}|{norm(doc.author or '')}" if title else None
 
 
+def content_key(doc: DocInfo) -> str | None:
+    return doc.sha256
+
+
 def layout_key(doc: DocInfo) -> str | None:
     if doc.cluster is None:
         return None
@@ -104,7 +109,7 @@ def sort_key(doc_id: str) -> tuple[int, str]:
 
 def group_ids(docs: Sequence[DocInfo]) -> dict[str, str]:
     uf = UnionFind(d.id for d in docs)
-    for key_fn in (dedup_key, layout_key):
+    for key_fn in (dedup_key, layout_key, content_key):
         first: dict[str, str] = {}
         for doc in docs:
             key = key_fn(doc)

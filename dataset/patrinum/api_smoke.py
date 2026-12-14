@@ -12,7 +12,7 @@ import pymupdf
 
 BASE = "https://patrinum.ch"
 TOKEN = os.environ["PATRINUM_TOKEN"]
-OUT = Path(os.environ["IFAGE_DATA_DIR"]) / "patrinum" / "pdf"
+OUT = Path(os.environ["IFAGE_DATA_DIR"]) / "patrinum" / "smoke"
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 3
 
 

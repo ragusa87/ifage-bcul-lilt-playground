@@ -5,40 +5,21 @@ default:
 harvest *args:
     uv run python main.py harvest {{args}}
 
-# Download PDFs into $IFAGE_DATA_DIR/sonar.ch/pdf, e.g. `just sonar download --per-kind 20`
+# Download PDFs into $IFAGE_DATA_DIR/sonar.ch/pdf as <pid>.pdf, e.g. `just sonar download --per-kind 20 --retry`
 download *args:
     uv run python main.py download {{args}}
-
-# Start the dashboard on http://127.0.0.1:5000
-serve *args:
-    uv run python main.py serve {{args}}
 
 # Rebuild the documents table from raw_records
 reparse *args:
     uv run python main.py reparse {{args}}
 
+# Counts by kind and language, rejects, download totals, swisscovery MARC coverage (no record content)
+stats *args:
+    uv run python main.py stats {{args}}
+
+# Port sonar.db to the shared schema; writes sonar-pre-migrate.db first, e.g. `just sonar migrate --db /tmp/copy.db`
+migrate *args:
+    uv run python main.py migrate {{args}}
+
 test *args:
     uv run pytest {{args}}
-
-db_remote := "ifage_public:" + env("IFAGE_PUBLIC_BUCKET", "ifage-public") + "/sonar.ch/sonar.db"
-
-# Upload a consistent snapshot of sonar.db to the public bucket
-db-push:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    tmp=$(mktemp -d)
-    trap 'rm -rf "$tmp"' EXIT
-    sqlite3 sonar.db "VACUUM INTO '$tmp/sonar.db'"
-    rclone copyto "$tmp/sonar.db" "{{db_remote}}" --s3-no-check-bucket --progress
-
-# Download sonar.db from the public bucket, replacing the local copy
-db-pull:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    rclone copyto "{{db_remote}}" sonar.db.part --progress
-    rm -f sonar.db-wal sonar.db-shm
-    mv sonar.db.part sonar.db
-
-# Upload downloaded PDFs to the public bucket
-pdfs-push:
-    rclone copy "${IFAGE_DATA_DIR:?IFAGE_DATA_DIR is not set}/sonar.ch/pdf" "ifage_public:{{env("IFAGE_PUBLIC_BUCKET", "ifage-public")}}/sonar.ch/pdf" --include "*.pdf" --s3-no-check-bucket --progress

@@ -31,7 +31,7 @@ def test_run_stores_documents_raw_and_rejects(conn):
     row = conn.execute("SELECT * FROM documents").fetchone()
     assert json.loads(row["authors"]) == ["Jane Doe"]
     assert conn.execute("SELECT COUNT(*) FROM raw_records").fetchone()[0] == 1
-    assert conn.execute("SELECT reason FROM rejects WHERE record_id = 'r2'").fetchone()[0] == "missing_title_or_pdf"
+    assert conn.execute("SELECT reason FROM rejects WHERE id = 'r2'").fetchone()[0] == "missing_title_or_pdf"
 
 
 def test_run_skips_finished_shards_unless_refresh(conn):
