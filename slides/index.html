@@ -84,8 +84,11 @@
   <h2>Preuve de concept avec un LLM généraliste</h2>
   <pre class="mermaid">
 flowchart LR
-  A[PDF] --> B[OCR]
+  A[PDF] --> O{"Scan ?"}
+  O -->|oui| B[OCR]
+  O -->|non| X["Texte natif<br/>du PDF"]
   B --> C["Prompt<br/>+ texte des pages"]
+  X --> C
   C --> D[LLM généraliste]
   D --> E["JSON<br/>titre, date, auteur"]
   </pre>
