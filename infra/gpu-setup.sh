@@ -37,7 +37,7 @@ check_prerequisites() {
 
 install_tools() {
     sudo apt-get update -q
-    sudo apt-get install -y -q git sqlite3 curl unzip
+    sudo apt-get install -y -q git sqlite3 curl unzip tmux
     command -v uv >/dev/null || curl -LsSf https://astral.sh/uv/install.sh | sh
     export PATH="$HOME/.local/bin:$PATH"
     command -v just >/dev/null || uv tool install rust-just

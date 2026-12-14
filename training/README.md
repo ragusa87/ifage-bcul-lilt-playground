@@ -23,16 +23,18 @@ split. The GPU host never opens a PDF or runs the tokenizer: it downloads the DB
 `input_ids`, `bbox` and `labels` only, and reads the DB labels (`label_documents`) only in `eval`.
 
 Everything lives under `$IFAGE_DATA_DIR`: `training/<source>.db` (pulled DB), `<source dir>/model-input/<version>/`
-(document files), `weights/<run>/` (`model/`, `run.json`, `eval-*.json`, `eval-*-documents.parquet`; checkpoints are
-kept locally and never pushed).
+(document files), `weights/<run>/` (`model/`, `run.json`, `eval-*.json`, `eval-*-documents.parquet`, TensorBoard `logs/`;
+checkpoints are kept locally and never pushed).
 
 | Recipe | Does |
 | --- | --- |
+| `just training run <run> --source S --export E [train options] [--skip-pull] [--no-push]` | everything below in five steps: check privacy, `data-pull`, `train`, `eval` on val and test, `weights-push` (`run.py`) |
 | `just training data-pull <source> <export>` | pull the source DB, then only the export's built files; check sha256 |
 | `just training db-local <source>` | snapshot the repo DB instead (machine that built the export) |
 | `just training train <run> --source S --export E [--init X --epochs 5 --lr 5e-5 --batch-size 8 --max-steps N --freeze-epochs 1]` | fine-tune `LiltForTokenClassification` on train (`--freeze-epochs` trains the head alone first, at `--head-lr`), keep the best val token F1 checkpoint |
 | `just training eval <run> --source S --export E [--split test]` | extract fields and score them against the DB labels |
 | `just training weights-push <run>` / `weights-pull <run> [--private]` | rclone a run to / from its remote |
+| `just training tensorboard` | TensorBoard on port 6006 over every run's `logs/` (scalars and hyperparameters only) |
 | `just training test` | unit tests with synthetic files and a tiny LiLT |
 
 `--init` takes a Hugging Face id (default `nielsr/lilt-xlm-roberta-base`), a local path, or an earlier run name.
@@ -56,14 +58,31 @@ public bucket.
 
 1. Local CPU: `just export split sonar s1 --jobs 8`, `just export build sonar s1 --jobs 8`, `just export push sonar s1`,
    `just db-push sonar`.
-2. Any GPU (public data may train abroad): clone the repo, write `.env` (no `IFAGE_SWISS_HOST`), then
-   `just training data-pull sonar s1`, `just training train stage1 --source sonar --export s1`,
-   `just training eval stage1 --source sonar --export s1`, `just training weights-push stage1`.
-3. Swiss GPU (`IFAGE_SWISS_HOST=1`): `just training weights-pull stage1`, `just training data-pull patrinum p1`,
-   `just training train stage2 --source patrinum --export p1 --init stage1`, `just training eval stage2 --source
-   patrinum --export p1`, `just training weights-push stage2`.
+2. Any GPU (public data may train abroad): `just training run stage1 --source sonar --export s2`.
+3. Swiss GPU (`IFAGE_SWISS_HOST=1`): `just training weights-pull stage1`, then
+   `just training run stage2 --source patrinum --export p1 --init stage1`.
 4. Leakage check: `just export split sonar r1 --strategy random` (same input version, files reused), train and
    evaluate the same config on it, compare test scores with the group split.
 
-On the GPU host: install the NVIDIA driver, `uv`, `just`, `rclone` and `sqlite3`; `uv sync` in `training/` installs
-CUDA PyTorch.
+## GPU VM
+
+`infra/gpu-setup.sh` turns a fresh Ubuntu GPU VM into a training host: it installs `git`, `sqlite3`, `tmux`, `uv`, `just`
+(`rust-just`) and `rclone`, clones the repo through the forwarded SSH agent into `~/bcul-ifage`, moves `~/.env` there
+with `IFAGE_DATA_DIR=~/ifage-data`, runs `uv sync` and checks that torch sees the GPU. It needs the NVIDIA driver
+already installed (GCP Deep Learning VM image, or `sudo ubuntu-drivers install`). Running it again pulls and resyncs.
+
+```
+scp infra/gpu-setup.sh .env user@vm:
+ssh -A user@vm bash gpu-setup.sh
+ssh -L 6006:localhost:6006 user@vm
+cd bcul-ifage && just training run stage1 --source sonar --export s2
+```
+
+| Host | `.env` |
+| --- | --- |
+| Abroad (Google, ...) | public keys only; the script aborts if any `RCLONE_CONFIG_IFAGE_PRIVATE*` key has a value |
+| Infomaniak (Swiss) | add `IFAGE_SWISS_HOST=1` and keep the private keys |
+
+Run inside `tmux` so the run survives a dropped connection; `just training tensorboard` in a second window shows the
+curves on the laptop at http://localhost:6006 through the tunnel. Monitoring stays local: no third-party tracker,
+since logs of private runs are pushed only with their weights to the encrypted remote.
