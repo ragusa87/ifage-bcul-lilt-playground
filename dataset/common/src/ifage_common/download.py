@@ -91,8 +91,8 @@ def candidates(conn, filters: dict[str, list], retry: bool) -> list[dict]:
     if retry:
         failed = sourcedb.failed_ids(conn)
         return [r for r in rows if r["id"] in failed]
-    done = sourcedb.done_ids(conn)
-    return [r for r in rows if r["id"] not in done]
+    tried = sourcedb.done_ids(conn) | sourcedb.failed_ids(conn)
+    return [r for r in rows if r["id"] not in tried]
 
 
 def downloaded_by(conn, column: str) -> dict:

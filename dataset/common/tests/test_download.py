@@ -94,6 +94,18 @@ def test_retry_only_fetches_failed(conn, tmp_path):
     assert fetched == ["3"] and outcome == {"ok": 1}
 
 
+def test_plain_run_skips_earlier_failures(conn, tmp_path):
+    download.run(conn, tmp_path, server(broken={"3"}), download.DownloadConfig(limit=10), NullProgress())
+    fetched = []
+
+    def fetch(row):
+        fetched.append(row["id"])
+        return make_pdf()
+
+    assert download.run(conn, tmp_path, fetch, download.DownloadConfig(), NullProgress()) == {}
+    assert fetched == []
+
+
 def test_existing_file_is_reused_without_fetching(conn, tmp_path):
     (tmp_path / "1.pdf").write_bytes(make_pdf(2))
 

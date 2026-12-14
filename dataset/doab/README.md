@@ -13,7 +13,7 @@ Open-access books from [biglam/doab-metadata-extraction](https://huggingface.co/
   By default only French, English, German and Italian are downloaded; `--languages all` lifts that.
   The publisher cap stops IntechOpen (~95% of the English CC BY titles, all one edited-volume template) from
   filling the sample. Both caps apply together and count PDFs already downloaded, so reruns top up the sample
-  instead of growing it. `--retry` only refetches earlier failures (HTTP 429, timeouts), ignoring the caps; add
+  instead of growing it. Earlier failures are skipped; `--retry` only refetches them (HTTP 429, timeouts), ignoring the caps; add
   `--delay 2 --workers 2` when the server rate-limits, and `--timeout 20 --retries 1` to give up faster on a host
   that does not answer.
 

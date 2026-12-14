@@ -45,7 +45,8 @@ def test_run_stores_results_and_skips_done(conn, tmp_path):
     assert rows["1"]["pages"] == 4 and rows["1"]["error"] is None and rows["1"]["record_id"] == "1"
     assert rows["2"]["error"] == "HTTP 500"
     assert (tmp_path / "1.pdf").exists()
-    assert [c["id"] for c in engine.candidates(conn, {}, retry=False)] == ["2"]
+    assert [c["id"] for c in engine.candidates(conn, {}, retry=False)] == []
+    assert [c["id"] for c in engine.candidates(conn, {}, retry=True)] == ["2"]
 
 
 def test_per_kind_cap_and_pages_filled(conn, tmp_path):
