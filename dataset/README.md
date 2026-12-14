@@ -27,6 +27,7 @@ Every source subproject is wired the same way, so a new one only writes its harv
 | `browse_documents` | `id, kind, kind_label, title, subtitle, authors, author_count, language, year, publisher, groups (JSON), pages, pdf_url, license, pdf_status, is_article, has_marc, sort_key` |
 
 Every source module has the recipes `harvest`, `download`, `reparse`, `stats` and `test`. The root `Justfile` reads `dataset/sources.toml` for `just db-push <source>`, `just db-pull <source>`,
-`just pdfs-push <source>` and `just stats <source>`. `just fetch <source> [download options]` downloads new PDFs
-then OCRs every pending one (`OCR_ARGS` for `just ocr run`), so it can run unattended and be restarted.
+`just pdfs-push <source>` and `just stats <source>`. `just fetch <source> [download options]` downloads new PDFs,
+OCRs every pending one, then locates the labels (`OCR_ARGS` / `LOCATE_ARGS` for `just ocr run` / `just export locate`),
+so it can run unattended and be restarted; `just export stats <source>` then reports the found rates.
 
