@@ -61,6 +61,28 @@ Tables: `documents` (kept), `raw_records` (stripped MARCXML of every collection 
 the filter without re-harvesting), `rejects`, `harvest_log` (collection size, pages, finished time),
 and `record_files` / `pdf_files` (keyed by sha256) for the API download step.
 
+## Content types
+
+The `record_type` is `BOOK_B` for every harvested record (monographs only).
+The formal `content_type` taxonomy covers 11 categories:
+
+| Content type | Count |
+| --- | ---: |
+| Brochures | 3,863 |
+| E-books | 3,054 |
+| Prospectus | 164 |
+| Mémoires niveau bachelor | 126 |
+| Mémoires niveau master | 55 |
+| Mémoires de formation approfondie et/ou continue | 45 |
+| Audio | 23 |
+| Documents numérisés | 17 |
+| Actes de congrès | 17 |
+| Partitions | 5 |
+| Revues | 1 |
+
+These values come from MARC field 336 $a. There is no formal field for more specific labels such as "rapport d'activité" or "magazine"; those appear in individual titles when present.
+
+
 ## Usage
 
 ```sh
