@@ -5,7 +5,7 @@ default:
 harvest *args:
     uv run python main.py harvest {{args}}
 
-# Download a sample of CC BY / BY-SA PDFs as <record_id>.pdf, e.g. `just doab download --per-language 400 --per-publisher 150`
+# Download a sample of CC BY / BY-SA PDFs as <record_id>.pdf, capped at 600 per language and 250 per publisher by default, e.g. `just doab download --per-publisher 0`
 download *args:
     uv run python main.py download {{args}}
 

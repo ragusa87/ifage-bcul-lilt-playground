@@ -73,3 +73,9 @@ def test_browse_documents_shows_pdf_status(conn, tmp_path):
     engine.run(conn, tmp_path, server(broken=("r1",)), config(languages=["fre"]), NullProgress())
     statuses = dict(conn.execute("SELECT id, pdf_status FROM browse_documents WHERE id IN ('r1', 'r4')").fetchall())
     assert statuses == {"r1": "error", "r4": None}
+
+
+def test_download_is_capped_by_default():
+    import main
+    args = main.parser().parse_args(["download"])
+    assert (args.per_language, args.per_publisher) == (600, 250)

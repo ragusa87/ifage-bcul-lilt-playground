@@ -53,8 +53,10 @@ def parser() -> argparse.ArgumentParser:
     d = sub.add_parser("download", help="download a sample of PDFs into $IFAGE_DATA_DIR/doab/pdf, named by record id")
     d.add_argument("--db", default=DEFAULT_DB)
     cli.add_download_args(d, delay=0.5)
-    d.add_argument("--per-language", type=int, help="at most this many PDFs per language, counting earlier runs")
-    d.add_argument("--per-publisher", type=int, help="at most this many PDFs per publisher, counting earlier runs")
+    d.add_argument("--per-language", type=int, default=600,
+                   help="at most this many PDFs per language, counting earlier runs; 0 for no cap (default: %(default)s)")
+    d.add_argument("--per-publisher", type=int, default=250,
+                   help="at most this many PDFs per publisher, counting earlier runs; 0 for no cap (default: %(default)s)")
     d.add_argument("--languages", default=",".join(download.DEFAULT_LANGUAGES),
                    help="comma-separated MARC codes, or all (default: %(default)s)")
     d.add_argument("--any-license", action="store_true", help="include NC and ND licences")
