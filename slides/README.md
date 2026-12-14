@@ -4,7 +4,7 @@ Jury presentation (22 December 2026), in French. `index.html` is a standalone
 [reveal.js](https://revealjs.com) 5.1 deck: open it in a browser (internet needed for the CDN).
 Diagrams are [Mermaid](https://mermaid.js.org) code inside `<pre class="mermaid">`, so they are edited as text.
 
-Keys: arrows to navigate (down arrow for sub-slides), `S` speaker notes, `F` full screen, `Esc` overview,
+Keys: arrows to navigate (down arrow for sub-slides; space goes through every slide in order), `S` speaker notes, `F` full screen, `Esc` overview,
 `?print-pdf` in the URL then print to export a PDF.
 
 ## Structure
@@ -19,8 +19,8 @@ Keys: arrows to navigate (down arrow for sub-slides), `S` speaker notes, `F` ful
 | 4.1 | Notre solution | Pipeline diagram PDF → OCR if scan → words + boxes → pages 1-5 + last 3 → 512-token windows → fine-tuned LiLT → JSON + confidence → threshold → pre-filled record or manual review; key numbers | done |
 | 4.2 | Split par groupes | Each source split separately with the same rules; current numbers are SONAR only. Role and size of train (11,655, learns the weights), val (1,414, hyperparameters, calibration, review thresholds) and test (1,414, final measure, will hold the ~200 hand-checked documents); group criteria (same work, first-page layout cluster refined by institution, series, PDF producer); 15% leakage with a random split | done |
 | 4.3 | Mesures | Regex vs LLM POC vs LiLT on test: title, author, year, ECE, share accepted without review, precision on accepted | to fill after training |
-| 4b.1 | Deux briques | What a BERT-style model is (encoder only, masked-word pre-training, one vector per token + task head); XLM-RoBERTa reads text in ~100 languages; LiLT adds a layout branch on each token's box | done |
-| 4b.2 | Avant et après fine-tuning | Two diagrams: pre-trained LiLT + XLM-RoBERTa (tokens + boxes → 768-d vector per token, no label) vs our fine-tuned one (same input on pages 1-5 + last 3 → classification head 768 → 7 → BIO probabilities → JSON assembled in code with per-field confidence); legend of the tags (B-, I-, O, TITRE, AUTEUR, DATE) | done |
+| 4b | Deux briques | What a BERT-style model is (encoder only, masked-word pre-training, one vector per token + task head); XLM-RoBERTa reads text in ~100 languages; LiLT adds a layout branch on each token's box | done |
+| 4c | Avant et après fine-tuning | Two diagrams: pre-trained LiLT + XLM-RoBERTa (tokens + boxes → 768-d vector per token, no label) vs our fine-tuned one (same input on pages 1-5 + last 3 → classification head 768 → 7 → BIO probabilities → JSON assembled in code with per-field confidence); legend of the tags (B-, I-, O, TITRE, AUTEUR, DATE) | done |
 | 5 | Difficultés techniques | Data (Patrinum NDA/API, SONAR fallback, missing dates on scans, running headers) and pipeline (OCR failures and rotation, split leakage, Swiss-only training) | done |
 
 Numbers come from [JOURNAL.md](../JOURNAL.md).
