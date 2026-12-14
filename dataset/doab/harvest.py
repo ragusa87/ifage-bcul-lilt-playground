@@ -4,6 +4,17 @@ import records
 import store
 
 
+class NullProgress:
+    def add_task(self, *args, **kwargs):
+        return 0
+
+    def update(self, *args, **kwargs):
+        pass
+
+    def advance(self, *args, **kwargs):
+        pass
+
+
 def ingest_shard(conn, shard: str, rows: list[dict], fetched_at: str) -> int:
     kept = 0
     for row in rows:
@@ -28,14 +39,16 @@ def run(
     read: Callable[[str], list[dict]],
     refresh: bool = False,
     limit: int | None = None,
-    on_shard=None,
+    progress=None,
 ) -> dict[str, int]:
+    progress = progress or NullProgress()
     done = set() if refresh else store.finished_shards(conn)
     todo = [p for p in paths if p not in done][:limit]
+    task = progress.add_task("shards", total=len(todo))
     summary = {}
     for shard in todo:
-        rows = read(shard)
-        summary[shard] = ingest_shard(conn, shard, rows, store.now())
-        if on_shard:
-            on_shard(shard, len(rows), summary[shard])
+        progress.update(task, description=f"shard {shard.rsplit('/', 1)[-1]}")
+        summary[shard] = ingest_shard(conn, shard, read(shard), store.now())
+        progress.advance(task)
+    progress.update(task, description="shards")
     return summary

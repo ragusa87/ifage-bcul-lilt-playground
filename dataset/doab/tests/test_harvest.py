@@ -53,3 +53,26 @@ def test_reharvest_clears_previous_reject(conn):
     harvest.run(conn, ["s0"], reader({"s0": [hf_row("r1", title=None)]}))
     harvest.run(conn, ["s0"], reader({"s0": [hf_row("r1")]}), refresh=True)
     assert conn.execute("SELECT COUNT(*) FROM rejects").fetchone()[0] == 0
+
+
+class RecordingProgress:
+    def __init__(self):
+        self.totals, self.advanced = [], 0
+
+    def add_task(self, description, total):
+        self.totals.append(total)
+        return 0
+
+    def update(self, *args, **kwargs):
+        pass
+
+    def advance(self, task, n=1):
+        self.advanced += n
+
+
+def test_run_reports_progress_per_new_shard(conn):
+    read = reader({"s0": [hf_row("r1")], "s1": [hf_row("r2")]})
+    harvest.run(conn, ["s0"], read)
+    progress = RecordingProgress()
+    harvest.run(conn, ["s0", "s1"], read, progress=progress)
+    assert (progress.totals, progress.advanced) == ([1], 1)

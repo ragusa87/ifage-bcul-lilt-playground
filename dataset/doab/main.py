@@ -15,13 +15,14 @@ from http_client import Fetcher
 HERE = Path(__file__).parent
 DEFAULT_DB = str(HERE / "doab.db")
 console = Console()
+COLUMNS = (TextColumn("{task.description}"), BarColumn(), MofNCompleteColumn(), TimeElapsedColumn())
 
 
 def cmd_harvest(args) -> None:
     conn = store.connect(args.db)
     shards = HfShards()
-    report = lambda shard, rows, kept: console.print(f"{shard.rsplit('/', 1)[-1]}: {kept}/{rows} kept")
-    summary = harvest.run(conn, shards.paths(), shards.read, refresh=args.refresh, limit=args.limit, on_shard=report)
+    with Progress(*COLUMNS, console=console) as progress:
+        summary = harvest.run(conn, shards.paths(), shards.read, refresh=args.refresh, limit=args.limit, progress=progress)
     console.print(f"shards harvested: {len(summary)}, documents in DB: {store.stats(conn)['documents']}")
 
 
@@ -39,8 +40,7 @@ def cmd_download(args) -> None:
         seed=args.seed,
     )
     conn = store.connect(args.db)
-    columns = (TextColumn("{task.description}"), BarColumn(), MofNCompleteColumn(), TimeElapsedColumn())
-    with Progress(*columns) as progress:
+    with Progress(*COLUMNS, console=console) as progress:
         outcome = download.run(conn, root, Fetcher(delay=args.delay).get_bytes, config, progress)
     console.print(f"PDFs in {download.pdf_dir(root)}: ok {outcome['ok']}, errors {outcome['error']}")
 
