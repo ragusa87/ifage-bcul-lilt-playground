@@ -110,3 +110,11 @@
 
 - **Problem**: get a Swiss GPU for training (private data may only be trained on in Switzerland)
 - **Difficulties**: Infomaniak (IK) Public Cloud enabled GPU instances (Perf1) on our project: Nvidia L4 (24 GB VRAM), flavour `nvl4-a8-ram32-disk50` (8 vCPU, 32 GB RAM, 50 GB disk), region `dc3-a`. The images ship without NVIDIA drivers or CUDA, so setup must install them. Billing is hourly and depends on the instance state: shut off still bills the GPU, storage and IPv4; shelved frees the GPU (disk kept as a cheaper image, floating IP still billed) but a GPU is not guaranteed on unshelve; deleted bills only the volumes and floating IPs kept.
+
+## 2026-12-14: Public stand-ins for Patrinum, DOAB harvester
+
+- **Problem**: replace the postponed Patrinum data with public sources matching its three content types (e-books 3,054, theses 226, brochures 3,863), with licences that allow commercial use
+- **Dataset**: DOAB (biglam/doab-metadata-extraction, 8,086 books, MARC labels) for e-books; French-Science-Commons (59k theses, text only) and FinGreyLit (~800 docs, test set) listed in `dataset/SOURCES.md` as next candidates
+- **Difficulties**: DOAB is 9 GB because of page images, so the harvester reads only the metadata columns of the parquet shards (~35 MB). Licences are per record: only CC BY / BY-SA / BY-ND are downloaded (256 of 405 on the first shard). French is ~2% of DOAB. French-Science-Commons has no PDFs; FinGreyLit PDFs are copyrighted and only linked
+- **Metrics**: smoke run on 1 shard: 405 records kept, 0 rejects; 3 PDFs, 27 MB (~9 MB per PDF, so 1,500 PDFs ≈ 13 GB)
+- **Code**: `dataset/doab/` (`just doab harvest|download|stats|db-push|pdfs-push`), `[doab]` in `dataset/sources.toml`; commits 3d3a3b8, 3e674a4, 52b387f
