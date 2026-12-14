@@ -105,3 +105,8 @@
 - **Problem**: the Patrinum (DNLBooks) PDFs need the NDA and an API key with "Limité" file access from BCUL; neither is likely to arrive before the course deadline
 - **Dataset**: Patrinum postponed; its MARC harvest (7,380 records) and DB stay in place for later. Training and evaluation continue on the public sources only (SONAR export `s2`: train 11,655 / val 1,414 / test 1,414). The second training stage on private data (Swiss GPU) is on hold
 - **Code**: `dataset/SOURCES.md` marks Patrinum `postponed`
+
+## 2026-12-14: IK GPU access
+
+- **Problem**: get a GPU for training
+- **Code**: access to the IK GPU granted today
