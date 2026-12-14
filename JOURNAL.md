@@ -106,6 +106,12 @@
 - **Dataset**: Patrinum postponed; its MARC harvest (7,380 records) and DB stay in place for later. Training and evaluation continue on the public sources only (SONAR export `s2`: train 11,655 / val 1,414 / test 1,414). The second training stage on private data (Swiss GPU) is on hold
 - **Code**: `dataset/SOURCES.md` marks Patrinum `postponed`
 
+## 2026-12-14: Jury slides
+
+- **Problem**: start the jury deck (22 December 2026) from the journal: the problem at BCUL, why a general LLM falls short, the model, the pipeline and data, results and obstacles
+- **Difficulties**: explaining the model output: LiLT tags every token, so the title words share `B-/I-TITLE` and a year inside a title stays a title tag (title wins over date on overlaps); the slide lists the 7 tags (`O`, `B-/I-TITLE`, `B-/I-AUTHOR`, `B-/I-DATE`) and the classification head. The LLM proof of concept only reads the first pages, and OCR is not always needed. The 80/10/10 group split is SONAR only for now. The privacy constraint (Swiss GPU, no private document sent to an LLM) moved to the problem slide
+- **Code**: `slides/index.html` (reveal.js 5.1, Mermaid diagrams, in French), `slides/README.md` as agent instructions (French typography, numbers from this journal, render at 1280×720 with Playwright); commits `Slides: ...` (5116c2f … 8d645a8)
+
 ## 2026-12-14: IK GPU access
 
 - **Problem**: get a Swiss GPU for training (private data may only be trained on in Switzerland)
@@ -118,6 +124,13 @@
 - **Difficulties**: DOAB is 9 GB because of page images, so the harvester reads only the metadata columns of the parquet shards (~35 MB). Licences are per record: only CC BY / BY-SA are downloaded (256 of 405 on the first shard; ND dropped as a possible derivative), in French, English, German and Italian only. French is ~2% of DOAB. French-Science-Commons has no PDFs; FinGreyLit PDFs are copyrighted and only linked
 - **Metrics**: smoke run on 1 shard: 405 records kept, 0 rejects; 3 PDFs, 27 MB (~9 MB per PDF, so 1,500 PDFs ≈ 13 GB)
 - **Code**: `dataset/doab/` (`just doab harvest|download|stats|db-push|pdfs-push`), `[doab]` in `dataset/sources.toml`; commits 3d3a3b8, 3e674a4, 52b387f
+
+## 2026-12-14: DOAB full harvest and PDF sample
+
+- **Problem**: harvest all of DOAB's metadata, download a varied PDF sample and check that authors match what the PDFs print
+- **Dataset**: 20 shards, 8,086 records kept, 0 rejects. People from MARC 720 with their role: 6,929 records with editors only, 910 with authors, 247 with neither. Sample (CC BY / BY-SA, French, English, German, Italian) capped at 600 per language and 250 per publisher: 539 PDFs and 24 failures before the evening of 2026-12-14 (timeouts and HTTP 429 from four hosts, one 404), unchanged after `--retry`
+- **Difficulties**: the Hugging Face `authors` column is empty for edited volumes, so authors and editors are read from MARC 720 and `author_role` records which. IntechOpen dominates the English CC BY titles with one edited-volume template, hence the per-publisher cap. Some hosts rate-limit, so `--delay 2 --workers 2 --timeout 20 --retries 1`. A stopped run left PDFs on the drive that are not in `pdf_files` (13 files on 2026-12-14, on top of 579 recorded): nothing reads them, but `pdfs-push` would upload them. Blacklisting the failed records was postponed until the schemas were aligned
+- **Code**: authors from MARC 720 (870843b), per-publisher cap (a926541), `download --retry` (da1a007), error count and progress as PDFs finish, `--timeout` / `--retries` (afd6d3f, cce7fd6), harvest progress bar (bbd2d04), AGENTS.md rule that long-running steps show a `rich` progress bar with a `NullProgress` default (275ff57)
 
 ## 2026-12-14: One harvest, download and browse pipeline for every source
 
