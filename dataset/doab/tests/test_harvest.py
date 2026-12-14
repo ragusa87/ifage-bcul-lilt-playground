@@ -1,0 +1,55 @@
+import json
+
+import pytest
+
+import harvest
+import store
+from tests.fixtures import hf_row
+
+
+@pytest.fixture
+def conn():
+    connection = store.connect(":memory:")
+    yield connection
+    connection.close()
+
+
+def reader(shards: dict):
+    calls = []
+
+    def read(path):
+        calls.append(path)
+        return shards[path]
+
+    read.calls = calls
+    return read
+
+
+def test_run_stores_documents_raw_and_rejects(conn):
+    read = reader({"s0": [hf_row("r1"), hf_row("r2", title=None)]})
+    assert harvest.run(conn, ["s0"], read) == {"s0": 1}
+    row = conn.execute("SELECT * FROM documents").fetchone()
+    assert json.loads(row["authors"]) == ["Jane Doe"]
+    assert conn.execute("SELECT COUNT(*) FROM raw_records").fetchone()[0] == 1
+    assert conn.execute("SELECT reason FROM rejects WHERE record_id = 'r2'").fetchone()[0] == "missing_title_or_pdf"
+
+
+def test_run_skips_finished_shards_unless_refresh(conn):
+    read = reader({"s0": [hf_row("r1")], "s1": [hf_row("r2")]})
+    harvest.run(conn, ["s0"], read)
+    harvest.run(conn, ["s0", "s1"], read)
+    assert read.calls == ["s0", "s1"]
+    harvest.run(conn, ["s0"], read, refresh=True)
+    assert read.calls == ["s0", "s1", "s0"]
+
+
+def test_run_limit_counts_new_shards_only(conn):
+    read = reader({"s0": [hf_row("r1")], "s1": [hf_row("r2")], "s2": [hf_row("r3")]})
+    harvest.run(conn, ["s0"], read)
+    assert list(harvest.run(conn, ["s0", "s1", "s2"], read, limit=1)) == ["s1"]
+
+
+def test_reharvest_clears_previous_reject(conn):
+    harvest.run(conn, ["s0"], reader({"s0": [hf_row("r1", title=None)]}))
+    harvest.run(conn, ["s0"], reader({"s0": [hf_row("r1")]}), refresh=True)
+    assert conn.execute("SELECT COUNT(*) FROM rejects").fetchone()[0] == 0

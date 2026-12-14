@@ -1,0 +1,83 @@
+import urllib.error
+
+import pytest
+
+import download
+import harvest
+import store
+from tests.fixtures import hf_row, tiny_pdf
+
+
+class FakeProgress:
+    def add_task(self, *args, **kwargs):
+        return 0
+
+    def advance(self, task):
+        pass
+
+
+@pytest.fixture
+def conn():
+    connection = store.connect(":memory:")
+    rows = [
+        hf_row("r1"),
+        hf_row("r2", language="eng"),
+        hf_row("r3", language="eng"),
+        hf_row("r4", license_type="CC BY-NC"),
+        hf_row("r5", url_pdf="https://example.org/same.pdf"),
+        hf_row("r6", url_pdf="https://example.org/same.pdf"),
+    ]
+    harvest.run(connection, ["s0"], lambda _: rows)
+    yield connection
+    connection.close()
+
+
+def server(broken=()):
+    served = {}
+
+    def get_bytes(url):
+        if any(b in url for b in broken):
+            raise urllib.error.HTTPError(url, 404, "nf", {}, None)
+        return served.setdefault(url, tiny_pdf(url.rsplit("/", 1)[-1]))
+
+    return get_bytes
+
+
+def test_select_caps_per_language_counting_previous_downloads():
+    rows = [{"record_id": str(i), "language": lang} for i, lang in enumerate(["fre"] * 3 + ["eng"] * 3)]
+    picked = download.select(rows, None, 2, seed=1, already={"fre": 1})
+    langs = sorted(r["language"] for r in picked)
+    assert langs == ["eng", "eng", "fre"]
+
+
+def test_select_is_deterministic():
+    rows = [{"record_id": str(i), "language": "eng"} for i in range(20)]
+    assert download.select(rows, 5, None, seed=3) == download.select(rows, 5, None, seed=3)
+
+
+def test_pdf_info_rejects_non_pdf():
+    with pytest.raises(ValueError):
+        download.pdf_info(b"<html>")
+
+
+def test_run_skips_non_commercial_and_names_files_by_hash(conn, tmp_path):
+    outcome = download.run(conn, tmp_path, server(), download.DownloadConfig(workers=1), FakeProgress())
+    assert outcome["ok"] == 5
+    assert conn.execute("SELECT COUNT(*) FROM pdf_files WHERE record_id = 'r4'").fetchone()[0] == 0
+    ids = [r[0] for r in conn.execute("SELECT id FROM ocr_documents")]
+    assert len(ids) == 4
+    assert sorted(p.stem for p in (tmp_path / "doab" / "pdf").glob("*.pdf")) == sorted(ids)
+
+
+def test_run_records_errors_and_retries_them(conn, tmp_path):
+    config = download.DownloadConfig(workers=1, languages=["fre"])
+    download.run(conn, tmp_path, server(broken=("r1",)), config, FakeProgress())
+    assert conn.execute("SELECT error FROM pdf_files WHERE record_id = 'r1'").fetchone()[0] == "HTTP 404"
+    download.run(conn, tmp_path, server(), config, FakeProgress())
+    assert conn.execute("SELECT error FROM pdf_files WHERE record_id = 'r1'").fetchone()[0] is None
+
+
+def test_label_documents_exposes_shared_columns(conn, tmp_path):
+    download.run(conn, tmp_path, server(), download.DownloadConfig(workers=1, limit=1), FakeProgress())
+    row = conn.execute("SELECT * FROM label_documents").fetchone()
+    assert row.keys() == ["id", "kind", "language", "title", "subtitle", "authors", "year"]
