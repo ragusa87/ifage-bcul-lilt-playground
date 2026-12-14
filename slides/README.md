@@ -1,0 +1,23 @@
+# Slides
+
+Jury presentation (22 December 2026), in French. `index.html` is a standalone
+[reveal.js](https://revealjs.com) 5.1 deck: open it in a browser (internet needed for the CDN).
+Diagrams are [Mermaid](https://mermaid.js.org) code inside `<pre class="mermaid">`, so they are edited as text.
+
+Keys: arrows to navigate (down arrow for sub-slides), `S` speaker notes, `F` full screen, `Esc` overview,
+`?print-pdf` in the URL then print to export a PDF.
+
+## Structure
+
+| # | Slide | Content | Status |
+|---|-------|---------|--------|
+| 0 | Title | Project, BCUL, jury date | done |
+| 1 | La problématique | Legal deposit (DLN) cataloguing by hand, 80% born-digital / 20% scans; scope moved from periodicals to monographs (DNLBooks, 7,380 MARC records used as labels) | reason for dropping periodicals to add |
+| 2 | La solution précédente | Diagram PDF → OCR → prompt with page text → LLM → JSON; limits: no position on the page, no real confidence, event vs publication date, private data sent out | done |
+| 3.1 | Le choix du modèle | Table of existing models (LLM, LayoutLMv3/LayoutXLM, Donut, XLM-R, LiLT) by input, licence, languages; LiLT chosen | done |
+| 3.2 | Le modèle d'origine | Diagram of LiLT inputs (tokens + 0-1000 boxes) and outputs (768-d vector per token, then our head: 7 BIO scores per token) | done |
+| 4.1 | Notre solution | Pipeline diagram PDF → OCR if scan → words + boxes → pages 1-5 + last 3 → 512-token windows → fine-tuned LiLT → JSON + confidence → threshold → pre-filled record or manual review; key numbers | done |
+| 4.2 | Mesures | Regex vs LLM POC vs LiLT on test: title, author, year, ECE, share accepted without review, precision on accepted | to fill after training |
+| 5 | Difficultés techniques | Data (Patrinum NDA/API, SONAR fallback, missing dates on scans, running headers) and pipeline (OCR failures and rotation, split leakage, Swiss-only training) | done |
+
+Numbers come from [JOURNAL.md](../JOURNAL.md).

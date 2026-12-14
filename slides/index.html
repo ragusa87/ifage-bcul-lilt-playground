@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extraction de métadonnées BCUL</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reset.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/theme/white.min.css">
+<style>
+  :root {
+    --accent: #0b5cad;
+    --muted: #5f6b7a;
+    --bad: #b3261e;
+    --good: #1e7b34;
+    --todo-bg: #fff4d6;
+  }
+  .reveal { font-size: 30px; }
+  .reveal h1, .reveal h2, .reveal h3 { text-transform: none; color: #14213d; }
+  .reveal h2 { font-size: 1.5em; margin-bottom: 0.6em; }
+  .reveal .kicker { color: var(--accent); font-size: 0.6em; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
+  .reveal .muted { color: var(--muted); }
+  .reveal .small { font-size: 0.7em; }
+  .reveal .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2em; text-align: left; align-items: start; }
+  .reveal .box { border: 2px solid #d7dde5; border-radius: 10px; padding: 0.6em 0.8em; }
+  .reveal .box h3 { font-size: 0.85em; margin: 0 0 0.4em; }
+  .reveal .box ul { margin: 0 0 0 1em; font-size: 0.75em; }
+  .reveal .bad { border-color: var(--bad); }
+  .reveal .bad h3 { color: var(--bad); }
+  .reveal .good { border-color: var(--good); }
+  .reveal .good h3 { color: var(--good); }
+  .reveal pre.mermaid { box-shadow: none; background: none; width: 100%; font-size: 16px; margin: 0.2em auto; text-align: center; }
+  .reveal pre.mermaid svg { max-height: 420px; }
+  .reveal table { font-size: 0.6em; margin: 0 auto; }
+  .reveal table th { color: #14213d; }
+  .reveal td.todo { background: var(--todo-bg); color: var(--muted); font-style: italic; }
+  .reveal .stat { font-size: 1.6em; font-weight: 700; color: var(--accent); line-height: 1.1; }
+  .reveal .stats { display: flex; justify-content: center; gap: 1.6em; margin-top: 0.6em; }
+  .reveal .stats div { text-align: center; font-size: 0.6em; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="reveal">
+<div class="slides">
+
+<section>
+  <p class="kicker">Projet IFAGE · BCU Lausanne</p>
+  <h1>Extraction automatique de métadonnées</h1>
+  <p>Titre, date de publication et auteur, avec un score de confiance par champ</p>
+  <p class="muted small">Jury du 22 décembre 2026</p>
+</section>
+
+<section>
+  <p class="kicker">1 · La problématique</p>
+  <h2>Le dépôt légal numérique à la BCUL</h2>
+  <div class="cols">
+    <div class="box">
+      <h3>Le constat</h3>
+      <ul>
+        <li>Les éditeurs vaudois déposent leurs publications en PDF (dépôt légal numérique, DLN)</li>
+        <li>Chaque document doit être catalogué : titre, date, auteur saisis à la main</li>
+        <li>~80 % de PDF natifs numériques, ~20 % de scans à passer à l'OCR</li>
+        <li>Objectif : pré-remplir la notice et n'envoyer en revue manuelle que les cas douteux</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Changement de périmètre : des périodiques aux monographies</h3>
+      <ul>
+        <li>Périodiques (~1 400 notices) écartés du projet</li>
+        <li>Cible : les monographies du DLN, collection DNLBooks de Patrinum</li>
+        <li>7 380 notices bibliographiques MARC, déjà cataloguées : elles servent d'étiquettes</li>
+        <li>Une notice = un livre = un titre, une date, des auteurs</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">Expliquer pourquoi les périodiques ont été écartés.</aside>
+</section>
+
+<section>
+  <p class="kicker">2 · La solution précédente</p>
+  <h2>Preuve de concept avec un LLM généraliste</h2>
+  <pre class="mermaid">
+flowchart LR
+  A[PDF] --> B[OCR]
+  B --> C["Prompt<br/>+ texte des pages"]
+  C --> D[LLM généraliste]
+  D --> E["JSON<br/>titre, date, auteur"]
+  </pre>
+  <div class="cols">
+    <div class="box bad">
+      <h3>Limites</h3>
+      <ul>
+        <li>Aucune idée de <b>l'emplacement</b> sur la page : la mise en page est perdue</li>
+        <li><b>Pas de confiance</b> mesurable : un score inventé par le modèle n'a pas de base mathématique</li>
+      </ul>
+    </div>
+    <div class="box bad">
+      <h3>Et aussi</h3>
+      <ul>
+        <li>Confond date d'événement et date de publication</li>
+        <li>Documents privés envoyés à un service externe</li>
+        <li>Pas d'apprentissage sur nos propres données</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <section>
+    <p class="kicker">3 · Le choix du modèle</p>
+    <h2>Modèles existants</h2>
+    <table>
+      <thead><tr><th>Modèle</th><th>Entrée</th><th>Licence</th><th>Langues</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>LLM généraliste (POC)</td><td>texte</td><td>propriétaire</td><td>toutes</td><td>baseline</td></tr>
+        <tr><td>LayoutLMv3 / LayoutXLM</td><td>texte + boîtes + image</td><td>CC BY-NC-SA</td><td>en / multilingue</td><td>licence non commerciale</td></tr>
+        <tr><td>Donut</td><td>image seule</td><td>MIT</td><td>à ré-entraîner</td><td>génératif, confiance difficile</td></tr>
+        <tr><td>XLM-RoBERTa</td><td>texte</td><td>MIT</td><td>fr, de, it…</td><td>repli, sans mise en page</td></tr>
+        <tr><td><b>LiLT + XLM-RoBERTa</b></td><td><b>texte + boîtes</b></td><td><b>MIT</b></td><td><b>fr, de, it…</b></td><td><b>retenu</b></td></tr>
+      </tbody>
+    </table>
+    <p class="small muted">LiLT : petit (8-16 Go de VRAM), lit la position des mots, et produit une probabilité par mot</p>
+  </section>
+  <section>
+    <p class="kicker">3 · Le modèle d'origine</p>
+    <h2>LiLT : entrées et sorties</h2>
+    <pre class="mermaid">
+flowchart LR
+  subgraph IN[Entrée : une fenêtre de 512 tokens]
+    T["Tokens<br/>Rapport · annuel · 2019"]
+    B["Boîtes 0-1000<br/>x0, y0, x1, y1 par mot"]
+  end
+  T --> TX[Flux texte<br/>XLM-RoBERTa]
+  B --> LY[Flux mise en page]
+  TX <--> |attention croisée| LY
+  TX --> H["Sortie d'origine<br/>un vecteur de 768 nombres par token"]
+  LY --> H
+  H --> C["+ notre tête de classification<br/>7 scores par token<br/>O, B/I-TITRE, B/I-AUTEUR, B/I-DATE"]
+    </pre>
+    <p class="small muted">Le modèle n'écrit pas de texte : il étiquette les mots déjà présents dans le document</p>
+  </section>
+</section>
+
+<section>
+  <section>
+    <p class="kicker">4 · Notre solution</p>
+    <h2>Le pipeline</h2>
+    <pre class="mermaid">
+flowchart LR
+  P[PDF] --> O{"Scan ?"}
+  O -->|oui| OC[OCRmyPDF<br/>fra+deu+ita]
+  O -->|non| W
+  OC --> W["PyMuPDF<br/>mots + boîtes"]
+  W --> S["Pages 1-5<br/>+ 3 dernières"]
+  S --> F["Fenêtres<br/>512 tokens"]
+  F --> L[LiLT<br/>fine-tuné]
+  L --> J["JSON<br/>+ confiance par champ"]
+  J --> K{"Confiance<br/>calibrée ≥ seuil ?"}
+  K -->|oui| A[Notice pré-remplie]
+  K -->|non| R[Revue manuelle]
+    </pre>
+    <div class="stats">
+      <div><span class="stat">14 483</span><br/>documents SONAR</div>
+      <div><span class="stat">80/10/10</span><br/>split par groupes</div>
+      <div><span class="stat">98,3 %</span><br/>dates dans la fenêtre de pages</div>
+    </div>
+  </section>
+  <section>
+    <p class="kicker">4 · Mesures</p>
+    <h2>Performances</h2>
+    <table>
+      <thead><tr><th>Mesure (test)</th><th>Regex</th><th>LLM (POC)</th><th>LiLT fine-tuné</th></tr></thead>
+      <tbody>
+        <tr><td>Titre exact</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td></tr>
+        <tr><td>Auteur</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td></tr>
+        <tr><td>Année</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td></tr>
+        <tr><td>Erreur de calibration (ECE)</td><td>—</td><td>—</td><td class="todo">à compléter</td></tr>
+        <tr><td>Documents acceptés sans revue</td><td>—</td><td>—</td><td class="todo">à compléter</td></tr>
+        <tr><td>Précision sur les acceptés</td><td>—</td><td>—</td><td class="todo">à compléter</td></tr>
+      </tbody>
+    </table>
+    <p class="small muted">Split par groupes contre split aléatoire : 15 % des documents de test aléatoires ont un « jumeau » dans l'entraînement</p>
+  </section>
+</section>
+
+<section>
+  <p class="kicker">5 · Difficultés techniques</p>
+  <h2>Ce qui a résisté</h2>
+  <div class="cols">
+    <div class="box">
+      <h3>Données</h3>
+      <ul>
+        <li>PDF Patrinum sous NDA : la clé API n'ouvre que ~1 % des fichiers, source reportée</li>
+        <li>Repli sur SONAR (public) : 14 527 documents récoltés, 76 Go</li>
+        <li>Dates absentes de 38 % des scans : chapitres et articles sans page d'impressum</li>
+        <li>Titres répétés en en-tête sur chaque page</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Pipeline</h3>
+      <ul>
+        <li>OCR : 1 754 documents, 44 PDF corrompus, 550 pages pivotées</li>
+        <li>Fuite train / test : groupes enchaînés (split 92/4/4) puis corrigé à 80/10/10</li>
+        <li>Données privées : GPU en Suisse uniquement, aucun document privé envoyé à un LLM</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/plugin/notes/notes.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: "base",
+    flowchart: { htmlLabels: true, curve: "basis" },
+    themeVariables: {
+      fontFamily: "Source Sans Pro, Helvetica, sans-serif",
+      fontSize: "20px",
+      primaryColor: "#e8f0fa",
+      primaryBorderColor: "#0b5cad",
+      primaryTextColor: "#14213d",
+      lineColor: "#5f6b7a",
+      clusterBkg: "#f6f8fb",
+      clusterBorder: "#d7dde5",
+    },
+  });
+  const show = document.createElement("style");
+  show.textContent = ".reveal .slides section { display: block !important; }";
+  document.head.append(show);
+  document.fonts.ready
+    .then(() => mermaid.run({ querySelector: ".mermaid" }))
+    .finally(() => show.remove())
+    .then(() => Reveal.initialize({ hash: true, width: 1280, height: 720, plugins: [RevealNotes] }));
+</script>
+</body>
+</html>
