@@ -87,7 +87,7 @@ flowchart LR
   A[PDF] --> O{"Scan ?"}
   O -->|oui| B[OCR]
   O -->|non| X["Texte natif<br/>du PDF"]
-  B --> C["Prompt<br/>+ texte des pages"]
+  B --> C["Prompt + texte<br/>pages 1-3 + 2 dernières"]
   X --> C
   C --> D["LLM généraliste<br/><small>Mistral 3 chez Infomaniak</small>"]
   D --> E["JSON<br/>titre, date, auteur<br/>+ confiance"]
