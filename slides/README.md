@@ -12,7 +12,7 @@ Keys: arrows to navigate (down arrow for sub-slides; space goes through every sl
 | # | Slide | Content | Status |
 |---|-------|---------|--------|
 | 0 | Title | Project, BCUL, jury date | done |
-| 1 | La problématique | Legal deposit (DLN) cataloguing by hand, 80% born-digital / 20% scans; scope moved from periodicals to monographs (DNLBooks, 7,380 MARC records used as labels) | reason for dropping periodicals to add |
+| 1 | La problématique | Legal deposit (DLN) cataloguing by hand, 80% born-digital / 20% scans; constraint: private documents, Swiss GPU only, none sent to an LLM; scope moved from periodicals to monographs (DNLBooks, 7,380 MARC records used as labels) | reason for dropping periodicals to add |
 | 2 | La solution précédente | Diagram PDF → OCR if scan, else native text → prompt with the text of pages 1-3 + last 2 → LLM → JSON; limits: no position on the page, no real confidence, event vs publication date, private data sent out | done |
 | 3.1 | Le choix du modèle | Table of existing models (LLM, LayoutLMv3/LayoutXLM, XLM-R, LiLT) by input, licence, languages; LiLT chosen; family note (RoBERTa, XLM-R, CamemBERT) | done |
 | 3.2 | Le modèle d'origine | Diagram of LiLT inputs (tokens + 0-1000 boxes) and outputs (768-d vector per token, then our head: 7 BIO scores per token) | done |
@@ -21,6 +21,6 @@ Keys: arrows to navigate (down arrow for sub-slides; space goes through every sl
 | 4.3 | Mesures | Regex vs LLM POC vs LiLT on test: title, author, year, ECE, share accepted without review, precision on accepted | to fill after training |
 | 4b | Deux briques | What a BERT-style model is (encoder only, masked-word pre-training, one vector per token + task head); XLM-RoBERTa reads text in ~100 languages; LiLT adds a layout branch on each token's box | done |
 | 4c | Avant et après fine-tuning | Two diagrams: pre-trained LiLT + XLM-RoBERTa (tokens + boxes → 768-d vector per token, no label) vs our fine-tuned one (same input on pages 1-5 + last 3 → classification head 768 → 7 → BIO probabilities → JSON assembled in code with per-field confidence); list of the 7 tags and their legend (B-, I-, O, TITRE, AUTEUR, DATE) | done |
-| 5 | Difficultés techniques | Data (Patrinum NDA/API, SONAR fallback, missing dates on scans, running headers) and pipeline (OCR failures and rotation, split leakage, Swiss-only training) | done |
+| 5 | Difficultés techniques | Data (Patrinum NDA/API, SONAR fallback, missing dates on scans, running headers) and pipeline (OCR failures and rotation, split leakage) | done |
 
 Numbers come from [JOURNAL.md](../JOURNAL.md).

@@ -70,6 +70,7 @@
         <li>Chaque document doit être catalogué : titre, date, auteur saisis à la main</li>
         <li>~80 % de PDF natifs numériques, ~20 % de scans à passer à l'OCR</li>
         <li>Objectif : pré-remplir la notice et n'envoyer en revue manuelle que les cas douteux</li>
+        <li>Contrainte : documents privés, entraînement sur GPU en Suisse uniquement, aucun document privé envoyé à un LLM</li>
       </ul>
     </div>
     <div class="box">
@@ -327,7 +328,6 @@ flowchart LR
       <ul>
         <li>OCR : 1 754 documents, 44 PDF corrompus, 550 pages pivotées</li>
         <li>Fuite train / test : groupes enchaînés (split 92/4/4) puis corrigé à 80/10/10</li>
-        <li>Données privées : GPU en Suisse uniquement, aucun document privé envoyé à un LLM</li>
       </ul>
     </div>
   </div>
