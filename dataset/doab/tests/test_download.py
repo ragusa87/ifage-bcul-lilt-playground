@@ -9,11 +9,14 @@ from tests.fixtures import hf_row, tiny_pdf
 
 
 class FakeProgress:
+    def __init__(self):
+        self.fields = {}
+
     def add_task(self, *args, **kwargs):
         return 0
 
-    def advance(self, task):
-        pass
+    def update(self, task, advance=0, **fields):
+        self.fields.update(fields)
 
 
 @pytest.fixture
@@ -82,6 +85,12 @@ def test_run_skips_other_licences_and_languages_and_names_files_by_hash(conn, tm
     ids = [r[0] for r in conn.execute("SELECT id FROM ocr_documents")]
     assert len(ids) == 4
     assert sorted(p.stem for p in (tmp_path / "doab" / "pdf").glob("*.pdf")) == sorted(ids)
+
+
+def test_run_reports_error_count_to_progress(conn, tmp_path):
+    progress = FakeProgress()
+    download.run(conn, tmp_path, server(broken=("r1", "r2")), download.DownloadConfig(workers=1), progress)
+    assert progress.fields["errors"] == 2
 
 
 def test_run_records_errors_and_retries_them(conn, tmp_path):

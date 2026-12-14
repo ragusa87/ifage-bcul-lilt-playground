@@ -16,6 +16,7 @@ HERE = Path(__file__).parent
 DEFAULT_DB = str(HERE / "doab.db")
 console = Console()
 COLUMNS = (TextColumn("{task.description}"), BarColumn(), MofNCompleteColumn(), TimeElapsedColumn())
+DOWNLOAD_COLUMNS = (*COLUMNS, TextColumn("[red]{task.fields[errors]} errors"))
 
 
 def cmd_harvest(args) -> None:
@@ -42,7 +43,7 @@ def cmd_download(args) -> None:
         retry=args.retry,
     )
     conn = store.connect(args.db)
-    with Progress(*COLUMNS, console=console) as progress:
+    with Progress(*DOWNLOAD_COLUMNS, console=console) as progress:
         outcome = download.run(conn, root, Fetcher(delay=args.delay).get_bytes, config, progress)
     console.print(f"PDFs in {download.pdf_dir(root)}: ok {outcome['ok']}, errors {outcome['error']}")
 

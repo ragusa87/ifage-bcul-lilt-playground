@@ -93,7 +93,7 @@ def run(conn, root: Path, get_bytes: Callable[[str], bytes], config: DownloadCon
         caps = {"language": config.per_language, "publisher": config.per_publisher}
         already = {column: store.downloaded_by(conn, column) for column in caps}
         rows = select(candidates, config.limit, config.seed, caps, already)
-    task = progress.add_task("PDFs", total=len(rows))
+    task = progress.add_task("PDFs", total=len(rows), errors=0)
     outcome = Counter()
     with ThreadPoolExecutor(config.workers) as pool:
         for n, result in enumerate(pool.map(lambda r: fetch_and_store(r, root, get_bytes), rows), 1):
@@ -101,6 +101,6 @@ def run(conn, root: Path, get_bytes: Callable[[str], bytes], config: DownloadCon
             outcome["error" if result["error"] else "ok"] += 1
             if n % 20 == 0:
                 conn.commit()
-            progress.advance(task)
+            progress.update(task, advance=1, errors=outcome["error"])
     conn.commit()
     return outcome
