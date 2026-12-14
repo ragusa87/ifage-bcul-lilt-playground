@@ -30,7 +30,7 @@ kept locally and never pushed).
 | --- | --- |
 | `just training data-pull <source> <export>` | pull the source DB, then only the export's built files; check sha256 |
 | `just training db-local <source>` | snapshot the repo DB instead (machine that built the export) |
-| `just training train <run> --source S --export E [--init X --epochs 5 --lr 5e-5 --batch-size 8 --max-steps N]` | fine-tune `LiltForTokenClassification` on train, keep the best val token F1 checkpoint |
+| `just training train <run> --source S --export E [--init X --epochs 5 --lr 5e-5 --batch-size 8 --max-steps N --freeze-epochs 1]` | fine-tune `LiltForTokenClassification` on train (`--freeze-epochs` trains the head alone first, at `--head-lr`), keep the best val token F1 checkpoint |
 | `just training eval <run> --source S --export E [--split test]` | extract fields and score them against the DB labels |
 | `just training weights-push <run>` / `weights-pull <run> [--private]` | rclone a run to / from its remote |
 | `just training test` | unit tests with synthetic files and a tiny LiLT |

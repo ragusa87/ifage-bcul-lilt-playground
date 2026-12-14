@@ -28,6 +28,8 @@ class TrainConfig:
     weight_decay: float = 0.01
     seed: int = 42
     workers: int = 2
+    freeze_epochs: float = 0
+    head_lr: float = 1e-3
 
 
 def resolve_init(init: str, root: Path) -> tuple[str, bool, dict | None]:
@@ -59,6 +61,11 @@ def token_metrics(eval_pred) -> dict:
     return {"f1": f1_score(true, pred, zero_division=0), **fields}
 
 
+def set_backbone_trainable(model, trainable: bool) -> None:
+    for param in model.lilt.parameters():
+        param.requires_grad = trainable
+
+
 def train(cfg: TrainConfig, source: SourceConfig, root: Path) -> Path:
     import torch
     from transformers import LiltForTokenClassification, Trainer, TrainingArguments, set_seed
@@ -83,20 +90,28 @@ def train(cfg: TrainConfig, source: SourceConfig, root: Path) -> Path:
         label2id={label: i for i, label in enumerate(LABELS)})
     steps = cfg.max_steps > 0
     bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
-    args = TrainingArguments(
-        output_dir=str(out / "checkpoints"), num_train_epochs=cfg.epochs, max_steps=cfg.max_steps,
-        learning_rate=cfg.learning_rate, per_device_train_batch_size=cfg.batch_size,
+    common = dict(
+        max_steps=cfg.max_steps, per_device_train_batch_size=cfg.batch_size,
         per_device_eval_batch_size=cfg.batch_size * 2, gradient_accumulation_steps=cfg.grad_accum,
-        warmup_ratio=cfg.warmup_ratio, weight_decay=cfg.weight_decay, seed=cfg.seed, data_seed=cfg.seed,
-        eval_strategy="steps" if steps else "epoch", save_strategy="steps" if steps else "epoch",
-        eval_steps=cfg.max_steps if steps else None, save_steps=cfg.max_steps if steps else None,
-        load_best_model_at_end=True, metric_for_best_model="f1", save_total_limit=2, bf16=bf16,
+        warmup_ratio=cfg.warmup_ratio, weight_decay=cfg.weight_decay, seed=cfg.seed, data_seed=cfg.seed, bf16=bf16,
         logging_steps=50, report_to=[], dataloader_num_workers=cfg.workers, remove_unused_columns=False,
     )
-    trainer = Trainer(model=model, args=args, train_dataset=train_set, eval_dataset=val_set,
-                      data_collator=partial(data.collate, pad_id=model.config.pad_token_id),
-                      compute_metrics=token_metrics)
+    collator = partial(data.collate, pad_id=model.config.pad_token_id)
     started = time.monotonic()
+    if cfg.freeze_epochs > 0:
+        set_backbone_trainable(model, False)
+        head_args = TrainingArguments(output_dir=str(out / "checkpoints" / "head"), num_train_epochs=cfg.freeze_epochs,
+                                      learning_rate=cfg.head_lr, eval_strategy="no", save_strategy="no", **common)
+        Trainer(model=model, args=head_args, train_dataset=train_set, data_collator=collator).train()
+        set_backbone_trainable(model, True)
+    args = TrainingArguments(
+        output_dir=str(out / "checkpoints"), num_train_epochs=cfg.epochs, learning_rate=cfg.learning_rate,
+        eval_strategy="steps" if steps else "epoch", save_strategy="steps" if steps else "epoch",
+        eval_steps=cfg.max_steps if steps else None, save_steps=cfg.max_steps if steps else None,
+        load_best_model_at_end=True, metric_for_best_model="f1", save_total_limit=2, **common,
+    )
+    trainer = Trainer(model=model, args=args, train_dataset=train_set, eval_dataset=val_set,
+                      data_collator=collator, compute_metrics=token_metrics)
     trainer.train()
     metrics = trainer.evaluate()
     trainer.save_model(str(out / "model"))

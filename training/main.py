@@ -30,6 +30,8 @@ def parser(sources: list[str]) -> argparse.ArgumentParser:
     t.add_argument("--max-steps", type=int, default=-1)
     t.add_argument("--seed", type=int, default=42)
     t.add_argument("--workers", type=int, default=2)
+    t.add_argument("--freeze-epochs", type=float, default=0, help="train only the head first, LiLT frozen")
+    t.add_argument("--head-lr", type=float, default=1e-3)
     e = sub.add_parser("eval", help="extract fields on a split and score them against the DB labels")
     e.add_argument("run")
     e.add_argument("--source", choices=sources, required=True)
@@ -59,7 +61,8 @@ def cmd_db_local(args, sources, root, console: Console) -> int:
 
 def cmd_train(args, sources, root, console: Console) -> int:
     cfg = train.TrainConfig(args.run, args.source, args.export, args.init, args.epochs, args.lr, args.batch_size,
-                            args.grad_accum, args.max_steps, seed=args.seed, workers=args.workers)
+                            args.grad_accum, args.max_steps, seed=args.seed, workers=args.workers,
+                            freeze_epochs=args.freeze_epochs, head_lr=args.head_lr)
     out = train.train(cfg, sources[args.source], root)
     console.print(f"run {args.run} saved to {out}")
     return 0

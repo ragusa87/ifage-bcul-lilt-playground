@@ -39,3 +39,23 @@ def test_private_source_refused_off_swiss_host(tmp_path, monkeypatch):
     private = SourceConfig("patrinum", "patrinum", "ifage_private:", "x", "label_documents", True)
     with pytest.raises(privacy.PrivacyError):
         train.train(train.TrainConfig("p", "patrinum", "p1"), private, tmp_path)
+
+
+def test_set_backbone_trainable_flips_only_backbone(tmp_path):
+    from transformers import LiltForTokenClassification
+
+    model = LiltForTokenClassification.from_pretrained(tiny_model(tmp_path / "tiny"))
+    train.set_backbone_trainable(model, False)
+    assert not any(p.requires_grad for p in model.lilt.parameters())
+    assert all(p.requires_grad for p in model.classifier.parameters())
+    train.set_backbone_trainable(model, True)
+    assert all(p.requires_grad for p in model.parameters())
+
+
+def test_head_warmup_then_full_finetune(tmp_path, monkeypatch):
+    monkeypatch.delenv(privacy.SWISS_VAR, raising=False)
+    make_export(tmp_path, corpus())
+    init = str(tiny_model(tmp_path / "tiny"))
+    cfg = train.TrainConfig("warm", "sonar", "s1", init=init, max_steps=1, batch_size=2, workers=0, freeze_epochs=1)
+    meta = json.loads((train.train(cfg, SOURCE, tmp_path) / "run.json").read_text())
+    assert meta["config"]["freeze_epochs"] == 1 and "eval_f1" in meta["val"]
