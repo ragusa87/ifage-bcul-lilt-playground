@@ -3,6 +3,15 @@
 Every source we have looked at or considered, with its status and the reason. Update this file whenever a source
 is investigated, adopted or dropped.
 
+No public dataset matches Patrinum's mix as a whole, so we assemble one source per Patrinum content type
+(see `patrinum/README.md`):
+
+| Patrinum type | Count | Public stand-in |
+| ------------- | ----- | --------------- |
+| E-books | 3,054 | DOAB metadata extraction, plus OpenEdition Books for French |
+| Theses | 226 | French-Science-Commons (PDFs from HAL) |
+| Brochures | 3,863 | FinGreyLit, as a test set only |
+
 Status: **in use** · **to investigate** · **benchmark only** · **not pursued**
 
 | Source | Status | Language | Content | Why |
@@ -10,6 +19,10 @@ Status: **in use** · **to investigate** · **benchmark only** · **not pursued*
 | BCUL DLN monographs ([Patrinum DNLBooks](https://patrinum.ch/search?c=DNLBooks&cc=DNLBooks&ln=fr)) | postponed | mostly French | ~7,300 labelled monographs, ~80% born-digital | The target task. Private; postponed on 2026-12-14 because the NDA and an API key with file access will likely not arrive in time for the course; the model is trained and evaluated on the public sources. DNLBooks is a query-defined TIND collection (7,380), not an OAI set: its MARC is harvested from the TIND API (`c=DNLBooks&format=xml`); 7,370 have a PDF link. See `patrinum/README.md` |
 | BCUL DLN periodicals | not pursued | French | ~1,300 periodicals | Out of scope: we target monographs only |
 | [SONAR](https://sonar.ch) | in use | 95% English overall; 10,054 French | 13,516 non-articles (theses, books, reports) + 1,500 sampled articles | REST JSON with PDF links; MARC via swisscovery for some books and theses. See `sonar.ch/FIELDS.md` |
+| DOAB metadata extraction (Hugging Face, from [DOAB](https://www.doabooks.org)) | to investigate | mostly English, German | ~8-9k open books with first-page images, text and full MARC records, mostly CC | Stand-in for Patrinum e-books (3,054). Fits directly: page images, text and MARC labels in one place. Little French, hence OpenEdition Books |
+| [OpenEdition Books](https://books.openedition.org) | to investigate | French | open-access academic books | Adds French e-books with the same MARC format as DOAB. Must be harvested ourselves |
+| French-Science-Commons | to investigate | French | 59k French theses with title, author and date | Stand-in for Patrinum theses (226). PDFs must be downloaded again from HAL |
+| [FinGreyLit](https://github.com/NatLibFi/FinGreyLit) | to investigate (test set) | Finnish, Swedish, English | ~800 grey-literature documents from Finland's legal deposit, CC0 | Closest public match to the DLN and to Patrinum brochures (3,863), but only big enough as a test set |
 | [Folia](https://folia.unifr.ch) (Fribourg) | not pursued | French, German | theses, books, articles | Runs on the SONAR platform and its records appear in SONAR under the `unifr` organisation (12,519 documents), so the SONAR harvest already covers it. Verify the overlap |
 | [HAL](https://hal.science) + [theses.fr](https://theses.fr) | to investigate | French | born-digital theses and books | The largest French source. Its API filters by document type and licence |
 | [Serval UNIL](https://serval.unil.ch) | to investigate | mostly French | Lausanne theses and books | Close to BCUL in region and language. Harvested over OAI |
