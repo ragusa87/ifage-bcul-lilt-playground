@@ -61,7 +61,7 @@ pdfs-push source *args:
 # Download what is missing, OCR, then locate the labels, resumable; args go to download, OCR_ARGS / LOCATE_ARGS to the other steps, e.g. `OCR_ARGS="--jobs 4" just fetch doab`
 fetch source *args:
     {{just_executable()}} {{source}} download {{args}}
-    {{just_executable()}} ocr run {{quote(source)}} ${OCR_ARGS:-}
+    -{{just_executable()}} ocr run {{quote(source)}} ${OCR_ARGS:-}
     {{just_executable()}} export locate {{quote(source)}} ${LOCATE_ARGS:-}
 
 # Counts per source (documents, rejects, harvest batches, PDFs), e.g. `just stats doab`
