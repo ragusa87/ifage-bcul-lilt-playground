@@ -1,6 +1,7 @@
 import argparse
 import os
 import re
+import urllib.error
 from collections import Counter
 from pathlib import Path
 
@@ -200,7 +201,12 @@ def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: w
         if not path.exists() and layer == "raw" and sources[source].fetch:
             url = pdf_url(sources[source], doc_id)
             if url:
-                write_atomic(path, fetch_pdf(url))
+                try:
+                    write_atomic(path, fetch_pdf(url))
+                except urllib.error.HTTPError as error:
+                    abort(502, f"the publisher answered HTTP {error.code} for {url}")
+                except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+                    abort(502, f"could not reach {url}: {error}")
         if not path.exists():
             abort(404)
         download = request.args.get("download") == "1"

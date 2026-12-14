@@ -1,3 +1,5 @@
+import urllib.error
+
 import pymupdf
 import pytest
 
@@ -96,6 +98,20 @@ def test_public_pdf_is_fetched_once_and_cached(app_and_dir):
     assert "attachment" in response.headers["Content-Disposition"]
     assert app.fetched == ["https://x/2.pdf"] and (data_dir / "pub/pdf/2.pdf").exists()
     assert client.get("/pdf/pub/raw/404").status_code == 404
+
+
+def test_refused_upstream_pdf_is_a_502_and_not_cached(tmp_path):
+    make_source_db(tmp_path / "pub.db")
+    (tmp_path / "sources.toml").write_text(
+        '[pub]\ndb = "pub.db"\ntable = "documents"\nraw_dir = "pub/pdf"\nenriched_dir = "pub/e"\nprivate = false\nfetch = true\n')
+
+    def refuse(url):
+        raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
+
+    app = create_app(load_sources(tmp_path / "sources.toml", tmp_path), tmp_path / "data", fetch_pdf=refuse)
+    response = app.test_client().get("/pdf/pub/raw/2")
+    assert response.status_code == 502 and "HTTP 403" in response.get_data(as_text=True)
+    assert not (tmp_path / "data/pub/pdf/2.pdf").exists()
 
 
 def test_outdated_db_asks_for_db_pull(tmp_path):
