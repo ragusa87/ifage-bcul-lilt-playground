@@ -58,6 +58,11 @@ pdfs-push source *args:
     raw="$({{source_config}} raw-dir dataset/sources.toml {{quote(source)}})"
     rclone copy "$data/$raw" "$({{source_config}} pdfs-target dataset/sources.toml {{quote(source)}})" --include "*.pdf" --s3-no-check-bucket --progress {{args}}
 
+# Download then OCR a source, resumable; args go to download, OCR_ARGS to `just ocr run`, e.g. `OCR_ARGS="--jobs 4" just fetch doab --retry`
+fetch source *args:
+    {{just_executable()}} {{source}} download {{args}}
+    {{just_executable()}} ocr run {{quote(source)}} ${OCR_ARGS:-}
+
 # Counts per source (documents, rejects, harvest batches, PDFs), e.g. `just stats doab`
 stats source *args:
     just {{source}} stats {{args}}
