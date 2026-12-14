@@ -81,7 +81,7 @@
 
 <section>
   <p class="kicker">2 · La solution précédente</p>
-  <h2>Preuve de concept avec un LLM généraliste</h2>
+  <h2>Concept avec un LLM généraliste</h2>
   <pre class="mermaid">
 flowchart LR
   A[PDF] --> O{"Scan ?"}
@@ -90,7 +90,7 @@ flowchart LR
   B --> C["Prompt<br/>+ texte des pages"]
   X --> C
   C --> D["LLM généraliste<br/><small>Mistral 3 chez Infomaniak</small>"]
-  D --> E["JSON<br/>titre, date, auteur"]
+  D --> E["JSON<br/>titre, date, auteur<br/>+ confiance"]
   </pre>
   <div class="cols">
     <div class="box bad">
