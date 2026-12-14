@@ -1,5 +1,3 @@
-import sqlite3
-
 import pytest
 
 import harvest
@@ -87,31 +85,6 @@ def test_reparse_reapplies_filter(conn):
     conn.execute("DELETE FROM documents")
     assert harvest.reparse(conn) == {"kept": 2, "no_pdf": 1}
     assert conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 2
-
-
-def test_old_shape_is_migrated(tmp_path):
-    path = str(tmp_path / "old.db")
-    old = sqlite3.connect(path)
-    old.executescript(
-        "CREATE TABLE raw_records (recid TEXT NOT NULL, source TEXT NOT NULL CHECK (source IN "
-        "('oai_marcxml', 'tind_files_json')), payload TEXT NOT NULL, datestamp TEXT, fetched_at TEXT NOT NULL, "
-        "PRIMARY KEY (recid, source));"
-        "CREATE TABLE rejects (recid TEXT PRIMARY KEY, reason TEXT NOT NULL, datestamp TEXT, rejected_at TEXT NOT NULL);"
-        "CREATE TABLE harvest_log (set_spec TEXT PRIMARY KEY, complete_size INTEGER, pages INTEGER NOT NULL, token TEXT,"
-        " started_at TEXT NOT NULL, finished_at TEXT);"
-        "CREATE INDEX rejects_reason ON rejects(reason);"
-        "INSERT INTO raw_records VALUES ('1', 'oai_marcxml', '<record/>', NULL, 'now');"
-        "INSERT INTO rejects VALUES ('1', 'no_pdf', NULL, 'now');"
-        "INSERT INTO harvest_log VALUES ('DNLBooks', 3, 2, NULL, 'now', 'now');"
-    )
-    old.commit()
-    old.close()
-    with pytest.raises(sourcedb.OutdatedSchema):
-        store.connect(path)
-    assert store.migrate(path) == {"raw_records": (1, 1), "rejects": (1, 1), "harvest_log": (1, 1)}
-    conn = store.connect(path)
-    assert [tuple(r) for r in conn.execute("SELECT id, source FROM raw_records")] == [("1", "marcxml")]
-    assert store.harvest_state(conn, "DNLBooks")["total"] == 3
 
 
 def test_summary_has_counts_only(conn):

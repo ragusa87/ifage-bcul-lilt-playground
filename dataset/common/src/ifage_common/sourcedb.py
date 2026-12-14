@@ -1,8 +1,7 @@
 import json
 import re
 import sqlite3
-from collections.abc import Callable, Iterable
-from dataclasses import dataclass
+from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -65,17 +64,6 @@ class OutdatedSchema(RuntimeError):
     pass
 
 
-class MigrationError(RuntimeError):
-    pass
-
-
-@dataclass(frozen=True)
-class Port:
-    table: str
-    select: str
-    applies: Callable[[set[str]], bool]
-
-
 def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
@@ -127,92 +115,11 @@ def open_db(path: str | Path, source: str, schema: str, views: Iterable[str], ch
         conn.commit()
     elif outdated := outdated_tables(conn):
         conn.close()
-        raise OutdatedSchema(f"{path}: old shape for {', '.join(outdated)}; run `just {source} migrate`")
+        raise OutdatedSchema(f"{path}: old shape for {', '.join(outdated)}; run `just db-pull {source}`")
     elif any(not columns_of(conn, t) for t in TABLES):
         create_shared(conn)
         conn.commit()
     return conn
-
-
-def snapshot_path(path: Path) -> Path:
-    candidate = path.with_name(f"{path.stem}-pre-migrate.db")
-    n = 1
-    while candidate.exists():
-        n += 1
-        candidate = path.with_name(f"{path.stem}-pre-migrate-{n}.db")
-    return candidate
-
-
-def count(conn, table: str) -> int:
-    return conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
-
-
-def migrate(
-    path: str | Path,
-    schema: str,
-    views: list[str],
-    ports: list[Port],
-    fix_documents: Callable[[sqlite3.Connection], None] = lambda conn: None,
-    snapshot: bool = True,
-) -> dict[str, tuple[int, int]]:
-    path = Path(path)
-    conn = sqlite3.connect(path, isolation_level=None, timeout=30)
-    conn.row_factory = sqlite3.Row
-    try:
-        if snapshot and outdated_tables(conn):
-            conn.execute("VACUUM INTO ?", (str(snapshot_path(path)),))
-        conn.execute("BEGIN IMMEDIATE")
-        try:
-            report = _port(conn, schema, views, ports, fix_documents)
-            conn.execute("COMMIT")
-        except BaseException:
-            conn.execute("ROLLBACK")
-            raise
-        if report:
-            conn.execute("VACUUM")
-        return report
-    finally:
-        conn.close()
-
-
-def _port(conn, schema, views, ports, fix_documents) -> dict[str, tuple[int, int]]:
-    saved = conn.execute("SELECT name, sql FROM sqlite_master WHERE type = 'view'").fetchall()
-    for row in saved:
-        conn.execute(f"DROP VIEW {row['name']}")
-    tables = [s for s in statements(schema) if s.upper().startswith("CREATE TABLE")]
-    for ddl in tables:
-        conn.execute(ddl)
-    fix_documents(conn)
-    for ddl in statements(schema):
-        if ddl not in tables:
-            conn.execute(ddl)
-    report = {}
-    for table in COLUMNS:
-        existing = set(columns_of(conn, table))
-        if not existing or tuple(columns_of(conn, table)) == COLUMNS[table]:
-            continue
-        port = next((p for p in ports if p.table == table and p.applies(existing)), None)
-        if port is None:
-            raise MigrationError(f"no port for {table} with columns {sorted(existing)}")
-        before = count(conn, table)
-        conn.execute(f"ALTER TABLE {table} RENAME TO {table}_old")
-        for index in conn.execute("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = ? "
-                                  "AND sql IS NOT NULL", (f"{table}_old",)).fetchall():
-            conn.execute(f"DROP INDEX {index['name']}")
-        conn.execute(TABLES[table])
-        conn.execute(f"INSERT INTO {table} ({', '.join(COLUMNS[table])}) {port.select}")
-        conn.execute(f"DROP TABLE {table}_old")
-        after = count(conn, table)
-        if after != before:
-            raise MigrationError(f"{table}: {before} rows before, {after} after")
-        report[table] = (before, after)
-    create_shared(conn)
-    own = {name for ddl in (PDF_DOCUMENTS, *views) for name in view_names(ddl)}
-    create_views(conn, views)
-    for row in saved:
-        if row["name"] not in own and row["sql"]:
-            conn.execute(row["sql"])
-    return report
 
 
 def upsert_raw(conn, id: str, source: str, payload: str, fetched_at: str, batch: str | None = None,

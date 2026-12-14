@@ -35,9 +35,6 @@ Every view is keyed by `record_id`, and `pdf_files` keeps each PDF's sha256. `oc
 `pdf_documents` view, so two records pointing to the same PDF are OCRed once. `label_documents` lists every downloaded
 record, and `split_metadata` exposes the sha256 so a new split keeps identical PDFs in the same group.
 
-PDFs downloaded before 2026-12-14 were named `<sha256>.pdf`. After `just doab migrate`, `just doab rename-pdfs --dry-run`
-then `just doab rename-pdfs` renames them locally and in the bucket (a server-side `rclone copyto`/`moveto`), once.
-
 ## Limits
 
 - About 2% French; the language mix is mostly English, then German, Spanish and Italian.

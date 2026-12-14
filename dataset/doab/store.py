@@ -48,17 +48,6 @@ VIEWS = [
   FROM documents d LEFT JOIN pdf_files f ON f.id = d.record_id""",
 ]
 
-PORTS = [
-    sourcedb.Port("raw_records", "SELECT record_id, 'marc_json', marc_json, shard, NULL, fetched_at FROM raw_records_old",
-                  lambda cols: "marc_json" in cols),
-    sourcedb.Port("rejects", "SELECT record_id, reason, NULL, rejected_at FROM rejects_old",
-                  lambda cols: "record_id" in cols),
-    sourcedb.Port("harvest_log", "SELECT shard, NULL, rows, kept, NULL, NULL, NULL, finished_at FROM harvest_log_old",
-                  lambda cols: "shard" in cols),
-    sourcedb.Port("pdf_files", "SELECT record_id, record_id, NULL, sha256, size, pages, NULL, error, downloaded_at "
-                               "FROM pdf_files_old", lambda cols: "id" not in cols),
-]
-
 DOCUMENT_COLUMNS = (
     "record_id", "title", "subtitle", "author_statement", "authors", "author_count", "author_role", "date_raw", "year",
     "publisher", "language", "series", "extent", "pages", "license", "commercial", "pdf_url", "harvested_at",
@@ -70,16 +59,6 @@ now = sourcedb.now
 
 def connect(path: str) -> sqlite3.Connection:
     return sourcedb.open_db(path, "doab", SCHEMA, VIEWS, check_same_thread=False)
-
-
-def fix_documents(conn) -> None:
-    columns = {row[1] for row in conn.execute("PRAGMA table_info(documents)")}
-    if columns and "author_role" not in columns:
-        conn.execute("ALTER TABLE documents ADD COLUMN author_role TEXT")
-
-
-def migrate(path: str, snapshot: bool = True) -> dict:
-    return sourcedb.migrate(path, SCHEMA, VIEWS, PORTS, fix_documents, snapshot)
 
 
 def upsert_document(conn, doc: dict, harvested_at: str) -> None:

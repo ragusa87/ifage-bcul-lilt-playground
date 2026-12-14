@@ -18,10 +18,6 @@ reparse *args:
 stats *args:
     uv run python main.py stats {{args}}
 
-# Port patrinum.db to the shared schema and rebuild pdf_links; writes patrinum-pre-migrate.db first
-migrate *args:
-    uv run python main.py migrate {{args}}
-
 test *args:
     uv run pytest {{args}}
 

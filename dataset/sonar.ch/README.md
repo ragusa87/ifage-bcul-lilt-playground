@@ -20,7 +20,6 @@ to `rejects`. A last pass fetches the swisscovery MARCXML of every document that
 | `just sonar download --per-kind 20` | PDFs into `$IFAGE_DATA_DIR/sonar.ch/pdf/<pid>.pdf` (shared engine, `--retry` for failures) |
 | `just sonar reparse` | rebuild `documents` from `raw_records` |
 | `just sonar stats` | counts, rejects, downloads, swisscovery MARC tag coverage |
-| `just sonar migrate` | port an older `sonar.db` to the shared schema (writes `sonar-pre-migrate.db` first) |
 | `just dashboard serve` → `/sources/sonar` | browse and filter the documents, view or fetch their PDFs |
 | `just db-push sonar`, `just pdfs-push sonar` | publish the DB and PDFs to the public bucket |
 

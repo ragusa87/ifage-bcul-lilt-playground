@@ -16,4 +16,4 @@ With `$IFAGE_DATA_DIR` set, rotated documents of public sources link to their or
 only. Sources marked `private` (or without the key) never get PDF links, and `/pdf/...` answers 404 for them; their
 metadata can still be browsed. For public sources with `fetch = true`, `/pdf/<source>/raw/<id>` downloads a missing PDF
 once into the raw dir (this replaces SONAR's former `just sonar serve`). A DB without `browse_documents` gets a 409
-asking for `just <source> migrate`.
+asking for `just db-pull <source>`.

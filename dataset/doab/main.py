@@ -36,10 +36,6 @@ def cmd_stats(args) -> None:
     cli.print_summary(store.stats(store.connect(args.db)), console)
 
 
-def cmd_migrate(args) -> None:
-    cli.run_migrate(args.db, "doab", store.migrate, console)
-
-
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(description="DOAB metadata harvester and PDF downloader")
     sub = root.add_subparsers(dest="command", required=True)
@@ -64,9 +60,6 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--db", default=DEFAULT_DB)
     s.set_defaults(func=cmd_stats)
 
-    m = sub.add_parser("migrate", help="port doab.db to the shared schema (writes doab-pre-migrate.db first)")
-    m.add_argument("--db", default=DEFAULT_DB)
-    m.set_defaults(func=cmd_migrate)
     return root
 
 

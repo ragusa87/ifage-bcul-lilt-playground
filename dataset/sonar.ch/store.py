@@ -60,15 +60,6 @@ VIEWS = [
   FROM documents d LEFT JOIN pdf_files f ON f.id = d.pid""",
 ]
 
-PORTS = [
-    sourcedb.Port("raw_records", "SELECT pid, source, payload, NULL, NULL, fetched_at FROM raw_records_old",
-                  lambda cols: "pid" in cols),
-    sourcedb.Port("harvest_log", "SELECT slice, query, total, kept, NULL, skipped, NULL, finished_at FROM harvest_log_old",
-                  lambda cols: "slice" in cols),
-    sourcedb.Port("pdf_files", "SELECT pid, pid, NULL, sha256, size, pages, NULL, error, downloaded_at FROM pdf_files_old",
-                  lambda cols: "pid" in cols),
-]
-
 DOCUMENT_COLUMNS = (
     "pid", "kind", "kind_label", "is_article", "title", "subtitle", "authors", "author_count",
     "language", "languages", "year", "date_raw", "publisher", "place", "series", "series_number", "extent", "pages",
@@ -83,17 +74,6 @@ now = sourcedb.now
 
 def connect(path: str) -> sqlite3.Connection:
     return sourcedb.open_db(path, "sonar", SCHEMA, VIEWS, check_same_thread=False)
-
-
-def add_missing_columns(conn: sqlite3.Connection) -> None:
-    existing = {r[1] for r in conn.execute("PRAGMA table_info(documents)")}
-    for column in DOCUMENT_COLUMNS:
-        if existing and column not in existing:
-            conn.execute(f"ALTER TABLE documents ADD COLUMN {column} TEXT")
-
-
-def migrate(path: str, snapshot: bool = True) -> dict:
-    return sourcedb.migrate(path, SCHEMA, VIEWS, PORTS, add_missing_columns, snapshot)
 
 
 def upsert_document(conn: sqlite3.Connection, doc: dict, harvested_at: str) -> None:

@@ -132,7 +132,7 @@ def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: w
             abort(404)
         if not browse.has_view(conn):
             conn.close()
-            abort(409, f"{name} has no browse_documents view; run `just {name} migrate`")
+            abort(409, f"{name} has no browse_documents view; run `just db-pull {name}`")
         return sources[name], conn
 
     @app.context_processor

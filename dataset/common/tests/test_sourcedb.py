@@ -3,16 +3,9 @@ import sqlite3
 import pytest
 
 from ifage_common import sourcedb
-from ifage_common.sourcedb import Port
 
 SCHEMA = "CREATE TABLE IF NOT EXISTS documents (pid TEXT PRIMARY KEY, title TEXT)"
 VIEWS = ["CREATE VIEW label_documents AS SELECT p.id, d.title FROM pdf_documents p JOIN documents d ON d.pid = p.record_id"]
-PORTS = [
-    Port("pdf_files", "SELECT pid, pid, NULL, sha256, size, pages, NULL, error, downloaded_at FROM pdf_files_old",
-         lambda cols: "pid" in cols),
-    Port("raw_records", "SELECT pid, source, payload, NULL, NULL, fetched_at FROM raw_records_old",
-         lambda cols: "pid" in cols),
-]
 
 
 def old_db(path):
@@ -38,7 +31,7 @@ INSERT INTO pdf_files VALUES ('1', 10, 'h1', 1, NULL, 'x'), ('2', 10, 'h1', 1, N
 
 def test_open_db_refuses_old_shape_without_touching_it(tmp_path):
     path = old_db(tmp_path / "s.db")
-    with pytest.raises(sourcedb.OutdatedSchema, match="just src migrate"):
+    with pytest.raises(sourcedb.OutdatedSchema, match="just db-pull src"):
         sourcedb.open_db(path, "src", SCHEMA, VIEWS)
     conn = sqlite3.connect(path)
     assert sourcedb.columns_of(conn, "pdf_files")[0] == "pid"
@@ -49,43 +42,6 @@ def test_open_db_creates_fresh_db(tmp_path):
     conn = sourcedb.open_db(tmp_path / "new.db", "src", SCHEMA, VIEWS)
     assert sourcedb.columns_of(conn, "pdf_files") == sourcedb.COLUMNS["pdf_files"]
     assert conn.execute("SELECT COUNT(*) FROM label_documents").fetchone()[0] == 0
-
-
-def test_migrate_ports_rows_keeps_foreign_views_and_dedups(tmp_path):
-    path = old_db(tmp_path / "s.db")
-    report = sourcedb.migrate(path, SCHEMA, VIEWS, PORTS)
-    assert report == {"pdf_files": (3, 3), "raw_records": (2, 2)}
-    assert (tmp_path / "s-pre-migrate.db").exists()
-    conn = sourcedb.open_db(path, "src", SCHEMA, VIEWS)
-    assert [r[0] for r in conn.execute("SELECT id FROM pdf_documents")] == ["1"]
-    assert conn.execute("SELECT COUNT(*) FROM label_first").fetchone()[0] == 1
-    assert conn.execute("SELECT record_id FROM pdf_files WHERE id = '3'").fetchone()[0] == "3"
-    sourcedb.upsert_raw(conn, "3", "b", "{}", "x")
-    assert sourcedb.summary(conn)["raw_records"] == {"a": 2, "b": 1}
-
-
-def test_migrate_twice_changes_nothing(tmp_path):
-    path = old_db(tmp_path / "s.db")
-    sourcedb.migrate(path, SCHEMA, VIEWS, PORTS)
-    assert sourcedb.migrate(path, SCHEMA, VIEWS, PORTS) == {}
-    assert not (tmp_path / "s-pre-migrate-2.db").exists()
-
-
-def test_migrate_rolls_back_on_failure(tmp_path):
-    path = old_db(tmp_path / "s.db")
-    broken = [PORTS[0], Port("raw_records", "SELECT pid, source, payload, NULL, NULL, fetched_at FROM raw_records_old "
-                                            "WHERE pid = '1'", lambda cols: "pid" in cols)]
-    with pytest.raises(sourcedb.MigrationError, match="raw_records: 2 rows before, 1 after"):
-        sourcedb.migrate(path, SCHEMA, VIEWS, broken, snapshot=False)
-    conn = sqlite3.connect(path)
-    assert sourcedb.columns_of(conn, "pdf_files")[0] == "pid"
-    assert conn.execute("SELECT COUNT(*) FROM label_first").fetchone()[0] == 3
-
-
-def test_migrate_without_port_fails(tmp_path):
-    path = old_db(tmp_path / "s.db")
-    with pytest.raises(sourcedb.MigrationError, match="no port for pdf_files"):
-        sourcedb.migrate(path, SCHEMA, VIEWS, PORTS[1:], snapshot=False)
 
 
 def test_bookkeeping_helpers(tmp_path):

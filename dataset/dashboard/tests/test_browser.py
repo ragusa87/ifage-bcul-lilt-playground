@@ -98,14 +98,14 @@ def test_public_pdf_is_fetched_once_and_cached(app_and_dir):
     assert client.get("/pdf/pub/raw/404").status_code == 404
 
 
-def test_unmigrated_db_asks_for_migrate(tmp_path):
+def test_outdated_db_asks_for_db_pull(tmp_path):
     import sqlite3
     sqlite3.connect(tmp_path / "old.db").execute("CREATE TABLE documents (pid TEXT)").connection.close()
     (tmp_path / "sources.toml").write_text(
         '[old]\ndb = "old.db"\ntable = "documents"\nraw_dir = "o"\nenriched_dir = "e"\nprivate = false\n')
     client = create_app(load_sources(tmp_path / "sources.toml", tmp_path), None).test_client()
     response = client.get("/sources/old")
-    assert response.status_code == 409 and "just old migrate" in response.get_data(as_text=True)
+    assert response.status_code == 409 and "just db-pull old" in response.get_data(as_text=True)
 
 
 def test_parse_filters_and_page_links():

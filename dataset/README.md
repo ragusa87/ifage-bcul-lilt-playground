@@ -14,7 +14,7 @@ Every source subproject is wired the same way, so a new one only writes its harv
 
 | Shared (`dataset/common/src/ifage_common`) | What it gives |
 | --- | --- |
-| `sourcedb` | the bookkeeping tables, identical in every DB and keyed by `id`: `raw_records`, `rejects`, `harvest_log`, `pdf_files` (`id`, `record_id`, sha256, pages, error), the `pdf_documents` view (one id per sha256), `open_db` (refuses an old shape), and `migrate` (snapshot `<db>-pre-migrate.db`, one transaction, row counts checked, views kept) |
+| `sourcedb` | the bookkeeping tables, identical in every DB and keyed by `id`: `raw_records`, `rejects`, `harvest_log`, `pdf_files` (`id`, `record_id`, sha256, pages, error), the `pdf_documents` view (one id per sha256), and `open_db` (refuses an old shape and asks for `just db-pull <source>`) |
 | `download` + `cli` | the download engine: candidates from `download_candidates`, filters, per-column caps counting earlier runs, `--retry`, `--timeout`, `--retries`, files written atomically as `<raw_dir>/<id>.pdf`, reuse of files already on disk, progress with an errors column, top errors at the end |
 | `http`, `progress` | the `Fetcher` (user agent, headers, delay, retries) and the rich progress bars (`NullProgress` for tests) |
 | `browse` | the queries behind `just dashboard serve` → `/sources/<name>` and behind `stats` |
@@ -25,9 +25,8 @@ Every source subproject is wired the same way, so a new one only writes its harv
 | `download_candidates` | `id`, `record_id`, `pdf_url`, `sort_key`, plus the columns it filters or caps on |
 | `ocr_documents`, `label_documents`, `split_metadata` | the shared OCR / export / training columns; `split_metadata` exposes `sha256` |
 | `browse_documents` | `id, kind, kind_label, title, subtitle, authors, author_count, language, year, publisher, groups (JSON), pages, pdf_url, license, pdf_status, is_article, has_marc, sort_key` |
-| `PORTS` | how its old tables map onto the shared ones, for `migrate` |
 
-Every source module has the recipes `harvest`, `download`, `stats`, `migrate` and `test` (SONAR and Patrinum also
+Every source module has the recipes `harvest`, `download`, `stats` and `test` (SONAR and Patrinum also
 `reparse`). The root `Justfile` reads `dataset/sources.toml` for `just db-push <source>`, `just db-pull <source>`,
 `just pdfs-push <source>` and `just stats <source>`.
 

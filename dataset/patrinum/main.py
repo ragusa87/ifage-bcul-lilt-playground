@@ -55,11 +55,6 @@ def cmd_stats(args) -> None:
     console.print(json.dumps(store.summary(store.connect(args.db)), indent=2))
 
 
-def cmd_migrate(args) -> None:
-    cli.run_migrate(args.db, "patrinum", store.migrate, console)
-    console.print(f"pdf links rebuilt from raw MARC: {dict(harvest.reparse(store.connect(args.db)))}")
-
-
 def parser() -> argparse.ArgumentParser:
     root = argparse.ArgumentParser(description="Patrinum (TIND) DLN monograph harvester and PDF downloader")
     sub = root.add_subparsers(dest="command", required=True)
@@ -85,9 +80,6 @@ def parser() -> argparse.ArgumentParser:
     s.add_argument("--db", default=DEFAULT_DB)
     s.set_defaults(func=cmd_stats)
 
-    m = sub.add_parser("migrate", help="port patrinum.db to the shared schema (writes patrinum-pre-migrate.db first)")
-    m.add_argument("--db", default=DEFAULT_DB)
-    m.set_defaults(func=cmd_migrate)
     return root
 
 

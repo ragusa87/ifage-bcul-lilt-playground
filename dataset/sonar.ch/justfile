@@ -17,9 +17,5 @@ reparse *args:
 stats *args:
     uv run python main.py stats {{args}}
 
-# Port sonar.db to the shared schema; writes sonar-pre-migrate.db first, e.g. `just sonar migrate --db /tmp/copy.db`
-migrate *args:
-    uv run python main.py migrate {{args}}
-
 test *args:
     uv run pytest {{args}}

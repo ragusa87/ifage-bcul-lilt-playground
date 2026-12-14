@@ -77,16 +77,6 @@ VIEWS = [
   FROM documents d""",
 ]
 
-PORTS = [
-    sourcedb.Port("raw_records", "SELECT recid, CASE source WHEN 'oai_marcxml' THEN 'marcxml' ELSE source END, payload, "
-                                 "NULL, datestamp, fetched_at FROM raw_records_old", lambda cols: "recid" in cols),
-    sourcedb.Port("rejects", "SELECT recid, reason, datestamp, rejected_at FROM rejects_old", lambda cols: "recid" in cols),
-    sourcedb.Port("harvest_log", "SELECT set_spec, NULL, complete_size, NULL, pages, NULL, started_at, finished_at "
-                                 "FROM harvest_log_old", lambda cols: "set_spec" in cols),
-    sourcedb.Port("pdf_files", "SELECT sha256, recid, file_name, sha256, size, pages, checksum_ok, error, downloaded_at "
-                               "FROM pdf_files_old", lambda cols: "recid" in cols),
-]
-
 DOCUMENT_COLUMNS = (
     "recid", "record_type", "content_type", "born_digital", "title", "subtitle", "author_statement",
     "authors", "author_count", "date_raw", "year", "year_source", "publisher", "place", "language", "isbn",
@@ -101,10 +91,6 @@ now = sourcedb.now
 
 def connect(path: str) -> sqlite3.Connection:
     return sourcedb.open_db(path, "patrinum", SCHEMA, VIEWS, check_same_thread=False)
-
-
-def migrate(path: str, snapshot: bool = True) -> dict:
-    return sourcedb.migrate(path, SCHEMA, VIEWS, PORTS, snapshot=snapshot)
 
 
 def upsert_document(conn: sqlite3.Connection, doc: dict, harvested_at: str) -> None:

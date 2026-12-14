@@ -1,5 +1,4 @@
 import json
-import sqlite3
 
 import pytest
 
@@ -111,38 +110,3 @@ def test_stats_include_marc_coverage(conn):
     stats = store.stats(conn)
     assert stats["documents"] == 1 and stats["marc_coverage"]["245$b"] == 1
 
-
-OLD = """
-CREATE TABLE documents (pid TEXT PRIMARY KEY, kind TEXT NOT NULL, kind_label TEXT NOT NULL, is_article INTEGER NOT NULL,
-  title TEXT, pdf_key TEXT NOT NULL, pdf_url TEXT NOT NULL, harvested_at TEXT NOT NULL);
-CREATE TABLE raw_records (pid TEXT NOT NULL, source TEXT NOT NULL CHECK (source IN ('sonar_json', 'swisscovery_marcxml')),
-  payload TEXT NOT NULL, fetched_at TEXT NOT NULL, PRIMARY KEY (pid, source));
-CREATE TABLE pdf_files (pid TEXT PRIMARY KEY, size INTEGER, sha256 TEXT, pages INTEGER, error TEXT, downloaded_at TEXT NOT NULL);
-CREATE TABLE harvest_log (slice TEXT PRIMARY KEY, query TEXT NOT NULL, total INTEGER NOT NULL, kept INTEGER NOT NULL,
-  skipped TEXT NOT NULL, finished_at TEXT);
-CREATE TABLE ocr_runs (source TEXT, id TEXT, status TEXT, PRIMARY KEY (source, id));
-CREATE VIEW label_documents AS SELECT pid AS id, kind_label AS kind, title FROM documents;
-CREATE VIEW label_first AS SELECT l.id FROM label_documents l;
-INSERT INTO documents VALUES ('1', 'k', 'K', 0, 't', 'f', 'u', 'x'), ('2', 'k', 'K', 0, 't', 'f', 'u', 'x');
-INSERT INTO raw_records VALUES ('1', 'sonar_json', '{}', 'x'), ('2', 'sonar_json', '{}', 'x');
-INSERT INTO pdf_files VALUES ('1', 1, 'h', 1, NULL, 'x'), ('2', 1, 'h', 1, NULL, 'x');
-INSERT INTO harvest_log VALUES ('kind=k', 'document_type=k', 2, 2, '{}', 'x');
-INSERT INTO ocr_runs VALUES ('sonar', '1', 'done'), ('sonar', '2', 'done');
-"""
-
-
-def test_migrate_ports_the_old_sonar_shape(tmp_path):
-    path = tmp_path / "sonar.db"
-    raw = sqlite3.connect(path)
-    raw.executescript(OLD)
-    raw.close()
-    with pytest.raises(sourcedb.OutdatedSchema):
-        store.connect(str(path))
-    assert store.migrate(str(path)) == {"raw_records": (2, 2), "harvest_log": (1, 1), "pdf_files": (2, 2)}
-    conn = store.connect(str(path))
-    assert set(store.DOCUMENT_COLUMNS) <= set(sourcedb.columns_of(conn, "documents"))
-    assert sourcedb.finished_batch(conn, "kind=k", 2)
-    assert conn.execute("SELECT COUNT(*) FROM label_first").fetchone()[0] == 2
-    assert conn.execute("SELECT COUNT(*) FROM ocr_runs").fetchone()[0] == 2
-    assert [r[0] for r in conn.execute("SELECT id FROM ocr_documents")] == ["1"]
-    assert store.migrate(str(path)) == {}

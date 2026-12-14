@@ -1,6 +1,5 @@
 import argparse
 import os
-from pathlib import Path
 
 from rich.console import Console
 
@@ -48,12 +47,3 @@ def print_summary(summary: dict, console: Console | None = None) -> None:
     console = console or Console()
     for key, value in summary.items():
         console.print(f"{key}: {value}")
-
-
-def run_migrate(path: str | Path, source: str, migrate, console: Console | None = None) -> None:
-    console = console or Console()
-    report = migrate(path)
-    if not report:
-        console.print(f"{path}: already up to date")
-    for table, (before, after) in report.items():
-        console.print(f"{table}: {before} rows ported, {after} after")

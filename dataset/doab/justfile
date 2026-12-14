@@ -13,13 +13,5 @@ download *args:
 stats *args:
     uv run python main.py stats {{args}}
 
-# Port doab.db to the shared schema; writes doab-pre-migrate.db first, e.g. `just doab migrate --db /tmp/copy.db`
-migrate *args:
-    uv run python main.py migrate {{args}}
-
-# One-off: rename PDFs named <sha256>.pdf to <record_id>.pdf, locally and in S3, e.g. `just doab rename-pdfs --dry-run`
-rename-pdfs *args:
-    uv run python rename_pdfs.py {{args}}
-
 test *args:
     uv run pytest {{args}}
