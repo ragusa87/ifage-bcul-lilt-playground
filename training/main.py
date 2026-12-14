@@ -5,9 +5,11 @@ from rich.console import Console
 import config
 import evaluate
 import fetch
+import run
 import train
 import weights
 from privacy import PrivacyError
+from report import print_metrics
 
 
 def parser(sources: list[str]) -> argparse.ArgumentParser:
@@ -19,19 +21,7 @@ def parser(sources: list[str]) -> argparse.ArgumentParser:
     c = sub.add_parser("db-local", help="snapshot the repo's source DB instead of pulling it (machine that built it)")
     c.add_argument("source", choices=sources)
     t = sub.add_parser("train", help="fine-tune LiLT on an export's train split, keep the best checkpoint on val")
-    t.add_argument("run")
-    t.add_argument("--source", choices=sources, required=True)
-    t.add_argument("--export", required=True)
-    t.add_argument("--init", default=config.BASE_MODEL, help="HF model id, local path, or an earlier run name")
-    t.add_argument("--epochs", type=float, default=5)
-    t.add_argument("--lr", type=float, default=5e-5)
-    t.add_argument("--batch-size", type=int, default=8)
-    t.add_argument("--grad-accum", type=int, default=1)
-    t.add_argument("--max-steps", type=int, default=-1)
-    t.add_argument("--seed", type=int, default=42)
-    t.add_argument("--workers", type=int, default=2)
-    t.add_argument("--freeze-epochs", type=float, default=0, help="train only the head first, LiLT frozen")
-    t.add_argument("--head-lr", type=float, default=1e-3)
+    run.add_train_options(t, sources)
     e = sub.add_parser("eval", help="extract fields on a split and score them against the DB labels")
     e.add_argument("run")
     e.add_argument("--source", choices=sources, required=True)
@@ -60,21 +50,13 @@ def cmd_db_local(args, sources, root, console: Console) -> int:
 
 
 def cmd_train(args, sources, root, console: Console) -> int:
-    cfg = train.TrainConfig(args.run, args.source, args.export, args.init, args.epochs, args.lr, args.batch_size,
-                            args.grad_accum, args.max_steps, seed=args.seed, workers=args.workers,
-                            freeze_epochs=args.freeze_epochs, head_lr=args.head_lr)
-    out = train.train(cfg, sources[args.source], root)
+    out = train.train(run.train_config(args), sources[args.source], root)
     console.print(f"run {args.run} saved to {out}")
     return 0
 
 
 def cmd_eval(args, sources, root, console: Console) -> int:
-    metrics = evaluate.evaluate(args.run, sources[args.source], args.export, args.split, root)
-    for subset in ("all", "pinned"):
-        for field, values in metrics[subset].items():
-            if values["labelled"]:
-                console.print(f"{subset:6} {field:6} accuracy {values['accuracy']:.3f}  precision "
-                              f"{values['precision'] or 0:.3f}  ({values['correct']}/{values['labelled']})")
+    print_metrics(console, evaluate.evaluate(args.run, sources[args.source], args.export, args.split, root))
     return 0
 
 
