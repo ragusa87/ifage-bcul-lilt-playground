@@ -4,7 +4,7 @@ import pymupdf
 import pytest
 
 from app import create_app
-from browser import page_links, parse_filters
+from browser import page_links, parse_filters, pdf_state
 from ifage_common import sourcedb
 from sources import load_sources
 
@@ -129,3 +129,33 @@ def test_parse_filters_and_page_links():
     assert (filters.year_from, filters.year_to, filters.has_marc, filters.pdf, filters.q) == (1990, None, True, None, "a")
     assert page_links(5, 10) == [1, 2, 3, 4, 5, 6, None, 9, 10]
     assert page_links(1, 3) == [1, 2, 3]
+
+
+def test_pdf_state():
+    assert pdf_state(True, True, True, "ok") is None
+    assert pdf_state(True, False, False, "error") == "local"
+    assert pdf_state(False, False, True, None) == "fetch"
+    assert pdf_state(False, False, True, "error") == "missing"
+    assert pdf_state(False, False, False, "ok") == "missing"
+
+
+def test_document_list_has_lazy_download_buttons_except_for_private(app_and_dir):
+    app, data_dir = app_and_dir
+    client = app.test_client()
+    page = client.get("/sources/pub/documents").get_data(as_text=True)
+    assert "/pdf/pub/raw/2?download=1" in page and "fetched from the publisher on first click" in page
+    private = client.get("/sources/priv/documents").get_data(as_text=True)
+    assert "/pdf/priv/" not in private and "Download" not in private
+
+
+def test_missing_file_without_fetch_gets_a_disabled_button(tmp_path):
+    make_source_db(tmp_path / "pub.db")
+    (tmp_path / "sources.toml").write_text(
+        '[pub]\ndb = "pub.db"\ntable = "documents"\nraw_dir = "pub/pdf"\nenriched_dir = "pub/e"\nprivate = false\n')
+    (tmp_path / "data/pub/pdf").mkdir(parents=True)
+    client = create_app(load_sources(tmp_path / "sources.toml", tmp_path), tmp_path / "data").test_client()
+    page = client.get("/sources/pub/documents/1").get_data(as_text=True)
+    assert '<span class="button off" title="no local file">Download</span>' in page and "/pdf/pub/raw/1" not in page
+    (tmp_path / "data/pub/pdf/1.pdf").write_bytes(make_pdf())
+    page = client.get("/sources/pub/documents/1").get_data(as_text=True)
+    assert "/pdf/pub/raw/1?download=1" in page and "button off" not in page

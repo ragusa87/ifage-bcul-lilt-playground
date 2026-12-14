@@ -136,12 +136,16 @@ def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: w
             abort(409, f"{name} has no browse_documents view; run `just db-pull {name}`")
         return sources[name], conn
 
+    def pdf_state(source: Source, doc_id: str, status: str | None = None) -> str | None:
+        on_disk = bool(data_dir and SAFE_ID.match(doc_id) and (data_dir / source.raw_dir / f"{doc_id}.pdf").exists())
+        return browser.pdf_state(on_disk, source.private or data_dir is None, source.fetch, status)
+
     @app.context_processor
     def helpers():
         current = request.args.get("source")
         return {"query_with": lambda **changes: browser.query_with(request.args.to_dict(), **changes),
                 "pct": pct, "shade": shade, "window_fields": queries.WINDOW_FIELDS, "sources": sources, "current": current if current in sources else None,
-                "fields": queries.FIELDS, "data_dir": data_dir, "page_window": page_window}
+                "fields": queries.FIELDS, "data_dir": data_dir, "page_window": page_window, "pdf_state": pdf_state}
 
     @app.route("/")
     def pipeline():

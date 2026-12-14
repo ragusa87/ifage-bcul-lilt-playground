@@ -83,6 +83,16 @@ def list_data(conn, filters: Filters, requested_page: int) -> dict:
             "pages": pages, "page_links": page_links(page, pages), "features": browse.features(conn)}
 
 
+def pdf_state(on_disk: bool, private: bool, fetch: bool, status: str | None) -> str | None:
+    if private:
+        return None
+    if on_disk:
+        return "local"
+    if fetch and status != "error":
+        return "fetch"
+    return "missing"
+
+
 def pretty(source: str, payload: str) -> str:
     if source.endswith("json"):
         try:

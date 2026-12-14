@@ -20,13 +20,13 @@
     <tr>
       <td>{{ f.id }}</td><td class="num">{{ f.pages or '' }}</td><td class="num">{{ f.size or '' }}</td>
       <td class="muted">{{ (f.sha256 or '')[:12] }}</td><td class="bad">{{ f.error or '' }}</td>
-      <td>{% if not source.private and not f.error %}<a class="button" href="{{ url_for('pdf', source=source.name, layer='raw', doc_id=f.id) }}" target="_blank">View</a><a class="button" href="{{ url_for('pdf', source=source.name, layer='raw', doc_id=f.id, download=1) }}">Download</a>{% elif source.private %}<span class="muted">private, local only</span>{% endif %}</td>
+      <td>{% if source.private %}<span class="muted">private, local only</span>{% else %}{% with doc_id=f.id, status='error' if f.error else 'ok', view=true, small=false %}{% include "_pdf_buttons.html" %}{% endwith %}{% endif %}</td>
     </tr>
     {% endfor %}
   </table>
-  {% elif not source.private and source.fetch %}
-  <p class="muted">Not downloaded yet. <a class="button" href="{{ url_for('pdf', source=source.name, layer='raw', doc_id=doc.id) }}" target="_blank">Fetch and view</a></p>
-  {% else %}<p class="muted">Not downloaded.</p>{% endif %}
+  {% else %}
+  <p class="muted">Not downloaded yet. {% with doc_id=doc.id, status=none, view=true, small=false %}{% include "_pdf_buttons.html" %}{% endwith %}</p>
+  {% endif %}
 </div>
 {% for name, payload in raw %}
 <details class="card"><summary>{{ name }}</summary><pre>{{ payload }}</pre></details>
