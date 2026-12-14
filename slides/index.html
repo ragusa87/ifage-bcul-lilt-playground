@@ -118,11 +118,10 @@ flowchart LR
     <table>
       <thead><tr><th>Modèle</th><th>Entrée</th><th>Licence</th><th>Langues</th><th>Verdict</th></tr></thead>
       <tbody>
-        <tr><td>LLM généraliste (POC)</td><td>texte</td><td>propriétaire</td><td>toutes</td><td>baseline</td></tr>
+        <tr><td>LLM généraliste (POC)</td><td>texte</td><td>propriétaire</td><td>toutes</td><td>—</td></tr>
         <tr><td>LayoutLMv3 / LayoutXLM</td><td>texte + boîtes + image</td><td>CC BY-NC-SA</td><td>en / multilingue</td><td>licence non commerciale</td></tr>
-        <tr><td>Donut</td><td>image seule</td><td>MIT</td><td>à ré-entraîner</td><td>génératif, confiance difficile</td></tr>
         <tr><td>XLM-RoBERTa</td><td>texte</td><td>MIT</td><td>fr, de, it…</td><td>repli, sans mise en page</td></tr>
-        <tr><td><b>LiLT + XLM-RoBERTa</b></td><td><b>texte + boîtes</b></td><td><b>MIT</b></td><td><b>fr, de, it…</b></td><td><b>retenu</b></td></tr>
+        <tr><td><b>LiLT (MIT) + XLM-RoBERTa (MIT)</b></td><td><b>texte + boîtes</b></td><td><b>MIT</b></td><td><b>fr, de, it…</b></td><td><b>retenu</b></td></tr>
       </tbody>
     </table>
     <p class="small muted">LiLT : petit (8-16 Go de VRAM), lit la position des mots, et produit une probabilité par mot</p>
