@@ -80,7 +80,7 @@ The formal `content_type` taxonomy covers 11 categories:
 | Partitions | 5 |
 | Revues | 1 |
 
-These values come from MARC field 336 $a. There is no formal field for more specific labels such as "rapport d'activité" or "magazine"; those appear in individual titles when present.
+These values come from MARC field 336 $a.
 
 
 ## Usage
