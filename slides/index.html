@@ -226,6 +226,28 @@ flowchart LR
 </section>
 
 <section>
+  <p class="kicker">4 · Le modèle</p>
+  <h2>LiLT + XLM-RoBERTa : avant et après fine-tuning</h2>
+  <p class="small muted">Modèle d'origine</p>
+  <pre class="mermaid">
+flowchart LR
+  I["Entrée<br/>tokens + boîtes 0-1000<br/>512 tokens"] --> M["LiLT + XLM-RoBERTa<br/>pré-entraîné"]
+  M --> O["Sortie<br/>768 nombres par token<br/>aucune étiquette"]
+  </pre>
+  <p class="small muted">Notre modèle fine-tuné</p>
+  <pre class="mermaid">
+flowchart LR
+  I["Entrée<br/>tokens + boîtes 0-1000<br/>pages 1-5 + 3 dernières"] --> M["LiLT + XLM-RoBERTa<br/>fine-tuné sur SONAR"]
+  M --> H["Tête de classification<br/>768 → 7"]
+  H --> T["Sortie<br/>7 probabilités par token<br/>O, B/I-TITRE, B/I-AUTEUR, B/I-DATE"]
+  T --> J["Assemblage<br/>JSON titre, date, auteurs<br/>+ confiance par champ"]
+  classDef new fill:#e6f4ea,stroke:#1e7b34,color:#14213d
+  class H,T,J new
+  </pre>
+  <p class="small muted">En vert : ce que nous ajoutons. Le fine-tuning ré-entraîne tout le modèle ; l'assemblage est du code, sans apprentissage</p>
+</section>
+
+<section>
   <p class="kicker">5 · Difficultés techniques</p>
   <h2>Ce qui a résisté</h2>
   <div class="cols">
