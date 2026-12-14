@@ -22,6 +22,9 @@
   .reveal .muted { color: var(--muted); }
   .reveal .small { font-size: 0.7em; }
   .reveal .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2em; text-align: left; align-items: start; }
+  .reveal .cols3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.8em; text-align: left; align-items: stretch; }
+  .reveal .cols3 .stat { margin: 0 0 0.2em; font-size: 1.2em; }
+  .reveal .group { text-align: left; margin-top: 0.6em; }
   .reveal .box { border: 2px solid #d7dde5; border-radius: 10px; padding: 0.6em 0.8em; }
   .reveal .box h3 { font-size: 0.85em; margin: 0 0 0.4em; }
   .reveal .box ul { margin: 0 0 0 1em; font-size: 0.75em; }
@@ -166,6 +169,43 @@ flowchart LR
     </div>
   </section>
   <section>
+    <p class="kicker">4 · Les données</p>
+    <h2>Split par groupes</h2>
+    <div class="cols3">
+      <div class="box">
+        <h3>Train · 80 %</h3>
+        <p class="stat">11 655</p>
+        <ul>
+          <li>Le modèle apprend ses poids sur ces documents</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Validation · 10 %</h3>
+        <p class="stat">1 414</p>
+        <ul>
+          <li>Choix des hyperparamètres et de l'arrêt</li>
+          <li>Calibration de la confiance (temperature scaling) et seuils de revue</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Test · 10 %</h3>
+        <p class="stat">1 414</p>
+        <ul>
+          <li>Mesure finale, utilisée une seule fois</li>
+          <li>Accueillera les ~200 documents vérifiés à la main</li>
+        </ul>
+      </div>
+    </div>
+    <div class="box group">
+      <h3>Un groupe ne traverse jamais deux splits</h3>
+      <ul>
+        <li>Même œuvre (titre + premier auteur normalisés)</li>
+        <li>Même mise en page de la première page (clustering HDBSCAN), affinée par institution, série et logiciel du PDF</li>
+        <li>Split aléatoire à titre de comparaison : 15 % des documents de test ont un « jumeau » dans le train</li>
+      </ul>
+    </div>
+  </section>
+  <section>
     <p class="kicker">4 · Mesures</p>
     <h2>Performances</h2>
     <table>
@@ -179,7 +219,6 @@ flowchart LR
         <tr><td>Précision sur les acceptés</td><td>—</td><td>—</td><td class="todo">à compléter</td></tr>
       </tbody>
     </table>
-    <p class="small muted">Split par groupes contre split aléatoire : 15 % des documents de test aléatoires ont un « jumeau » dans l'entraînement</p>
   </section>
 </section>
 

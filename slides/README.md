@@ -17,7 +17,8 @@ Keys: arrows to navigate (down arrow for sub-slides), `S` speaker notes, `F` ful
 | 3.1 | Le choix du modèle | Table of existing models (LLM, LayoutLMv3/LayoutXLM, Donut, XLM-R, LiLT) by input, licence, languages; LiLT chosen | done |
 | 3.2 | Le modèle d'origine | Diagram of LiLT inputs (tokens + 0-1000 boxes) and outputs (768-d vector per token, then our head: 7 BIO scores per token) | done |
 | 4.1 | Notre solution | Pipeline diagram PDF → OCR if scan → words + boxes → pages 1-5 + last 3 → 512-token windows → fine-tuned LiLT → JSON + confidence → threshold → pre-filled record or manual review; key numbers | done |
-| 4.2 | Mesures | Regex vs LLM POC vs LiLT on test: title, author, year, ECE, share accepted without review, precision on accepted | to fill after training |
+| 4.2 | Split par groupes | Role and size of train (11,655, learns the weights), val (1,414, hyperparameters, calibration, review thresholds) and test (1,414, final measure, will hold the ~200 hand-checked documents); group criteria (same work, first-page layout cluster refined by institution, series, PDF producer); 15% leakage with a random split | done |
+| 4.3 | Mesures | Regex vs LLM POC vs LiLT on test: title, author, year, ECE, share accepted without review, precision on accepted | to fill after training |
 | 5 | Difficultés techniques | Data (Patrinum NDA/API, SONAR fallback, missing dates on scans, running headers) and pipeline (OCR failures and rotation, split leakage, Swiss-only training) | done |
 
 Numbers come from [JOURNAL.md](../JOURNAL.md).
