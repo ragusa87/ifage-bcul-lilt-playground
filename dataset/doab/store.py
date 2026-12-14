@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS documents (
   author_statement TEXT,
   authors          TEXT NOT NULL,
   author_count     INTEGER NOT NULL,
+  author_role      TEXT,
   date_raw         TEXT,
   year             INTEGER,
   publisher        TEXT,
@@ -66,7 +67,7 @@ CREATE VIEW IF NOT EXISTS split_metadata AS
 """
 
 DOCUMENT_COLUMNS = (
-    "record_id", "title", "subtitle", "author_statement", "authors", "author_count", "date_raw", "year",
+    "record_id", "title", "subtitle", "author_statement", "authors", "author_count", "author_role", "date_raw", "year",
     "publisher", "language", "series", "extent", "pages", "license", "commercial", "pdf_url", "harvested_at",
 )
 
@@ -80,7 +81,14 @@ def connect(path: str) -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA)
+    migrate(conn)
     return conn
+
+
+def migrate(conn) -> None:
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(documents)")}
+    if "author_role" not in columns:
+        conn.execute("ALTER TABLE documents ADD COLUMN author_role TEXT")
 
 
 def upsert_document(conn, doc: dict, harvested_at: str) -> None:

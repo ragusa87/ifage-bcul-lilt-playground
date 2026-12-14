@@ -1,3 +1,4 @@
+import json
 import re
 
 COMMERCIAL_LICENSES = frozenset({"CC BY", "CC BY-SA"})
@@ -33,11 +34,40 @@ def is_commercial(license_type: str | None) -> bool:
     return license_type in COMMERCIAL_LICENSES
 
 
+def marc_names(marc_json: str | None) -> dict[str, list[str]]:
+    try:
+        fields = json.loads(marc_json or "{}").get("fields") or []
+    except (ValueError, AttributeError):
+        return {}
+    names: dict[str, list[str]] = {}
+    for field in fields:
+        subfields = (field.get("720") or {}).get("subfields") if isinstance(field, dict) else None
+        if not subfields:
+            continue
+        pairs = [item for sub in subfields for item in sub.items()]
+        name = (next((v for k, v in pairs if k == "a"), None) or "").strip().rstrip(",;: ")
+        role = next((v for k, v in pairs if k == "4"), None) or "aut"
+        if name and name not in names.setdefault(role, []):
+            names[role].append(name)
+    return names
+
+
+def pick_people(row: dict) -> tuple[list[str], str | None]:
+    marc = marc_names(row.get("raw_marc"))
+    candidates = (
+        (row.get("authors"), "aut"), (row.get("editors"), "edt"), (marc.get("aut"), "aut"), (marc.get("edt"), "edt"),
+    )
+    for people, role in candidates:
+        names = [natural_name(n) for n in people or [] if n and n.strip()]
+        if names:
+            return names, role
+    return [], None
+
+
 def parse_record(row: dict) -> dict | None:
     if not row.get("record_id") or not row.get("url_pdf") or not clean(row.get("title")):
         return None
-    people = row.get("authors") or row.get("editors") or []
-    authors = [natural_name(n) for n in people if n and n.strip()]
+    authors, author_role = pick_people(row)
     license_type = clean(row.get("license_type"))
     return {
         "record_id": str(row["record_id"]),
@@ -46,6 +76,7 @@ def parse_record(row: dict) -> dict | None:
         "author_statement": clean(row.get("statement_of_responsibility")),
         "authors": authors,
         "author_count": len(authors),
+        "author_role": author_role,
         "date_raw": row.get("publication_year"),
         "year": parse_year(row.get("publication_year")),
         "publisher": clean(row.get("publisher")),

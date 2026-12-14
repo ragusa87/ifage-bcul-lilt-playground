@@ -1,3 +1,5 @@
+import json
+
 import pytest
 
 import records
@@ -48,3 +50,39 @@ def test_parse_record_falls_back_to_editors():
 @pytest.mark.parametrize("missing", ["record_id", "url_pdf", "title"])
 def test_parse_record_rejects_incomplete(missing):
     assert records.parse_record(hf_row(**{missing: None})) is None
+
+
+def marc_720(*people):
+    fields = [{"720": {"ind1": "1", "ind2": " ", "subfields": [{"a": n}, {"4": r}]}} for n, r in people]
+    return json.dumps({"leader": "synthetic", "fields": [{"001": "r1"}, *fields]})
+
+
+def test_marc_names_groups_by_role_and_dedupes():
+    marc = marc_720(("Doe, Jane", "edt"), ("Doe, Jane", "oth"), ("Roe, Rick", "edt"), ("Doe, Jane", "edt"))
+    assert records.marc_names(marc) == {"edt": ["Doe, Jane", "Roe, Rick"], "oth": ["Doe, Jane"]}
+
+
+@pytest.mark.parametrize("raw", [None, "", "not json", '{"fields": null}', '["x"]'])
+def test_marc_names_tolerates_bad_input(raw):
+    assert records.marc_names(raw) == {}
+
+
+def test_marc_names_keeps_initials_periods():
+    assert records.marc_names(marc_720(("Fridlund, M.,", "aut"))) == {"aut": ["Fridlund, M."]}
+
+
+def test_parse_record_reads_marc_authors_before_editors():
+    marc = marc_720(("Roe, Rick", "edt"), ("Doe, Jane", "aut"))
+    doc = records.parse_record(hf_row(authors=None, raw_marc=marc))
+    assert (doc["authors"], doc["author_role"]) == (["Jane Doe"], "aut")
+
+
+def test_parse_record_falls_back_to_marc_editors():
+    marc = marc_720(("Roe, Rick", "edt"), ("Roe, Rick", "oth"))
+    doc = records.parse_record(hf_row(authors=None, raw_marc=marc))
+    assert (doc["authors"], doc["author_count"], doc["author_role"]) == (["Rick Roe"], 1, "edt")
+
+
+def test_parse_record_without_names():
+    doc = records.parse_record(hf_row(authors=None))
+    assert (doc["authors"], doc["author_role"]) == ([], None)
