@@ -86,3 +86,19 @@ def test_parse_record_falls_back_to_marc_editors():
 def test_parse_record_without_names():
     doc = records.parse_record(hf_row(authors=None))
     assert (doc["authors"], doc["author_role"]) == ([], None)
+
+
+def marc_008(code: str) -> str:
+    return json.dumps({"fields": [{"001": "x"}, {"008": "240222s2019    xx |||||o     ||| 0|" + code + " d"}]})
+
+
+@pytest.mark.parametrize("marc, expected", [
+    (marc_008("ita"), "ita"), (marc_008("und"), None), (marc_008("|||"), None), ("not json", None), (None, None),
+])
+def test_marc_language_reads_008(marc, expected):
+    assert records.marc_language(marc) == expected
+
+
+def test_parse_record_prefers_008_over_the_first_041():
+    assert records.parse_record(hf_row(language="fre", raw_marc=marc_008("ita")))["language"] == "ita"
+    assert records.parse_record(hf_row(language="fre", raw_marc=marc_008("mul")))["language"] == "fre"

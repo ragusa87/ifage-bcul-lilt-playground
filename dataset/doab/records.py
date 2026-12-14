@@ -4,6 +4,7 @@ import re
 COMMERCIAL_LICENSES = frozenset({"CC BY", "CC BY-SA"})
 YEAR_RE = re.compile(r"(?<!\d)(1[5-9]\d\d|20\d\d)(?!\d)")
 TRAILING = " /:;,."
+UNDETERMINED = frozenset({"und", "mul", "zxx", "mis"})
 
 
 def natural_name(name: str) -> str:
@@ -30,18 +31,30 @@ def parse_language(code: str | None) -> str | None:
     return code if code.isalpha() and len(code) == 3 else None
 
 
+def marc_fields(marc_json: str | None) -> list:
+    try:
+        fields = json.loads(marc_json or "{}").get("fields") or []
+    except (ValueError, AttributeError):
+        return []
+    return [f for f in fields if isinstance(f, dict)] if isinstance(fields, list) else []
+
+
+def marc_language(marc_json: str | None) -> str | None:
+    for field in marc_fields(marc_json):
+        if isinstance(field.get("008"), str):
+            code = parse_language(field["008"][35:38])
+            return code if code not in UNDETERMINED else None
+    return None
+
+
 def is_commercial(license_type: str | None) -> bool:
     return license_type in COMMERCIAL_LICENSES
 
 
 def marc_names(marc_json: str | None) -> dict[str, list[str]]:
-    try:
-        fields = json.loads(marc_json or "{}").get("fields") or []
-    except (ValueError, AttributeError):
-        return {}
     names: dict[str, list[str]] = {}
-    for field in fields:
-        subfields = (field.get("720") or {}).get("subfields") if isinstance(field, dict) else None
+    for field in marc_fields(marc_json):
+        subfields = (field.get("720") or {}).get("subfields")
         if not subfields:
             continue
         pairs = [item for sub in subfields for item in sub.items()]
@@ -80,7 +93,7 @@ def parse_record(row: dict) -> dict | None:
         "date_raw": row.get("publication_year"),
         "year": parse_year(row.get("publication_year")),
         "publisher": clean(row.get("publisher")),
-        "language": parse_language(row.get("language")),
+        "language": marc_language(row.get("raw_marc")) or parse_language(row.get("language")),
         "series": clean(row.get("series")),
         "extent": row.get("physical_description"),
         "pages": row.get("num_pages"),
