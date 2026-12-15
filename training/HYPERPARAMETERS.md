@@ -15,7 +15,7 @@ one NVIDIA L4).
 | `source`, `export` | Source DB and export (group split, model-input files) to train on | `sonar`, `s2` | SONAR is the largest public labelled set; `s2` is the stage 1 export, kept so `stage1` stays re-evaluable | `baseline` and `fast` use `s3`, rebuilt with one tag per catalogue value (epic B) |
 | `max_docs` | Seeded subset of the train documents (0: all) | 0 | Short runs to compare knobs | `fast` keeps 3,000 documents for a ~20-30 min run |
 | `max_eval_docs` | First N documents of val (span F1 during training) and of each document-level evaluation (0: all) | 0 | CPU smoke runs on a full export; scores on a subset are marked "(first N)" | Off for real runs: 1,414 val documents are what the runs are compared on |
-| `empty_window_ratio` | Share of all-`O` train windows kept; every window with a tag is kept, val is never sampled | 1.0 | 57.2% of `s2` train windows (78,878 of 137,884) hold no tag: they cost time and teach mostly `O` | 0.2 gives 74,782 windows, 9,348 steps per epoch instead of 17,236 (1.84x faster); `baseline` uses it |
+| `empty_window_ratio` | Share of all-`O` train windows kept; every window with a tag is kept, val is never sampled | 1.0 | 57.2% of `s2` train windows (78,878 of 137,884) hold no tag: they cost time and teach mostly `O` | 0.2 gives 74,782 windows on `s2`, 9,348 steps per epoch instead of 17,236 (1.84x faster); on `s3` (88.9% all `O`) it keeps 40,153 of 138,907 windows, 5,020 steps per epoch (3.4x faster than `s2`); `baseline` uses it |
 | `outside` | Other exports scored after training, each on its own, never pooled with the own split | none | The val set comes from the training domain and overestimates real use | `baseline` and `fast` score DOAB `d2`, never used for training |
 
 ## Optimisation
