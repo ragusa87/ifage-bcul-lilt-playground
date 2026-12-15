@@ -374,21 +374,6 @@ flowchart LR
       </ul>
     </div>
   </section>
-  <section>
-    <p class="kicker">4 · Mesures</p>
-    <h2>Performances</h2>
-    <table>
-      <thead><tr><th>Mesure (test)</th><th>Regex</th><th>LLM (POC)</th><th>LiLT fine-tuné</th></tr></thead>
-      <tbody>
-        <tr><td>Titre exact</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td></tr>
-        <tr><td>Auteur</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td></tr>
-        <tr><td>Année</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td></tr>
-        <tr><td>Erreur de calibration (ECE)</td><td>—</td><td>—</td><td class="todo">à compléter</td></tr>
-        <tr><td>Documents acceptés sans revue</td><td>—</td><td>—</td><td class="todo">à compléter</td></tr>
-        <tr><td>Précision sur les acceptés</td><td>—</td><td>—</td><td class="todo">à compléter</td></tr>
-      </tbody>
-    </table>
-  </section>
 </section>
 
 <section>
@@ -538,6 +523,59 @@ flowchart LR
     <li>Décision : arrêter à 3 époques au plus, et choisir le checkpoint sur l'exactitude par document</li>
   </ul>
   <aside class="notes">Axe horizontal : époques 1 à 5 ; trait pointillé vertical : époque 3. La perte train (moyenne sur 1 000 pas) vaut ~0,023 / 0,016 / 0,011 en fin d'époques 1 à 3 et 0,0087 à l'époque 3,8, environ 3 fois moins que la val. Elle chute à chaque début d'époque : le modèle revoit des fenêtres déjà vues. Pourquoi le F1 monte alors que l'année se dégrade : les étiquettes contiennent des copies (années de la bibliographie, en-têtes), le modèle apprend à toutes les marquer, puis l'assemblage choisit plus souvent une mauvaise année. Le checkpoint gardé était celui du meilleur F1, donc l'époque 5. Suivi avec TensorBoard en local (W&B écarté : il envoie les journaux aux États-Unis).</aside>
+</section>
+
+<section>
+  <section>
+    <p class="kicker">6 · Résultats</p>
+    <h2>Expériences et baseline</h2>
+    <table>
+      <thead><tr><th>Run</th><th>Ce qui change</th><th>Durée</th><th>Titre</th><th>Auteur</th><th>Année</th><th>Année DOAB</th></tr></thead>
+      <tbody>
+        <tr><td>Regex (baseline)</td><td>première année 1500-2099 des premières puis dernières pages</td><td>—</td><td>—</td><td>—</td><td class="todo">à compléter</td><td class="todo">à compléter</td></tr>
+        <tr><td><code>stage1</code></td><td>export <code>s2</code>, 5 époques, toutes les fenêtres</td><td>10&nbsp;h&nbsp;25</td><td>0,886</td><td>0,907</td><td>0,807</td><td class="todo">à compléter</td></tr>
+        <tr><td><code>baseline</code></td><td>étiquettes corrigées, 3 époques, 20&nbsp;% des fenêtres vides</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td></tr>
+        <tr><td><code>fast</code> · tête d'abord</td><td>tête seule, puis tout le modèle</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td></tr>
+        <tr><td><code>fast</code> · taux d'apprentissage</td><td>un seul réglage changé</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td></tr>
+        <tr><td><code>fast</code> · fenêtres vides</td><td>part de fenêtres sans étiquette</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td><td class="todo">à compléter</td></tr>
+      </tbody>
+    </table>
+    <p class="small muted">Exactitude par document sur le test SONAR (1&nbsp;414 documents) et sur DOAB, jamais vu à l'entraînement. Un réglage changé par run</p>
+    <aside class="notes">Les runs fast tournent sur un sous-ensemble, 1 époque, 20 à 30 min chacun, pour comparer des réglages avant le jury. Chaque run garde sa configuration complète et son commit dans run.json ; tableau complet dans training/EXPERIMENTS.md.</aside>
+  </section>
+  <section>
+    <p class="kicker">6 · Résultats</p>
+    <h2>Les réglages de l'entraînement</h2>
+    <div class="cols3">
+      <div class="box">
+        <h3>Durée</h3>
+        <ul>
+          <li><code>epochs</code>, <code>max_steps</code> : combien de passages sur les données</li>
+          <li><code>early_stopping_patience</code> : arrêter quand la val ne progresse plus</li>
+          <li><code>max_docs</code>, <code>empty_window_ratio</code> : sous-ensemble, part de fenêtres sans étiquette</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Optimisation</h3>
+        <ul>
+          <li><code>learning_rate</code>, <code>lr_scheduler</code>, <code>warmup_ratio</code> : taille et rythme des pas</li>
+          <li><code>batch_size</code> : fenêtres par pas</li>
+          <li><code>weight_decay</code>, <code>hidden_dropout</code> : freiner le surapprentissage</li>
+          <li><code>seed</code> : reproductibilité</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Tête et transfer learning</h3>
+        <ul>
+          <li><code>freeze_epochs</code>, <code>head_lr</code> : entraîner la tête seule d'abord</li>
+          <li><code>head</code> : linéaire ou petit MLP</li>
+          <li><code>head_activation</code>, <code>head_init</code> : activation et initialisation de la tête</li>
+        </ul>
+      </div>
+    </div>
+    <p class="small muted">Un fichier TOML par expérience (<code>training/configs/</code>). Détail, valeurs essayées et effets : <code>training/HYPERPARAMETERS.md</code> (à compléter)</p>
+    <aside class="notes">stage1 : 5 époques, taux 5e-5 avec 10 % d'échauffement puis décroissance linéaire, lots de 8, weight decay 0,01, bf16 sur le L4, seed 42. Lots et bf16 ne sont pas des leviers de vitesse : la mémoire du L4 est déjà bien utilisée. Le vrai levier : 57 % des fenêtres sont vides ; en garder 20 % divise le nombre de pas par ~1,8.</aside>
+  </section>
 </section>
 
 <section>
