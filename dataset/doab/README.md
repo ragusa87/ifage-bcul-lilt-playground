@@ -1,7 +1,7 @@
 # DOAB
 
 Open-access books from [biglam/doab-metadata-extraction](https://huggingface.co/datasets/biglam/doab-metadata-extraction)
-(8,086 records, MARC21-derived labels). Public stand-in for the Patrinum e-books.
+(8,086 records, MARC21-derived labels). Open e-books, a second public source next to SONAR.
 
 ## What is harvested
 

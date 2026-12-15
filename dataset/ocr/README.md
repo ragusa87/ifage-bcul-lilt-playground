@@ -8,14 +8,14 @@ image. Results are recorded in the source DB (`ocr_runs`, `objects`).
 `just ocr run` mounts the repo `dataset/` on `/repo/dataset` (source DBs) and `$IFAGE_DATA_DIR` on `/data`
 (PDFs). `dataset/sources.toml` paths (shared with `dataset/export` and `dataset/dashboard`):
 
-| Key | Relative to | SONAR | Patrinum |
-| --- | ----------- | ----- | -------- |
-| `db` | repo root | `dataset/sonar.ch/sonar.db` | `dataset/patrinum/patrinum.db` |
-| `raw_dir` | `$IFAGE_DATA_DIR` | `sonar.ch/pdf/<pid>.pdf` | `patrinum/pdf/<recid>-<n>.pdf` |
-| `enriched_dir` | `$IFAGE_DATA_DIR` | `sonar.ch/enriched/pdf/` | `patrinum/enriched/pdf/` |
-| `fetch` | | `true` | `false` |
+| Key | Relative to | SONAR | DOAB |
+| --- | ----------- | ----- | ---- |
+| `db` | repo root | `dataset/sonar.ch/sonar.db` | `dataset/doab/doab.db` |
+| `raw_dir` | `$IFAGE_DATA_DIR` | `sonar.ch/pdf/<pid>.pdf` | `doab/pdf/<id>.pdf` |
+| `enriched_dir` | `$IFAGE_DATA_DIR` | `sonar.ch/enriched/pdf/` | `doab/enriched/pdf/` |
+| `fetch` | | `true` | `true` |
 
-`private = true` (the default when the key is missing) also forces `--network none`. `fetch = false` marks a source
+`fetch = false` marks a source
 whose PDFs are never downloaded: a missing raw PDF fails the document instead of being downloaded, and the
 container runs with `--network none`. Every source reads its `ocr_documents` view: downloaded PDFs, one id per sha256,
 joined to their record. A new document therefore needs `just <source> download` before OCR.
@@ -25,7 +25,7 @@ joined to their record. A new document therefore needs `just <source> download` 
 Any source works without code changes: add a `[name]` entry to `dataset/sources.toml`. The source must provide a table or
 view with the four configured columns (id, PDF URL, language, kind) and keep its PDFs at
 `$IFAGE_DATA_DIR/<raw_dir>/<id>.pdf`, which the shared download engine does (see `dataset/README.md`). Set
-`fetch = false` for private sources.
+`fetch = false` for a source whose PDFs must never be downloaded by OCR.
 
 ## Usage
 
@@ -33,7 +33,7 @@ view with the four configured columns (id, PDF URL, language, kind) and keep its
 just ocr build
 just ocr run sonar --language fre --limit 20 --dry-run
 just ocr run sonar --language fre --limit 20 --jobs 2
-just ocr run patrinum --dry-run
+just ocr run doab --dry-run
 just ocr rotations sonar
 just ocr test        # host, no Docker
 just ocr test-slow   # inside the image, offline

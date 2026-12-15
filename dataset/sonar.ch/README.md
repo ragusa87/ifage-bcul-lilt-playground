@@ -1,6 +1,6 @@
 # sonar.ch
 
-Public stand-in for the Patrinum monographs: theses, books and a sample of articles from
+Main training source: theses, books and a sample of articles from
 [SONAR](https://sonar.ch), with their swisscovery MARCXML when SONAR links one.
 
 ## Harvest

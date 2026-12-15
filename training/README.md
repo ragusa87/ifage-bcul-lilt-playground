@@ -28,12 +28,12 @@ checkpoints are kept locally and never pushed).
 
 | Recipe | Does |
 | --- | --- |
-| `just training run <run> --source S --export E [train options] [--skip-pull] [--no-push]` | everything below in five steps: check privacy, `data-pull`, `train`, `eval` on val and test, `weights-push` (`run.py`) |
+| `just training run <run> --source S --export E [train options] [--skip-pull] [--no-push]` | everything below in five steps: check settings, `data-pull`, `train`, `eval` on val and test, `weights-push` (`run.py`) |
 | `just training data-pull <source> <export>` | pull the source DB, then only the export's built files; check sha256 |
 | `just training db-local <source>` | snapshot the repo DB instead (machine that built the export) |
 | `just training train <run> --source S --export E [--init X --epochs 5 --lr 5e-5 --batch-size 8 --max-steps N --freeze-epochs 1]` | fine-tune `LiltForTokenClassification` on train (`--freeze-epochs` trains the head alone first, at `--head-lr`), keep the best val token F1 checkpoint |
 | `just training eval <run> --source S --export E [--split test]` | extract fields and score them against the DB labels |
-| `just training weights-push <run>` / `weights-pull <run> [--private]` | rclone a run to / from its remote |
+| `just training weights-push <run>` / `weights-pull <run>` | rclone a run to / from `ifage_public:<bucket>/weights/<run>` |
 | `just training tensorboard` | TensorBoard on port 6006 over every run's `logs/` (scalars and hyperparameters only) |
 | `just training test` | unit tests with synthetic files and a tiny LiLT |
 
@@ -46,22 +46,12 @@ predicted name matches a labelled one in either name order, year when equal. Rep
 documents: accuracy (correct / labelled) and precision (correct / predicted). The per-document file keeps field,
 correctness and confidence only, for calibration later.
 
-## Privacy
-
-A run is private when its source is private in `dataset/sources.toml` (missing key = private) or its `--init` run is.
-Private training, evaluation, data pulls and weight transfers refuse to run unless `IFAGE_SWISS_HOST=1` is set in
-`.env`, which only the Swiss GPU host does. Private weights go to `ifage_private:weights/<run>` (encrypted), public
-ones to `ifage_public:<bucket>/weights/<run>`; the remote follows `run.json`, so a private run cannot be pushed to the
-public bucket.
-
-## Two stages
+## Steps
 
 1. Local CPU: `just export split sonar s1 --jobs 8`, `just export build sonar s1 --jobs 8`, `just export push sonar s1`,
    `just db-push sonar`.
-2. Any GPU (public data may train abroad): `just training run stage1 --source sonar --export s2`.
-3. Swiss GPU (`IFAGE_SWISS_HOST=1`): `just training weights-pull stage1`, then
-   `just training run stage2 --source patrinum --export p1 --init stage1`.
-4. Leakage check: `just export split sonar r1 --strategy random` (same input version, files reused), train and
+2. Any GPU: `just training run stage1 --source sonar --export s2`.
+3. Leakage check: `just export split sonar r1 --strategy random` (same input version, files reused), train and
    evaluate the same config on it, compare test scores with the group split.
 
 ## GPU VM
@@ -78,11 +68,6 @@ ssh -L 6006:localhost:6006 user@vm
 cd bcul-ifage && just training run stage1 --source sonar --export s2
 ```
 
-| Host | `.env` |
-| --- | --- |
-| Abroad (Google, ...) | public keys only; the script aborts if any `RCLONE_CONFIG_IFAGE_PRIVATE*` key has a value |
-| Infomaniak (Swiss) | add `IFAGE_SWISS_HOST=1` and keep the private keys |
-
 Run inside `tmux` so the run survives a dropped connection; `just training tensorboard` in a second window shows the
-curves on the laptop at http://localhost:6006 through the tunnel. Monitoring stays local: no third-party tracker,
-since logs of private runs are pushed only with their weights to the encrypted remote.
+curves on the laptop at http://localhost:6006 through the tunnel. Monitoring stays local: no third-party tracker; the
+logs are pushed with the weights.

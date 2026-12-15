@@ -15,9 +15,9 @@ just predict doc.pdf [--run stage1-e1 --threads 8 --device cpu]
    (extraction and model), `load_seconds`.
 
 Weights come from `$IFAGE_DATA_DIR/weights/<run>` (`just training weights-pull <run>`); the tokenizer is
-`nielsr/lilt-xlm-roberta-base` from the Hugging Face cache. Private runs run only where `IFAGE_SWISS_HOST=1`.
+`nielsr/lilt-xlm-roberta-base` from the Hugging Face cache.
 The code imports `training/` and `dataset/export/` rather than copying them, so predictions use exactly the
-training-time windowing. The output holds document text: never run it on private PDFs inside an agent session.
+training-time windowing. The output holds document text.
 
 ## HTTP service
 
