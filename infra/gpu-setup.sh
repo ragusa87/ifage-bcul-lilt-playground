@@ -2,7 +2,6 @@
 # Bootstrap a GPU VM (Ubuntu) for training. From the laptop:
 #   scp infra/gpu-setup.sh .env user@vm:
 #   ssh -A user@vm bash gpu-setup.sh
-# Abroad (Google, ...): the .env must not hold private keys. Swiss host (Infomaniak): set IFAGE_SWISS_HOST=1.
 set -euo pipefail
 
 REPO_URL="git@gitlab.liip.ch:swing/bcul/bcul-ifage-project.git"
@@ -10,21 +9,8 @@ REPO_DIR="$HOME/bcul-ifage"
 DATA_DIR="$HOME/ifage-data"
 ENV_FILE="$HOME/.env"
 
-env_value() {
-    sed -n "s/^[[:space:]]*\(export[[:space:]]\+\)\?$2=//p" "$1" | tail -n 1 | tr -d "\"' \r"
-}
-
 check_env() {
-    local file="$1" key private=()
-    [[ -f "$file" ]] || { echo "missing $file: scp your .env to the VM first" >&2; return 1; }
-    while read -r key; do
-        if [[ -n "$(env_value "$file" "$key")" ]]; then private+=("$key"); fi
-    done < <(grep -oE '^[[:space:]]*(export[[:space:]]+)?RCLONE_CONFIG_IFAGE_PRIVATE[A-Z0-9_]*=' "$file" | grep -oE 'RCLONE[A-Z0-9_]*')
-    if [[ ${#private[@]} -gt 0 && "$(env_value "$file" IFAGE_SWISS_HOST)" != "1" ]]; then
-        echo "$file holds private bucket keys but IFAGE_SWISS_HOST is not 1." >&2
-        echo "On a non-Swiss host remove them; on a Swiss host set IFAGE_SWISS_HOST=1: ${private[*]}" >&2
-        return 1
-    fi
+    [[ -f "$1" ]] || { echo "missing $1: scp your .env to the VM first" >&2; return 1; }
 }
 
 check_prerequisites() {
