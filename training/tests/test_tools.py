@@ -125,3 +125,18 @@ def test_snapshot_waits_for_the_checkpoint_and_refuses_to_overwrite(tmp_path):
         tools.snapshot(tmp_path, "old", 7, "old-e1")
     with pytest.raises(FileNotFoundError):
         tools.snapshot(tmp_path, "old", 8)
+
+
+def test_experiment_record_splits_own_and_outside_scores(tmp_path):
+    run = tmp_path / "weights" / "r"
+    run.mkdir(parents=True)
+    (run / "run.json").write_text(json.dumps({"source": "sonar", "export": "s3", "durations": {"train": 600},
+                                              "config": {"config": "fast", "epochs": 1}}))
+    for source, export, split, title in (("sonar", "s3", "val", 0.8), ("doab", "d2", "test", 0.6)):
+        (run / f"eval-{source}-{export}-{split}.json").write_text(json.dumps(
+            {"source": source, "export": export, "split": split, "all": {"title": {"accuracy": title}}}))
+    record = tools.experiment_record(run, core.load_config("baseline"))
+    assert record["config"] == "fast" and record["train_seconds"] == 600 and not record["curves"]
+    assert tools.field_scores(record["own"]["val"]) == {"title": 0.8, "author": None, "year": None}
+    assert [m["source"] for m in record["outside"]] == ["doab"] and record["changes"]["epochs"] == 1
+    assert tools.runs(tmp_path) == [run]
