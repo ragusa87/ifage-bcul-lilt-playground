@@ -8,6 +8,7 @@ mod common 'dataset/common/justfile'
 mod dashboard 'dataset/dashboard/justfile'
 mod training 'training/justfile'
 mod inference 'inference/justfile'
+mod portal 'portal/justfile'
 
 default:
     @just --list
@@ -73,9 +74,9 @@ predict pdf *args:
     {{just_executable()}} ocr file "$pdf" "$tmp/input.pdf" >&2
     cd inference && uv run --quiet python predict.py "$tmp/input.pdf" {{args}}
 
-# HTTP service on 127.0.0.1:8000: POST a PDF to /predict (multipart field `file`), Swagger UI at /docs, e.g. `just serve [--port 8000 --host 0.0.0.0 --run stage1-e1]`
+# One site on http://127.0.0.1:8000: dataset (/data), slides, results, model test page and API (/model), e.g. `just serve [--port 8000 --host 0.0.0.0 --run stage1-e1 --threads 4]`
 serve *args:
-    cd inference && uv run --quiet python service.py {{args}}
+    cd portal && uv run --quiet python server.py {{args}}
 
 os_cloud := env("OS_CLOUD", "PCP-RCSFMPD-dc3-a")
 gpu_flavor := "nvl4-a8-ram16-disk80-perf1"

@@ -8,7 +8,8 @@ PDF's first and last pages and extracts its **title**, **authors** and **publica
 | Where | What |
 | ----- | ---- |
 | `training/` | Graded code: fine-tuning, evaluation, benchmark, one-command run (`run.py`). See [training/README.md](training/README.md) |
-| `inference/` | Graded code: PDF → fields JSON (`just predict`) and an HTTP service (`just serve`). See [inference/README.md](inference/README.md) |
+| `inference/` | Graded code: PDF → fields JSON (`just predict`) and an HTTP service. See [inference/README.md](inference/README.md) |
+| `portal/` | `just serve`: one site on http://127.0.0.1:8000 with the dataset, label locations, slides, results and a page to try the model on a PDF. See [portal/README.md](portal/README.md) |
 | `dataset/` | Produces the training data: harvests public metadata (SONAR, DOAB), downloads and OCRs the PDFs, locates the labels, splits by group and writes one model-input Parquet file per document (words, boxes, BIO tags, no labels) plus the split in the source DB. See [dataset/README.md](dataset/README.md) |
 | `infra/` | GPU VM: create, bootstrap, delete ([infra/README.md](infra/README.md)) |
 | [JOURNAL.md](JOURNAL.md) | One entry per session: decisions, difficulties, metrics |
@@ -42,5 +43,5 @@ A GPU run's commit gets a tag `<date>-<source>-<export>`.
 ## Layout
 
 Each subproject is self-contained (its own dependencies, tests and README). Data flows one way:
-`dataset` → `training` → `inference`. Commands go through [just](https://github.com/casey/just) (`just` lists them).
+`dataset` → `training` → `inference`, and `portal` only puts them on one server. Commands go through [just](https://github.com/casey/just) (`just` lists them).
 Agents and contributors: read [AGENTS.md](AGENTS.md) first.

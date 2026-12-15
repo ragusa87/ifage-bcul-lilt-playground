@@ -22,13 +22,14 @@ general LLM.
 ## Layout
 
 Data flows one way: `dataset` → `training` → `inference`. No subproject imports from a later one, and
-artifacts move between them as files (JSONL/HF exports, weights) rather than through imports. Exception: `inference` imports the windowing of `dataset/export` and the prediction of `training` so it never duplicates them.
+artifacts move between them as files (JSONL/HF exports, weights) rather than through imports. Exception: `inference` imports the windowing of `dataset/export` and the prediction of `training` so it never duplicates them. `portal` sits after all three and only assembles them on one server; pages share `ifage_common.ui` (header, theme).
 
 | Folder       | Responsibility                                                                 |
 | ------------ | ------------------------------------------------------------------------------ |
 | `dataset/`   | Harvest metadata, download PDFs, OCR, locate labels, split, export model-input files |
 | `training/`  | Fine-tune LiLT, evaluate                                                       |
 | `inference/` | PDF → fields + confidence JSON, HTTP service                                   |
+| `portal/`    | `just serve`: one site for the dashboard, slides, results and model testing; imports the others, imported by none |
 
 ## Data
 
@@ -125,5 +126,6 @@ The jury slides are built from `JOURNAL.md`. At the end of every session, add an
 | Sync      | `db-pull` `db-push` `pdfs-push` `mount-public` (root, driven by `dataset/sources.toml`) |
 | Dataset   | `fetch` `stats` (root); per source `harvest` `download` `stats`; `ocr run`, `export locate` `split` `build` `push` |
 | Training  | `data-pull` `train` `eval` `bench` `run` `weights-push` `weights-pull` `tensorboard` |
-| Inference | `predict` `serve` (root)                                                |
+| Inference | `predict` (root)                                                        |
+| Site      | `serve` (root, `portal/`), `dashboard cache` (label stats stored in the source DB) |
 | Infra     | `gpu-up` `gpu-down` (root), `infra/gpu-setup.sh` bootstrap, TensorBoard; see `infra/README.md` |
