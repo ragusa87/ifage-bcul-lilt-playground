@@ -81,9 +81,13 @@ def gold_labels(conn: sqlite3.Connection, table: str, ids: Sequence[str]) -> dic
 
 
 def predict_document(model, path: Path, device, pad_id: int, batch_size: int = 16) -> dict:
+    return predict_pages(model, data.read_windows(path), data.read_words(path), device, pad_id, batch_size)
+
+
+def predict_pages(model, windows: list[dict], words_by_page: dict[int, list[str]], device, pad_id: int,
+                  batch_size: int = 16) -> dict:
     import torch
 
-    windows = data.read_windows(path)
     logits = []
     with torch.no_grad():
         for start in range(0, len(windows), batch_size):
@@ -93,7 +97,7 @@ def predict_document(model, path: Path, device, pad_id: int, batch_size: int = 1
             out = model(**{k: v.to(device) for k, v in batch.items()}).logits.float().cpu().numpy()
             logits += [out[i, :len(w["input_ids"])] for i, w in enumerate(chunk)]
     candidates = []
-    for page, words in data.read_words(path).items():
+    for page, words in words_by_page.items():
         on_page = [i for i, w in enumerate(windows) if w["page"] == page]
         probs = assemble.word_probs([windows[i]["word_ids"] for i in on_page], [logits[i] for i in on_page], len(words))
         candidates += assemble.spans(words, probs, page)
