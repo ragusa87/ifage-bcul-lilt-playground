@@ -1,5 +1,6 @@
 import argparse
 import json
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -8,6 +9,10 @@ import predict
 import config
 from privacy import read_private, require_swiss
 from windows import load_tokenizer
+
+
+class SetupError(RuntimeError):
+    pass
 
 
 @dataclass(frozen=True)
@@ -34,7 +39,12 @@ def load(run: str, tokenizer: str = config.BASE_MODEL, device: str | None = None
     import torch
     from transformers import LiltForTokenClassification
 
-    weights = config.run_dir(config.data_dir(), run)
+    try:
+        weights = config.run_dir(config.data_dir(), run)
+    except config.ConfigError as error:
+        raise SetupError(f"{error}; start it with `just predict` or `just serve`, which load .env") from error
+    if not (weights / "model").is_dir():
+        raise SetupError(f"no weights for {run} in {weights}; run `just training weights-pull {run}`")
     require_swiss(read_private(weights), f"running private weights {run}")
     if threads:
         torch.set_num_threads(threads)
@@ -49,7 +59,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("pdf", type=Path)
     add_model_options(p)
     args = p.parse_args(argv)
-    loaded = load(args.run, args.tokenizer, args.device, args.threads)
+    try:
+        loaded = load(args.run, args.tokenizer, args.device, args.threads)
+    except SetupError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
     print(json.dumps({**loaded(args.pdf), "load_seconds": loaded.load_seconds}, ensure_ascii=False, indent=2))
     return 0
 

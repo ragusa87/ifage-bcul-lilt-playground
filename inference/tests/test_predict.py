@@ -52,3 +52,16 @@ def test_predict_returns_fields_and_counts(tmp_path):
     result = predict.predict(pdf, model, OneTokenPerWord(), torch.device("cpu"))
     assert set(result) == {"title", "authors", "date", "year", "pages", "pages_read", "windows", "seconds"}
     assert result["pages"] == 2 and result["pages_read"] == [1, 2] and result["windows"] == 2
+
+
+def test_load_explains_missing_setup(tmp_path, monkeypatch):
+    import pytest
+
+    import cli
+
+    monkeypatch.delenv("IFAGE_DATA_DIR", raising=False)
+    with pytest.raises(cli.SetupError, match="just serve"):
+        cli.load("r")
+    monkeypatch.setenv("IFAGE_DATA_DIR", str(tmp_path))
+    with pytest.raises(cli.SetupError, match="weights-pull r"):
+        cli.load("r")

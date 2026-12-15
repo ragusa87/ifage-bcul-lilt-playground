@@ -2,6 +2,7 @@ import argparse
 import json
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 from collections.abc import Callable
@@ -11,7 +12,7 @@ from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-import main as cli
+import cli
 import predict
 
 PAGE = Path(__file__).resolve().parent / "static" / "index.html"
@@ -93,7 +94,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
     args = p.parse_args(argv)
-    loaded = cli.load(args.run, args.tokenizer, args.device, args.threads)
+    try:
+        loaded = cli.load(args.run, args.tokenizer, args.device, args.threads)
+    except cli.SetupError as error:
+        print(f"error: {error}", file=sys.stderr)
+        return 2
     uvicorn.run(create_app(loaded, run=args.run), host=args.host, port=args.port)
     return 0
 

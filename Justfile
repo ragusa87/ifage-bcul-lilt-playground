@@ -77,7 +77,7 @@ predict pdf *args:
     trap 'rm -rf "$tmp"' EXIT
     pdf=$(cd {{quote(invocation_directory())}} && realpath {{quote(pdf)}})
     {{just_executable()}} ocr file "$pdf" "$tmp/input.pdf" >&2
-    cd inference && uv run --quiet python main.py "$tmp/input.pdf" {{args}}
+    cd inference && uv run --quiet python cli.py "$tmp/input.pdf" {{args}}
 
 # HTTP service on 127.0.0.1:8000: POST a PDF to /predict (multipart field `file`), Swagger UI at /docs, e.g. `just serve [--port 8000 --host 0.0.0.0 --run stage1-e1]`
 serve *args:
