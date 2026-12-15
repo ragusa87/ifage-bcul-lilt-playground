@@ -28,7 +28,9 @@ main.with-pdf { max-width: 1320px; }
   #viewer { height: calc(100vh - 32px); }
 }
 h1 { font-size: 22px; margin: 0 0 4px; }
-.sub { color: var(--muted); margin: 0 0 24px; }
+.sub { color: var(--muted); margin: 0 0 8px; }
+.model { margin: 0 0 24px; font-size: 13px; color: var(--muted); }
+.model strong { color: var(--text); font-family: ui-monospace, monospace; }
 #drop {
   display: block; border: 2px dashed var(--line); border-radius: 10px; padding: 36px 16px; text-align: center;
   background: var(--card); cursor: pointer; transition: border-color .15s;
@@ -60,6 +62,7 @@ pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px
 <main>
   <h1>Extraction de métadonnées</h1>
   <p class="sub">Titre, auteurs et date de publication d'un PDF, avec un score de confiance par champ.</p>
+  <p class="model" id="model">Modèle : …</p>
   <div class="layout">
   <div>
   <label id="drop">
@@ -111,7 +114,7 @@ function fieldRow(label, span, extra) {
   value.className = span ? "value" : "value none";
   value.textContent = span ? span.text + (extra || "") : "non trouvé";
   row.append(name, value);
-  if (span) {
+  if (span && span.confidence !== null) {
     const conf = document.createElement("div");
     conf.className = "conf";
     const bar = document.createElement("div");
@@ -141,14 +144,14 @@ function fieldRow(label, span, extra) {
 
 function render(data, elapsed) {
   const fields = document.getElementById("fields");
-  fields.replaceChildren(fieldRow("Titre", data.title));
+  fields.replaceChildren(fieldRow("Modèle", {text: `${data.run} · ${data.device}`, confidence: null}), fieldRow("Titre", data.title));
   if (data.authors.length) data.authors.forEach((a, i) => fields.append(fieldRow(i ? "Auteur " + (i + 1) : "Auteur", a)));
   else fields.append(fieldRow("Auteur", null));
   fields.append(fieldRow("Date", data.date, data.year && data.date && data.date.text !== String(data.year) ? ` → ${data.year}` : ""));
   const ocr = data.ocr.ocr ? `OCR ${data.ocr.ocr_seconds} s` : "sans OCR";
   const items = [`${data.ocr.classification.replace("_", " ")}, ${ocr}`, `modèle ${data.seconds} s`,
     `pages lues ${data.pages_read.join(", ")} sur ${data.pages}`, `${data.windows} fenêtre${data.windows > 1 ? "s" : ""}`,
-    `total ${elapsed.toFixed(1)} s`, `${data.run} · ${data.device}`];
+    `total ${elapsed.toFixed(1)} s`];
   document.getElementById("meta").replaceChildren(...items.map(t => Object.assign(document.createElement("span"), {textContent: t})));
   document.getElementById("raw").textContent = JSON.stringify(data, null, 2);
   result.hidden = false;
@@ -174,6 +177,14 @@ async function send(file) {
     statusEl.textContent = "Erreur : " + error.message;
   }
 }
+
+function showModel(run) {
+  const el = document.getElementById("model");
+  const name = Object.assign(document.createElement("strong"), {textContent: run || "inconnu"});
+  el.replaceChildren("Modèle : ", name);
+}
+
+fetch("health").then(r => r.json()).then(h => showModel(h.run)).catch(() => showModel(null));
 
 input.addEventListener("change", () => send(input.files[0]));
 ["dragenter", "dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
