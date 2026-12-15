@@ -14,7 +14,7 @@ from rich.progress import BarColumn, MofNCompleteColumn, Progress, TextColumn, T
 
 import build
 import store
-from bio import LABELS
+from bio import LABELS, TAG_ALL
 from parquet_out import count_windows, sha256_of
 from sources import Source, source_docs
 from windows import load_tokenizer
@@ -54,7 +54,8 @@ def git_commit() -> str | None:
 
 
 def settings_of(params: dict) -> build.Settings:
-    return build.Settings(PageWindow(**params["window"]), params["tokenizer"], params["max_length"], params["stride"])
+    return build.Settings(PageWindow(**params["window"]), params["tokenizer"], params["max_length"], params["stride"],
+                          tagging=params.get("tagging", TAG_ALL))
 
 
 def cmd_build(args, sources: dict[str, Source], console: Console) -> int:
@@ -78,7 +79,8 @@ def cmd_build(args, sources: dict[str, Source], console: Console) -> int:
     docs = {d.key: d for d in source_docs(conn, source, data_dir)}
     metadata = {"source": source.name, "input_version": version, "window": params["window"],
                 "tokenizer": params["tokenizer"], "max_length": params["max_length"], "stride": params["stride"],
-                "thresholds": asdict(settings.thresholds), "labels": list(LABELS), "git_commit": git_commit()}
+                "thresholds": asdict(settings.thresholds), "labels": list(LABELS), "tagging": settings.tagging,
+                "git_commit": git_commit()}
     tasks, counts = [], {"built": 0, "reused": 0, "failed": 0}
     for row in todo:
         rel = f"{input_dir(source, version)}/{row['id']}.parquet"

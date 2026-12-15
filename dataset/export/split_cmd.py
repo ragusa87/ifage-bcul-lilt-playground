@@ -15,6 +15,8 @@ from rich.table import Table
 
 import split
 import store
+from bio import TAGGING
+from export_cmd import git_commit
 from sources import Doc, Source, best_layers, has_table, source_docs
 
 TOKENIZER = "nielsr/lilt-xlm-roberta-base"
@@ -75,9 +77,10 @@ def inspect(task: InspectTask) -> Inspection:
         return Inspection(None, None, f"{type(exc).__name__}: {exc}"[:300])
 
 
-def input_version(page_window: window.PageWindow, tokenizer: str, max_length: int, stride: int) -> str:
+def input_version(page_window: window.PageWindow, tokenizer: str, max_length: int, stride: int,
+                  tagging: str = TAGGING) -> str:
     spec = json.dumps({"window": asdict(page_window), "tokenizer": tokenizer, "max_length": max_length,
-                       "stride": stride, "format": INPUT_FORMAT}, sort_keys=True)
+                       "stride": stride, "format": INPUT_FORMAT, "tagging": tagging}, sort_keys=True)
     digest = hashlib.sha256(spec.encode()).hexdigest()[:6]
     return f"p{page_window.first}-{page_window.last}-t{max_length}-s{stride}-{digest}"
 
@@ -165,9 +168,10 @@ def cmd_split(args, sources: dict[str, Source], console: Console) -> int:
                    for i, d in docs.items()]
     version = input_version(page_window, args.tokenizer, args.max_length, args.stride)
     params = {"window": asdict(page_window), "tokenizer": args.tokenizer, "max_length": args.max_length,
-              "stride": args.stride, "format": INPUT_FORMAT, "ratios": asdict(args.ratios),
+              "stride": args.stride, "format": INPUT_FORMAT, "tagging": TAGGING, "ratios": asdict(args.ratios),
               "test_cap": args.test_cap, "min_cluster_size": args.min_cluster_size, "limit": args.limit,
-              "skipped": len(skipped), "layers": "enriched if OCR done, else raw"}
+              "skipped": len(skipped), "layers": "enriched if OCR done, else raw",
+              "git_commit": git_commit()}
     store.create_export(conn, source.name, args.name, input_version=version, strategy=args.strategy, params=params,
                         seed=args.seed, assignments=assignments)
     conn.commit()

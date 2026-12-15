@@ -32,7 +32,7 @@ in small commits with a short message and no body, and never pushes. If `.git/in
 | Epic | File | Owns | Starts | Status |
 | ---- | ---- | ---- | ------ | ------ |
 | A | removed (see journal) | `dataset/patrinum`, `dataset/sources.toml`, `dataset/ocr`, `dataset/dashboard`, `dataset/common`, `dataset/*/README.md`, `dataset/SOURCES.md`, `infra/`, `.env.example`, root `Justfile`, `AGENTS.md`, `README.md`, privacy code in `training/` and `inference/` | first, alone | done |
-| B | [B-data.md](B-data.md) | `dataset/export` | after A | todo |
+| B | [B-data.md](B-data.md) | `dataset/export` | after A | in progress |
 | C | [C-training.md](C-training.md) | `training/`, `inference/` | after A | todo |
 | E | [E-slides-docs.md](E-slides-docs.md) | `slides/`, `docs/` | after A | in progress |
 | D | [D-experiments.md](D-experiments.md) | runs on the GPU, `training/EXPERIMENTS.md`, `JOURNAL.md` | after B and C | todo |

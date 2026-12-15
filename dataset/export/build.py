@@ -5,7 +5,7 @@ from pathlib import Path
 from ifage_common.pages import Page, extract, page_count
 from ifage_common.window import PageWindow
 
-from bio import tags_for
+from bio import TAG_FIRST_BODY, select, tags_for
 from labels import Labels, Thresholds, locate
 from parquet_out import sha256_of, write_document
 from windows import load_tokenizer, windows
@@ -18,6 +18,7 @@ class Settings:
     max_length: int = 512
     stride: int = 128
     thresholds: Thresholds = Thresholds()
+    tagging: str = TAG_FIRST_BODY
 
 
 @dataclass(frozen=True)
@@ -42,7 +43,7 @@ class BuildResult:
 def page_rows(task: BuildTask, pages: list[Page], count: int, tokenizer) -> list[dict]:
     s = task.settings
     by_page = defaultdict(list)
-    for loc in locate(pages, task.labels, s.thresholds):
+    for loc in select(locate(pages, task.labels, s.thresholds), s.tagging):
         by_page[loc.page].append(loc)
     rows = []
     for page in pages:

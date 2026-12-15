@@ -1,3 +1,4 @@
+import json
 import sqlite3
 
 import pyarrow.parquet as pq
@@ -25,7 +26,7 @@ def test_best_layers_prefers_ocr_then_raw():
 
 @pytest.mark.parametrize(("remote", "expected"), [
     ("ifage_public:ifage-public", "ifage_public:ifage-public/sonar.ch/model-input/v1"),
-    ("ifage_private:", "ifage_private:sonar.ch/model-input/v1"),
+    ("other_remote:", "other_remote:sonar.ch/model-input/v1"),
 ])
 def test_remote_dir(remote, expected):
     assert export_cmd.remote_dir(Source("sonar", None, "sonar.ch/pdf", "t", remote), "v1") == expected
@@ -35,6 +36,13 @@ def test_input_version_changes_with_params():
     a = split_cmd.input_version(PageWindow(5, 3), "tok", 512, 128)
     assert a.startswith("p5-3-t512-s128-") and a == split_cmd.input_version(PageWindow(5, 3), "tok", 512, 128)
     assert a != split_cmd.input_version(PageWindow(5, 3), "other", 512, 128)
+    assert a != split_cmd.input_version(PageWindow(5, 3), "tok", 512, 128, tagging="all")
+
+
+def test_settings_of_old_exports_keep_tagging_every_match():
+    params = {"window": {"first": 5, "last": 3}, "tokenizer": "tok", "max_length": 512, "stride": 128}
+    assert export_cmd.settings_of(params).tagging == "all"
+    assert export_cmd.settings_of(params | {"tagging": "first-body"}).tagging == "first-body"
 
 
 @pytest.fixture
@@ -67,6 +75,8 @@ def test_split_records_assignments_and_pins(corpus):
     assert set(rows.values()) == {"train", "val", "test"}
     assert conn.execute("SELECT pinned FROM export_documents WHERE id = '3'").fetchone() == (1,)
     assert conn.execute("SELECT strategy, input_version FROM exports").fetchone()[1].startswith("p1-1-")
+    params = json.loads(conn.execute("SELECT params FROM exports").fetchone()[0])
+    assert params["tagging"] == "first-body" and "git_commit" in params
 
 
 def test_random_split_uses_one_group_per_document(corpus):
@@ -96,6 +106,7 @@ def test_build_writes_and_reuses_files(corpus, tokenizer_available):
     assert len(files) == 12
     table = pq.read_table(files[0]).to_pylist()
     assert [r["page"] for r in table] == [1, 3] and table[0]["tags"][:3] == ["B-TITLE", "I-TITLE", "I-TITLE"]
+    assert set(table[1]["tags"]) == {"O"}
     assert conn.execute("SELECT COUNT(*) FROM export_documents WHERE export = 's1' AND status = 'built'"
                         ).fetchone() == (12,)
     assert conn.execute("SELECT built_at IS NOT NULL FROM exports WHERE name = 's1'").fetchone() == (1,)
