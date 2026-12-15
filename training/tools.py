@@ -1,0 +1,188 @@
+"""Helpers around runs: inference timing, regex year baseline, training curves, experiments table."""
+import json
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import asdict
+from pathlib import Path
+
+import numpy as np
+import pyarrow.parquet as pq
+
+import core
+from core import Config, SourceConfig
+
+SCORED = ("title", "author", "year")
+
+
+# bench
+
+def cpu_name(cpuinfo: Path = Path("/proc/cpuinfo")) -> str:
+    lines = cpuinfo.read_text().splitlines() if cpuinfo.exists() else []
+    return next((line.split(":", 1)[1].strip() for line in lines if line.startswith("model name")), "")
+
+
+def window_count(path: Path) -> int:
+    return sum(len(w) for w in pq.read_table(path, columns=["windows"]).column("windows").to_pylist())
+
+
+def summarize_times(seconds: Sequence[float], windows: Sequence[int]) -> dict:
+    ms = np.asarray(seconds) * 1000
+    total = float(np.sum(seconds))
+    return {"documents": len(seconds), "windows": int(sum(windows)), "seconds": round(total, 3),
+            "documents_per_second": round(len(seconds) / total, 3) if total else None,
+            "windows_per_second": round(sum(windows) / total, 3) if total else None,
+            "ms_per_document": {k: round(float(f(ms)), 1) for k, f in
+                                (("mean", np.mean), ("p50", np.median), ("p95", lambda a: np.percentile(a, 95)),
+                                 ("max", np.max))},
+            "windows_per_document": round(sum(windows) / len(windows), 2)}
+
+
+def time_documents(predict: Callable[[Path], dict], paths: Sequence[Path], warmup: int = 2,
+                   clock: Callable[[], float] = time.perf_counter) -> list[float]:
+    for path in paths[:warmup]:
+        predict(path)
+    seconds = []
+    for path in paths:
+        start = clock()
+        predict(path)
+        seconds.append(clock() - start)
+    return seconds
+
+
+def bench(run: str, source: SourceConfig, export: str, split: str, root: Path, limit: int | None = None,
+          batch_size: int = 16, device_name: str | None = None, threads: int = 4) -> dict:
+    import torch
+
+    out = core.run_dir(root, run)
+    torch.set_num_threads(threads)
+    device = torch.device(device_name or ("cuda" if torch.cuda.is_available() else "cpu"))
+    start = time.perf_counter()
+    model = core.load_model(out).to(device).eval()
+    load = time.perf_counter() - start
+    paths = [f.path for f in core.load_scoring_set(source, export, (split,), root, limit)[0]]
+    seconds = time_documents(lambda p: core.predict_document(model, p, batch_size), paths)
+    result = {"run": run, "source": source.name, "export": export, "split": split, "device": str(device),
+              "device_name": torch.cuda.get_device_name(device) if device.type == "cuda" else cpu_name(),
+              "threads": torch.get_num_threads(), "batch_size": batch_size, "load_seconds": round(load, 2),
+              **summarize_times(seconds, [window_count(p) for p in paths])}
+    (out / f"bench-{source.name}-{export}-{split}-{device.type}.json").write_text(
+        json.dumps(result, indent=2, sort_keys=True))
+    return result
+
+
+# baseline
+
+def regex_year(words_by_page: dict[int, list[str]]) -> int | None:
+    """First 4-digit year 1500-2099, reading the first pages then the last pages (the export's page order)."""
+    for page in sorted(words_by_page):
+        match = core.YEAR.search(" ".join(words_by_page[page]))
+        if match:
+            return int(match.group(1))
+    return None
+
+
+def regex_fields(path: Path) -> dict:
+    return {"title": None, "authors": [], "date": None, "year": regex_year(core.read_words(path))}
+
+
+def baseline(source: SourceConfig, export: str, splits: Sequence[str], root: Path, limit: int | None = None) -> dict:
+    return core.score_export(regex_fields, "regex-year", source, export, splits, root, root / "baselines" / "regex-year",
+                             limit, fields=("year",))
+
+
+# plot
+
+def log_history(run: Path) -> list[dict]:
+    states = [run / "trainer_state.json", run / "checkpoints" / "trainer_state.json"]
+    states += sorted(run.glob("checkpoints/checkpoint-*/trainer_state.json"),
+                     key=lambda p: -int(p.parent.name.rsplit("-", 1)[1]))
+    found = next((p for p in states if p.exists()), None)
+    if not found:
+        raise FileNotFoundError(f"no trainer_state.json in {run} or its checkpoints")
+    return json.loads(found.read_text())["log_history"]
+
+
+def curves(history: Sequence[dict]) -> dict[str, list[tuple[float, float]]]:
+    keys = {"loss": "train loss", "eval_loss": "val loss", "eval_f1": "span F1", "eval_f1_title": "title",
+            "eval_f1_author": "author", "eval_f1_date": "date"}
+    return {label: [(h["epoch"], h[key]) for h in history if key in h] for key, label in keys.items()}
+
+
+def plot(run: Path) -> Path:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    lines = curves(log_history(run))
+    fig, (loss, f1) = plt.subplots(1, 2, figsize=(11, 4))
+    for axis, names, title in ((loss, ("train loss", "val loss"), "Loss"),
+                               (f1, ("span F1", "title", "author", "date"), "Val span F1")):
+        for name in names:
+            if lines[name]:
+                axis.plot(*zip(*lines[name]), label=name, marker="o" if name != "train loss" else None)
+        axis.set(title=title, xlabel="epoch")
+        axis.grid(alpha=0.3)
+        axis.legend()
+    fig.suptitle(run.name)
+    fig.tight_layout()
+    path = run / "curves.png"
+    fig.savefig(path, dpi=120)
+    plt.close(fig)
+    return path
+
+
+# experiments
+
+IGNORED = ("run", "config", "workers")
+
+
+def changes(config: dict, reference: Config) -> dict:
+    full = {**asdict(Config()), **config}
+    full["outside"] = tuple(full.get("outside") or ())
+    return {k: full[k] for k, v in asdict(reference).items() if k not in IGNORED and full.get(k) != v}
+
+
+def accuracies(metrics: dict) -> str:
+    return " / ".join("-" if metrics["all"].get(f, {}).get("accuracy") is None
+                      else f"{metrics['all'][f]['accuracy']:.3f}" for f in SCORED)
+
+
+def duration(seconds: float | None) -> str:
+    if not seconds:
+        return "-"
+    hours, minutes = divmod(round(seconds / 60), 60)
+    return f"{hours} h {minutes:02d} min" if hours else f"{minutes} min"
+
+
+def evals(folder: Path) -> list[dict]:
+    return [json.loads(p.read_text()) for p in sorted(folder.glob("eval-*.json"))]
+
+
+def experiment_row(run: Path, reference: Config) -> str:
+    meta = core.read_run(run)
+    config = meta.get("config", {})
+    source, export = meta.get("source"), meta.get("export")
+    own = {m["split"]: accuracies(m) for m in evals(run) if (m["source"], m["export"]) == (source, export)}
+    outside = [f"{m['source']}/{m['export']} {m['split']}: {accuracies(m)}" for m in evals(run)
+               if (m["source"], m["export"]) != (source, export)]
+    changed = ", ".join(f"{k}={v}" for k, v in changes(config, reference).items()) or "-"
+    seconds = meta.get("durations", {}).get("train") or meta.get("seconds")
+    return (f"| {run.name} | {config.get('config') or '-'} | {source}/{export} | {changed} | {own.get('val', '-')} "
+            f"| {own.get('test', '-')} | {'<br>'.join(outside) or '-'} | {duration(seconds)} |")
+
+
+def experiments(root: Path, reference: Config) -> str:
+    runs = sorted((p.parent for p in (root / "weights").glob("*/run.json")), key=lambda p: p.stat().st_mtime)
+    lines = ["# Experiments", "",
+             "Generated by `just training experiments` from every local `run.json` and `eval-*.json`. Scores are",
+             "document-level accuracy, title / author / year. Changes are against `configs/baseline.toml`.", "",
+             "| Run | Config | Data | Changes vs baseline | Val | Test | Outside | Train time |",
+             "| --- | --- | --- | --- | --- | --- | --- | --- |",
+             *(experiment_row(run, reference) for run in runs)]
+    baselines = evals(root / "baselines" / "regex-year")
+    if baselines:
+        lines += ["", "## Regex year baseline", "", "| Data | Split | Year accuracy |", "| --- | --- | --- |",
+                  *(f"| {m['source']}/{m['export']} | {m['split']} | {accuracies(m).split(' / ')[2]} |"
+                    for m in baselines)]
+    return "\n".join(lines) + "\n"

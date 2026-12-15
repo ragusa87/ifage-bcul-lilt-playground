@@ -4,40 +4,51 @@ default:
 test *args:
     uv run pytest {{args}}
 
-# Download a source DB and the model-input files of one export, e.g. `just training data-pull sonar s1`
+# Download a source DB and the model-input files of one export, e.g. `just training data-pull sonar s3`
 data-pull source export:
-    uv run python main.py data-pull {{source}} {{export}}
+    uv run python cli.py data-pull {{source}} {{export}}
 
 # Snapshot the repo's source DB into the training folder instead of pulling it, e.g. `just training db-local sonar`
 db-local source:
-    uv run python main.py db-local {{source}}
+    uv run python cli.py db-local {{source}}
 
-# Fine-tune LiLT on an export, e.g. `just training train stage1 --source sonar --export s1` or, from a run,
-# `just training train stage1-ft --source sonar --export s2 --init stage1`
-train run *args:
-    uv run python main.py train {{run}} {{args}}
+# Whole run from a config in configs/: download, train, evaluate (val, test, outside), upload, e.g.
+# `just training run baseline`, `just training run fast --head mlp --run fast-mlp [--skip-pull] [--no-push]`
+run config *args:
+    uv run python cli.py run {{config}} {{args}}
 
-# Score a run on an export's test (or val) split against the DB labels, e.g. `just training eval stage1 --source sonar --export s1`
+# Train only (no download, evaluation or upload), e.g. `just training train smoke --run smoke-2`
+train config *args:
+    uv run python cli.py train {{config}} {{args}}
+
+# Score a run against the DB labels, e.g. `just training eval stage1-e1 --export s2 --split val [--outside doab:d2 --limit 100]`
 eval run *args:
-    uv run python main.py eval {{run}} {{args}}
+    uv run python cli.py eval {{run}} {{args}}
 
-# Time inference per document (model-input file to fields), e.g. `just training bench stage1 --source sonar --export s2 [--limit 100 --threads 8 --device cpu]`
+# Regex year baseline scored like the model, e.g. `just training baseline sonar s3 test`
+baseline source export split *args:
+    uv run python cli.py baseline {{source}} {{export}} {{split}} {{args}}
+
+# Time inference per document (model-input file to fields), e.g. `just training bench stage1 --source sonar --export s2 [--limit 100 --threads 4 --device cpu]`
 bench run *args:
-    uv run python main.py bench {{run}} {{args}}
+    uv run python cli.py bench {{run}} {{args}}
+
+# Train/val loss and span F1 curves of a run, saved as weights/<run>/curves.png, e.g. `just training plot stage1`
+plot run:
+    uv run python cli.py plot {{run}}
+
+# Write training/EXPERIMENTS.md from every local run.json and eval file
+experiments:
+    uv run python cli.py experiments
 
 # Upload a run's weights to the public bucket, e.g. `just training weights-push stage1`
 weights-push run:
-    uv run python main.py weights-push {{run}}
+    uv run python cli.py weights-push {{run}}
 
 # Download a run's weights, e.g. `just training weights-pull stage1`
-weights-pull run *args:
-    uv run python main.py weights-pull {{run}} {{args}}
+weights-pull run:
+    uv run python cli.py weights-pull {{run}}
 
 # Live training curves of every run under $IFAGE_DATA_DIR/weights; from the laptop: ssh -L 6006:localhost:6006 <vm>
 tensorboard *args:
     uv run tensorboard --logdir "$IFAGE_DATA_DIR/weights" --port 6006 {{args}}
-
-# Whole run in five readable steps (check, download, train, evaluate, save + upload), e.g.
-# `just training run stage1 --source sonar --export s1 [--freeze-epochs 1] [--skip-pull] [--no-push]`
-run run *args:
-    uv run python run.py {{run}} {{args}}

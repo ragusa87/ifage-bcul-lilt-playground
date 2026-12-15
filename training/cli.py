@@ -1,0 +1,153 @@
+"""One sub-command per `just training` recipe."""
+import argparse
+import json
+
+from rich.console import Console
+
+import core
+import storage
+import tools
+import train
+
+SPLITS = {"train": ("train",), "val": ("val",), "test": ("test",), "all": train.SPLITS}
+
+
+def add_config_options(p: argparse.ArgumentParser) -> None:
+    p.add_argument("config", help="name of a file in training/configs (or a path to a .toml)")
+    for name, knob in core.KNOBS.items():
+        if name == "config":
+            continue
+        flag = f"--{name.replace('_', '-')}"
+        if isinstance(knob.default, tuple):
+            p.add_argument(flag, dest=name, action="append", help=knob.metadata["help"])
+        else:
+            p.add_argument(flag, dest=name, type=type(knob.default), help=knob.metadata["help"])
+
+
+def config_from(args: argparse.Namespace) -> core.Config:
+    return core.load_config(args.config, {name: getattr(args, name) for name in core.KNOBS if name != "config"})
+
+
+def parser(sources: list[str]) -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="LiLT training on per-document model-input files")
+    sub = p.add_subparsers(dest="command", required=True)
+    d = sub.add_parser("data-pull", help="download a source DB and the model-input files of one export")
+    d.add_argument("source", choices=sources)
+    d.add_argument("export")
+    c = sub.add_parser("db-local", help="snapshot the repo's source DB instead of pulling it")
+    c.add_argument("source", choices=sources)
+    t = sub.add_parser("train", help="fine-tune with a config, no download, evaluation or upload")
+    add_config_options(t)
+    r = sub.add_parser("run", help="download, train, evaluate on val, test and outside exports, upload")
+    add_config_options(r)
+    r.add_argument("--skip-pull", action="store_true", help="reuse the DB and files already downloaded")
+    r.add_argument("--no-push", action="store_true", help="keep the weights local only")
+    e = sub.add_parser("eval", help="score a run's extracted fields against the DB labels")
+    e.add_argument("run")
+    e.add_argument("--source", choices=sources, help="default: the run's training source")
+    e.add_argument("--export", help="default: the run's training export")
+    e.add_argument("--split", choices=sorted(SPLITS), default="test")
+    e.add_argument("--outside", action="append", default=[], help="also score source:export, all splits")
+    e.add_argument("--limit", type=int)
+    b = sub.add_parser("bench", help="time inference per document on a split (model-input files to fields)")
+    b.add_argument("run")
+    b.add_argument("--source", choices=sources, required=True)
+    b.add_argument("--export", required=True)
+    b.add_argument("--split", choices=("train", "val", "test"), default="test")
+    b.add_argument("--limit", type=int, default=100)
+    b.add_argument("--batch-size", type=int, default=16)
+    b.add_argument("--device", choices=("cpu", "cuda"))
+    b.add_argument("--threads", type=int, default=4)
+    a = sub.add_parser("baseline", help="regex year baseline, scored like the model")
+    a.add_argument("source", choices=sources)
+    a.add_argument("export")
+    a.add_argument("split", choices=sorted(SPLITS))
+    a.add_argument("--limit", type=int)
+    pl = sub.add_parser("plot", help="save train/val loss and span F1 curves of a run as curves.png")
+    pl.add_argument("run")
+    sub.add_parser("experiments", help="write training/EXPERIMENTS.md from every local run.json")
+    w = sub.add_parser("weights-push", help="upload a run to the public remote")
+    w.add_argument("run")
+    w = sub.add_parser("weights-pull", help="download a run")
+    w.add_argument("run")
+    return p
+
+
+def cmd_data_pull(args, sources, root, console):
+    result = storage.pull_export(sources[args.source], args.export, root)
+    if result.mismatched:
+        console.print(f"[red]{len(result.mismatched)} of {result.files} files missing or with a wrong sha256")
+        return 1
+    console.print(f"{result.files} files of {args.source}/{args.export} verified under {root}")
+
+
+def cmd_db_local(args, sources, root, console):
+    console.print(f"copied to {storage.copy_local_db(sources[args.source], root)}")
+
+
+def cmd_train(args, sources, root, console):
+    train.run(config_from(args), root, sources, console, pull=None, push=None, score=False)
+
+
+def cmd_run(args, sources, root, console):
+    train.run(config_from(args), root, sources, console, pull=None if args.skip_pull else storage.pull_export,
+              push=None if args.no_push else storage.push_weights)
+
+
+def cmd_eval(args, sources, root, console):
+    out = core.run_dir(root, args.run)
+    meta = core.read_run(out)
+    model = core.load_model(out).to("cuda" if core.torch.cuda.is_available() else "cpu")
+    targets = [(args.source or meta["source"], args.export or meta["export"], SPLITS[args.split])]
+    targets += [(*o.split(":", 1), train.SPLITS) for o in args.outside]
+    for source, export, splits in targets:
+        train.print_metrics(console, core.evaluate(model, args.run, sources[source], export, splits, root, out,
+                                                   args.limit))
+
+
+def cmd_bench(args, sources, root, console):
+    console.print_json(json.dumps(tools.bench(args.run, sources[args.source], args.export, args.split, root,
+                                              args.limit, args.batch_size, args.device, args.threads)))
+
+
+def cmd_baseline(args, sources, root, console):
+    train.print_metrics(console, tools.baseline(sources[args.source], args.export, SPLITS[args.split], root,
+                                                args.limit))
+
+
+def cmd_plot(args, sources, root, console):
+    console.print(f"saved {tools.plot(core.run_dir(root, args.run))}")
+
+
+def cmd_experiments(args, sources, root, console):
+    path = core.ROOT / "training" / "EXPERIMENTS.md"
+    path.write_text(tools.experiments(root, core.load_config("baseline")))
+    console.print(f"wrote {path}")
+
+
+def cmd_weights_push(args, sources, root, console):
+    console.print(f"pushed {args.run} to {storage.push_weights(args.run, root)}")
+
+
+def cmd_weights_pull(args, sources, root, console):
+    console.print(f"pulled {args.run} to {storage.pull_weights(args.run, root)}")
+
+
+COMMANDS = {"data-pull": cmd_data_pull, "db-local": cmd_db_local, "train": cmd_train, "run": cmd_run,
+            "eval": cmd_eval, "bench": cmd_bench, "baseline": cmd_baseline, "plot": cmd_plot,
+            "experiments": cmd_experiments, "weights-push": cmd_weights_push, "weights-pull": cmd_weights_pull}
+
+
+def main(argv: list[str] | None = None) -> int:
+    sources = core.load_sources()
+    args = parser(sorted(sources)).parse_args(argv)
+    console = Console()
+    try:
+        return COMMANDS[args.command](args, sources, core.data_dir(), console) or 0
+    except (core.ConfigError, FileNotFoundError, FileExistsError, ValueError, KeyError) as error:
+        console.print(f"[red]{error}")
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
