@@ -57,3 +57,5 @@ def test_evaluate_scores_a_model(tmp_path):
     cfg = tiny_config(tiny_model(tmp_path / "tiny"))
     metrics = core.evaluate(core.build_tagger(cfg.init, cfg), "r", SOURCE, "s1", ("test",), tmp_path, tmp_path / "o")
     assert metrics["all"]["title"]["documents"] == 1 and metrics["pinned"]["year"]["labelled"] == 1
+    core.evaluate(core.build_tagger(cfg.init, cfg), "r", SOURCE, "s1", ("val",), tmp_path, tmp_path / "o", limit=1)
+    assert (tmp_path / "o/eval-sonar-s1-val-first1.json").exists()

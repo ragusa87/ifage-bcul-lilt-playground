@@ -144,8 +144,9 @@ def changes(config: dict, reference: Config) -> dict:
 
 
 def accuracies(metrics: dict) -> str:
-    return " / ".join("-" if metrics["all"].get(f, {}).get("accuracy") is None
-                      else f"{metrics['all'][f]['accuracy']:.3f}" for f in SCORED)
+    scores = " / ".join("-" if metrics["all"].get(f, {}).get("accuracy") is None
+                        else f"{metrics['all'][f]['accuracy']:.3f}" for f in SCORED)
+    return scores + (f" (first {metrics['limit']})" if metrics.get("limit") else "")
 
 
 def duration(seconds: float | None) -> str:
@@ -156,19 +157,22 @@ def duration(seconds: float | None) -> str:
 
 
 def evals(folder: Path) -> list[dict]:
-    return [json.loads(p.read_text()) for p in sorted(folder.glob("eval-*.json"))]
+    found = [json.loads(p.read_text()) for p in folder.glob("eval-*.json")]
+    return sorted(found, key=lambda m: (not m.get("limit"), m["source"], m["export"], m["split"]))
 
 
 def experiment_row(run: Path, reference: Config) -> str:
-    meta = core.read_run(run)
-    config = meta.get("config", {})
-    source, export = meta.get("source"), meta.get("export")
-    own = {m["split"]: accuracies(m) for m in evals(run) if (m["source"], m["export"]) == (source, export)}
-    outside = [f"{m['source']}/{m['export']} {m['split']}: {accuracies(m)}" for m in evals(run)
+    meta, scores = core.read_run(run), evals(run)
+    config = meta.get("config")
+    source = meta.get("source") or next((m["source"] for m in scores), None)
+    export = meta.get("export") or next((m["export"] for m in scores), None)
+    own = {m["split"]: accuracies(m) for m in scores if (m["source"], m["export"]) == (source, export)}
+    outside = [f"{m['source']}/{m['export']} {m['split']}: {accuracies(m)}" for m in scores
                if (m["source"], m["export"]) != (source, export)]
-    changed = ", ".join(f"{k}={v}" for k, v in changes(config, reference).items()) or "-"
+    changed = ("not recorded" if config is None
+               else ", ".join(f"{k}={v}" for k, v in changes(config, reference).items()) or "-")
     seconds = meta.get("durations", {}).get("train") or meta.get("seconds")
-    return (f"| {run.name} | {config.get('config') or '-'} | {source}/{export} | {changed} | {own.get('val', '-')} "
+    return (f"| {run.name} | {(config or {}).get('config') or '-'} | {source or '-'}/{export or '-'} | {changed} | {own.get('val', '-')} "
             f"| {own.get('test', '-')} | {'<br>'.join(outside) or '-'} | {duration(seconds)} |")
 
 
@@ -183,6 +187,6 @@ def experiments(root: Path, reference: Config) -> str:
     baselines = evals(root / "baselines" / "regex-year")
     if baselines:
         lines += ["", "## Regex year baseline", "", "| Data | Split | Year accuracy |", "| --- | --- | --- |",
-                  *(f"| {m['source']}/{m['export']} | {m['split']} | {accuracies(m).split(' / ')[2]} |"
+                  *(f"| {m['source']}/{m['export']} | {m['split']} | {accuracies(m).split(' / ', 2)[2]} |"
                     for m in baselines)]
     return "\n".join(lines) + "\n"

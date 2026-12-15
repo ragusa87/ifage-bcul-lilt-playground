@@ -70,10 +70,15 @@ def test_experiments_table(tmp_path):
     old.mkdir()
     (old / "run.json").write_text(json.dumps({"private": False, "source": "sonar", "export": "s2", "seconds": 37472,
                                               "config": {"learning_rate": 5e-5, "epochs": 5}}))
+    older = tmp_path / "weights" / "stage1-e1"
+    older.mkdir()
+    (older / "run.json").write_text(json.dumps({"private": False}))
+    (older / "eval-sonar-s2-val.json").write_text(json.dumps(
+        {"source": "sonar", "export": "s2", "split": "val", "all": {"title": {"accuracy": 0.838}}}))
     tools.baseline(SOURCE, "s1", ("test",), tmp_path)
     table = tools.experiments(tmp_path, core.load_config("baseline"))
-    rows = {line.split(" | ")[0][2:]: line for line in table.splitlines() if line.startswith("| try") or
-            line.startswith("| stage1")}
+    rows = {line.split(" | ")[0][2:]: line for line in table.splitlines() if line.startswith(("| try", "| stage1"))}
+    assert "| sonar/s2 | not recorded | 0.838 / - / - |" in rows["stage1-e1"]
     assert "epochs=5" in rows["stage1"] and "empty_window_ratio=1.0" in rows["stage1"] and "10 h 25 min" in rows["stage1"]
     assert "sonar/s1" in rows["try"] and "max_steps=1" in rows["try"]
     assert "| sonar/s1 | test | 1.000 |" in table

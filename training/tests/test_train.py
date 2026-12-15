@@ -63,10 +63,11 @@ def test_bad_download_stops_before_training(tmp_path):
 def test_mlp_head_with_head_warmup_then_chained_run(tmp_path):
     make_export(tmp_path, corpus())
     cfg = tiny_config(tiny_model(tmp_path / "tiny"), run="warm", head="mlp", head_hidden=8, freeze_epochs=1,
-                      lr_scheduler="cosine", early_stopping_patience=1, max_docs=1)
+                      lr_scheduler="cosine", early_stopping_patience=1, max_docs=1, max_eval_docs=1)
     out = train.run(cfg, tmp_path, SOURCES, QUIET, None, None, score=False)
     meta = json.loads((out / "run.json").read_text())
     assert meta["config"]["freeze_epochs"] == 1 and meta["train"]["documents"] == 1 and meta["scores"] == {}
+    assert meta["val"]["documents"] == 1
     assert isinstance(core.load_model(out).head.layers[2], core.nn.GELU)
     chained = train.run(tiny_config("warm", run="next"), tmp_path, SOURCES, QUIET, None, None, score=False)
     assert json.loads((chained / "run.json").read_text())["init_run"]["run"] == "warm"

@@ -61,6 +61,7 @@ def load_split(cfg: Config, source: SourceConfig, root: Path) -> Split:
     if not train_files or not val_files:
         raise ValueError(f"export {cfg.export} has {len(train_files)} train and {len(val_files)} val files built")
     train_files = core.sample_documents(train_files, cfg.max_docs, cfg.seed)
+    val_files = val_files[:cfg.max_eval_docs or None]
     return Split(core.WindowDataset(train_files, cfg.empty_window_ratio, cfg.seed), core.WindowDataset(val_files),
                  len(train_files), len(val_files), version)
 
@@ -121,7 +122,7 @@ def evaluate(cfg: Config, model, sources: dict[str, SourceConfig], root: Path, o
     targets = [(cfg.source, cfg.export, (s,)) for s in ("val", "test")]
     targets += [(source, export, SPLITS) for source, export in cfg.outside_exports()]
     for source, export, splits in targets:
-        metrics = core.evaluate(model, cfg.run, sources[source], export, splits, root, out)
+        metrics = core.evaluate(model, cfg.run, sources[source], export, splits, root, out, cfg.max_eval_docs or None)
         print_metrics(console, metrics)
         scores[f"{source}:{export}:{metrics['split']}"] = {f: v["accuracy"] for f, v in metrics["all"].items()}
     return scores

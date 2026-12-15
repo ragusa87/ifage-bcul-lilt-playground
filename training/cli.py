@@ -98,7 +98,10 @@ def cmd_eval(args, sources, root, console):
     out = core.run_dir(root, args.run)
     meta = core.read_run(out)
     model = core.load_model(out).to("cuda" if core.torch.cuda.is_available() else "cpu")
-    targets = [(args.source or meta["source"], args.export or meta["export"], SPLITS[args.split])]
+    source, export = args.source or meta.get("source"), args.export or meta.get("export")
+    if not source or not export:
+        raise core.ConfigError(f"{args.run}/run.json names no source or export; pass --source and --export")
+    targets = [(source, export, SPLITS[args.split])]
     targets += [(*o.split(":", 1), train.SPLITS) for o in args.outside]
     for source, export, splits in targets:
         train.print_metrics(console, core.evaluate(model, args.run, sources[source], export, splits, root, out,

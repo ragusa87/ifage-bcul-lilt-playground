@@ -67,6 +67,7 @@ class Config:
     head_init: str = knob("normal", "init of new head weights: normal (std 0.02), xavier or zeros (last layer)")
     head_dropout: float = knob(0.1, "dropout before each head layer")
     max_docs: int = knob(0, "seeded subset of train documents (0: all)")
+    max_eval_docs: int = knob(0, "first documents of val (during training) and of each scored split (0: all)")
     empty_window_ratio: float = knob(1.0, "share of all-O train windows kept; every tagged window is kept")
     outside: tuple[str, ...] = knob((), "other sources scored after training, as source:export (e.g. doab:d2)")
 
@@ -569,9 +570,10 @@ def score_export(predict, name: str, source: SourceConfig, export: str, splits: 
     records = [r for doc in files for r in score_document(doc.id, doc.pinned, predict(doc.path), gold[doc.id])
                if r["field"] in fields]
     split = split_name(splits)
-    metrics = {"run": name, "source": source.name, "export": export, "split": split,
+    metrics = {"run": name, "source": source.name, "export": export, "split": split, "limit": limit,
                "all": summarize(records), "pinned": summarize([r for r in records if r["pinned"]])}
-    write_scores(out, f"eval-{source.name}-{export}-{split}", metrics, records)
+    stem = f"eval-{source.name}-{export}-{split}" + (f"-first{limit}" if limit else "")
+    write_scores(out, stem, metrics, records)
     return metrics
 
 
