@@ -122,7 +122,7 @@ flowchart LR
 
 <section>
   <section>
-    <p class="kicker">3 · Le choix du modèle</p>
+    <p class="kicker">3 · Le modèle</p>
     <h2>Modèles existants</h2>
     <table>
       <thead><tr><th>Modèle</th><th>Entrée</th><th>Licence</th><th>Langues</th><th>Verdict</th></tr></thead>
@@ -139,25 +139,130 @@ flowchart LR
       <span><b>XLM-R</b> RoBERTa sur ~100 langues</span>
       <span><b>CamemBERT</b> RoBERTa sur le français seul</span>
     </div>
-    <p class="small muted">LiLT : petit (8-16 Go de VRAM), lit la position des mots, et produit une probabilité par mot</p>
+    <p class="small muted">↓ Comment fonctionne LiLT, en 5 étapes</p>
   </section>
   <section>
-    <p class="kicker">3 · Le modèle d'origine</p>
-    <h2>LiLT : entrées et sorties</h2>
+    <p class="kicker">3 · Comment fonctionne LiLT · 1/5</p>
+    <h2>Qu'est-ce que LiLT ?</h2>
     <pre class="mermaid">
 flowchart LR
-  subgraph IN[Entrée : une fenêtre de 512 tokens]
-    T["Tokens<br/>Rapport · annuel · 2019"]
-    B["Boîtes 0-1000<br/>x0, y0, x1, y1 par mot"]
+  subgraph IN[Pour chaque token]
+    T["Le mot<br/>Rapport · annuel · 2019"]
+    B["Sa boîte sur la page<br/>x0, y0, x1, y1 en 0-1000"]
   end
-  T --> TX[Flux texte<br/>XLM-RoBERTa]
-  B --> LY[Flux mise en page]
-  TX <--> |attention croisée| LY
-  TX --> H["Sortie d'origine<br/>un vecteur de 768 nombres par token"]
+  T --> TX["Partie texte<br/>XLM-RoBERTa"]
+  B --> LY["Partie mise en page<br/>(petite)"]
+  TX <--> |"échange à chaque couche"| LY
+  TX --> H["Un vecteur par token"]
   LY --> H
-  H --> C["+ notre tête de classification<br/>7 scores par token<br/>O, B/I-TITRE, B/I-AUTEUR, B/I-DATE"]
     </pre>
-    <p class="small muted">Le modèle n'écrit pas de texte : il étiquette les mots déjà présents dans le document</p>
+    <ul class="small">
+      <li><b>L</b>anguage-<b>i</b>ndependent <b>L</b>ayout <b>T</b>ransformer (2022)</li>
+      <li>Un <b>encodeur</b> de type BERT, pas un LLM conversationnel : il lit, il n'écrit pas</li>
+      <li>Deux parties qui se parlent à chaque couche : le texte (XLM-RoBERTa, multilingue, connaît le français) et la mise en page</li>
+    </ul>
+    <aside class="notes">BERT : Google 2018. Encodeur seul : lit tout le texte d'un coup, dans les deux sens ; chaque mot voit ce qui précède et ce qui suit. Ne génère pas de texte, contrairement à GPT ou Claude, qui écrivent un token après l'autre. Pré-entraîné en devinant ~15 % de mots masqués, donc sans étiquettes, sur d'énormes volumes de texte brut. LiLT ajoute une seconde branche qui lit les boîtes ; les deux branches s'échangent leurs scores d'attention à chaque couche (12 couches chacune).</aside>
+  </section>
+  <section>
+    <p class="kicker">3 · Comment fonctionne LiLT · 2/5</p>
+    <h2>Pré-entraîné sans nous</h2>
+    <div class="cols">
+      <div class="box">
+        <h3>Partie texte : XLM-RoBERTa</h3>
+        <ul>
+          <li>Meta (Facebook AI), 2019</li>
+          <li>Texte du web (CommonCrawl) en ~100 langues</li>
+          <li>Apprend la langue en devinant des mots masqués</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Partie mise en page : LiLT</h3>
+        <ul>
+          <li>~11 millions de pages scannées (IIT-CDIP, surtout en anglais)</li>
+          <li>Apprend des indices visuels : grande ligne centrée en haut, quelle ligne appartient à quel bloc</li>
+        </ul>
+      </div>
+    </div>
+    <div class="box good group">
+      <h3>Transfer learning</h3>
+      <ul>
+        <li>La mise en page est apprise séparément de la langue : elle se transfère au français</li>
+        <li>Nous partons de ces poids, nous ne ré-entraînons pas de zéro</li>
+      </ul>
+    </div>
+    <aside class="notes">Les auteurs de LiLT ont pré-entraîné la partie mise en page avec une partie texte anglaise, puis l'ont branchée sur XLM-RoBERTa sans réentraînement : c'est le sens de « language-independent ». Le point de départ est le modèle public nielsr/lilt-xlm-roberta-base. IIT-CDIP : documents scannés de procès du tabac, 11 millions de pages.</aside>
+  </section>
+  <section>
+    <p class="kicker">3 · Comment fonctionne LiLT · 3/5</p>
+    <h2>Sa sortie : un vecteur par token</h2>
+    <p>Une description riche de <b>ce mot</b>, dans <b>ce contexte</b>, à <b>cet endroit</b> de la page</p>
+    <div class="cols3">
+      <div class="box">
+        <h3>Le mot</h3>
+        <ul><li>« Lausanne » : une ville, un nom propre</li></ul>
+      </div>
+      <div class="box">
+        <h3>Le contexte (attention)</h3>
+        <ul><li>« Université de Lausanne, 2019 » et « Histoire de Lausanne » donnent des nombres différents</li></ul>
+      </div>
+      <div class="box">
+        <h3>La position</h3>
+        <ul><li>Grande ligne centrée en haut de la page 1, ou note de bas de page en page 4</li></ul>
+      </div>
+    </div>
+    <p class="small"><code>Lausanne → [ 0.12, −0.84, …, 0.31 ]</code> : <b>960 nombres</b> = 768 (texte) + 192 (mise en page), mis bout à bout</p>
+    <p class="small muted">Pas encore de titre ni d'auteur. Valeurs illustratives</p>
+    <aside class="notes">Le vecteur, ce sont des coordonnées dans un espace à 960 dimensions : les tokens qui jouent un rôle semblable sont proches. Le modèle d'origine s'arrête là : il ne sait pas ce qu'est un titre.</aside>
+  </section>
+  <section>
+    <p class="kicker">3 · Comment fonctionne LiLT · 4/5</p>
+    <h2>Ce que nous ajoutons</h2>
+    <pre class="mermaid">
+flowchart LR
+  I["Entrée<br/>tokens + boîtes 0-1000<br/>pages 1-5 + 3 dernières"] --> M["LiLT + XLM-RoBERTa<br/>fine-tuné sur SONAR"]
+  M --> H["Tête de classification<br/>960 → 7"]
+  H --> T["<b>7 probabilités par token</b><br/><code>Rapport → B-TITRE 0.97</code><br/><code>annuel&nbsp; → I-TITRE 0.95</code><br/><code>2019&nbsp;&nbsp;&nbsp; → B-DATE&nbsp; 0.91</code>"]
+  T --> J["Assemblage<br/>JSON titre, date, auteurs<br/>+ confiance par champ"]
+  classDef new fill:#e6f4ea,stroke:#1e7b34,color:#14213d
+  class H,T,J new
+    </pre>
+    <div class="legend">
+      <span><b>O</b> autre mot</span>
+      <span><b>B-</b> début d'un champ</span>
+      <span><b>I-</b> suite du même champ</span>
+      <span><b>TITRE</b> titre et sous-titre</span>
+      <span><b>AUTEUR</b> nom d'auteur</span>
+      <span><b>DATE</b> date de publication</span>
+    </div>
+    <ul class="small">
+      <li>La tête : une seule couche linéaire, 960 → 7 étiquettes (6&nbsp;727 paramètres)</li>
+      <li>Le fine-tuning entraîne la tête et ajuste tout le modèle : 284,2&nbsp;M de paramètres</li>
+      <li>La probabilité (softmax) des étiquettes donne la confiance de chaque champ</li>
+    </ul>
+    <p class="small muted">En vert : nos ajouts ; l'assemblage est du code. Valeurs illustratives</p>
+    <aside class="notes">Les 7 étiquettes : O, B-TITRE, I-TITRE, B-AUTEUR, I-AUTEUR, B-DATE, I-DATE. Un mot coupé en plusieurs sous-tokens porte son étiquette sur le premier seulement. Paramètres : 192,0 M d'embeddings de mots (vocabulaire de 250 000 tokens), 86,0 M pour les couches texte, 6,1 M pour la mise en page. Entraîner la tête seule ne suffit pas : l'encodeur doit s'adapter à la tâche.</aside>
+  </section>
+  <section>
+    <p class="kicker">3 · Comment fonctionne LiLT · 5/5</p>
+    <h2>Pourquoi ce modèle pour nous</h2>
+    <div class="cols">
+      <div class="box good">
+        <h3>La mise en page compte</h3>
+        <ul><li>Un titre se reconnaît à sa place et à sa taille. Le LLM, sans mise en page, confondait date d'événement et date de publication</li></ul>
+      </div>
+      <div class="box good">
+        <h3>Multilingue et MIT</h3>
+        <ul><li>Français, allemand, italien. LayoutLMv3 : anglais seulement, licence non commerciale (CC BY-NC-SA)</li></ul>
+      </div>
+      <div class="box good">
+        <h3>Texte + boîtes, sans image</h3>
+        <ul><li>Plus léger et plus rapide, tourne en local : 1,75&nbsp;s par document avec OpenVINO sur le GPU intégré d'un portable</li></ul>
+      </div>
+      <div class="box good">
+        <h3>Une vraie probabilité par token</h3>
+        <ul><li>Base d'une confiance mesurable ; la calibrer pour un seuil de revue reste à faire</li></ul>
+      </div>
+    </div>
   </section>
 </section>
 
@@ -238,79 +343,6 @@ flowchart LR
       </tbody>
     </table>
   </section>
-</section>
-
-<section>
-  <p class="kicker">4 · Le modèle</p>
-  <h2>Deux briques : XLM-RoBERTa + LiLT</h2>
-  <div class="cols">
-    <div class="box">
-      <h3>Un modèle « de type BERT »</h3>
-      <ul>
-        <li>BERT : publié par Google en 2018. « De type BERT » : construit et entraîné de la même façon</li>
-        <li><b>Encodeur seul</b> : lit tout le texte d'un coup, dans les deux sens ; chaque mot voit ce qui précède et ce qui suit</li>
-        <li>Ne génère pas de texte, contrairement à GPT ou Claude (des décodeurs qui écrivent un token après l'autre)</li>
-        <li><b>Pré-entraîné à remplir des trous</b> : ~15 % des mots masqués, à deviner. Sans étiquettes, donc sur d'énormes volumes de texte brut</li>
-        <li><b>Sortie</b> : un vecteur par token, puis une petite tête fine-tunée pour une tâche (ici : étiqueter chaque mot)</li>
-      </ul>
-    </div>
-    <div>
-      <div class="box">
-        <h3>XLM-RoBERTa : le texte</h3>
-        <ul>
-          <li>Modèle de type BERT multilingue, entraîné sur ~100 langues en masquant des mots</li>
-          <li>Lit le texte seulement</li>
-        </ul>
-      </div>
-      <div class="box good stack">
-        <h3>LiLT : la mise en page</h3>
-        <ul>
-          <li>Une seconde petite branche lit la position de chaque token sur la page (sa boîte)</li>
-          <li>Elle la mélange à la compréhension du texte de XLM-R</li>
-          <li>Le modèle sait qu'un token est grand, centré, en haut de la page 1</li>
-        </ul>
-      </div>
-    </div>
-  </div>
-</section>
-<section>
-  <p class="kicker">4 · Le modèle</p>
-  <h2>LiLT + XLM-RoBERTa : avant et après fine-tuning</h2>
-  <p class="small muted">Modèle d'origine</p>
-  <pre class="mermaid">
-flowchart LR
-  I["Entrée<br/>tokens + boîtes 0-1000<br/>512 tokens"] --> M["LiLT + XLM-RoBERTa<br/>pré-entraîné"]
-  M --> O["<b>Sortie : 768 nombres par token, aucune étiquette</b><br/><code>Rapport → [ 0.12, −0.84, …, 0.31 ]</code><br/><code>annuel&nbsp; → [−0.05,  0.47, …, 0.90 ]</code><br/><code>2019&nbsp;&nbsp;&nbsp; → [ 0.66,  0.02, …, −0.18]</code>"]
-  </pre>
-  <p class="small muted">Notre modèle fine-tuné</p>
-  <pre class="mermaid">
-flowchart LR
-  I["Entrée<br/>tokens + boîtes 0-1000<br/>pages 1-5 + 3 dernières"] --> M["LiLT + XLM-RoBERTa<br/>fine-tuné sur SONAR"]
-  M --> H["Tête de classification<br/>768 → 7"]
-  H --> T["<b>Sortie : 7 probabilités par token</b><br/><code>Rapport → B-TITRE 0.97</code><br/><code>annuel&nbsp; → I-TITRE 0.95</code><br/><code>2019&nbsp;&nbsp;&nbsp; → B-DATE&nbsp; 0.91</code>"]
-  T --> J["Assemblage<br/>JSON titre, date, auteurs<br/>+ confiance par champ"]
-  classDef new fill:#e6f4ea,stroke:#1e7b34,color:#14213d
-  class H,T,J new
-  </pre>
-  <div class="legend">
-    <span>Les 7 étiquettes :</span>
-    <span><b>O</b></span>
-    <span><b>B-TITRE</b></span>
-    <span><b>I-TITRE</b></span>
-    <span><b>B-AUTEUR</b></span>
-    <span><b>I-AUTEUR</b></span>
-    <span><b>B-DATE</b></span>
-    <span><b>I-DATE</b></span>
-  </div>
-  <div class="legend">
-    <span><b>B-</b> début d'un champ (Begin)</span>
-    <span><b>I-</b> suite du même champ (Inside)</span>
-    <span><b>O</b> autre mot</span>
-    <span><b>TITRE</b> titre et sous-titre</span>
-    <span><b>AUTEUR</b> nom d'auteur</span>
-    <span><b>DATE</b> date de publication</span>
-  </div>
-  <p class="small muted">En vert : nos ajouts. Le fine-tuning ré-entraîne tout le modèle ; l'assemblage est du code. Valeurs illustratives</p>
 </section>
 
 <section>
