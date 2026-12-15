@@ -22,35 +22,70 @@ windows, no document labels), `just export push` uploads them, and `just db-push
 split. The GPU host never opens a PDF or runs the tokenizer: it downloads the DB and those files, feeds the model
 `input_ids`, `bbox` and `labels` only, and reads the DB labels (`label_documents`) only in `eval`.
 
+## Code
+
+| File | Holds |
+| --- | --- |
+| `train.py` | the pipeline, top to bottom like a notebook: config → data → model → trainer → train → evaluate → save |
+| `core.py` | shared pieces: `Config` (every knob, documented), data (export files, windows, label-leak guard, empty-window sampling, collate), model (`LiltTagger`: `LiltModel` + linear or MLP head), prediction (spans to fields), scoring |
+| `storage.py` | rclone: source DBs and model-input files down, weights up and down |
+| `tools.py` | `bench`, regex year `baseline`, `plot`, `experiments` |
+| `cli.py` | one sub-command per recipe |
+| `configs/*.toml` | one file per experiment; every knob is explained in [HYPERPARAMETERS.md](HYPERPARAMETERS.md) |
+
+`inference/` imports `core` for model loading and prediction, so a PDF goes through exactly the code that scored the runs.
+
 Everything lives under `$IFAGE_DATA_DIR`: `training/<source>.db` (pulled DB), `<source dir>/model-input/<version>/`
-(document files), `weights/<run>/` (`model/`, `run.json`, `eval-*.json`, `eval-*-documents.parquet`, TensorBoard `logs/`;
-checkpoints are kept locally and never pushed).
+(document files), `weights/<run>/` (`model/`, `run.json`, `trainer_state.json`, `eval-<source>-<export>-<split>.json`
+and `-documents.csv`, TensorBoard `logs/`, `curves.png`; checkpoints are kept locally and never pushed),
+`baselines/regex-year/` (baseline scores).
+
+## Configs
+
+| Config | Use |
+| --- | --- |
+| `smoke` | CPU check of the whole pipeline on the `smoke` export, 4 steps, head warm-up; scores mean nothing |
+| `baseline` | stage 1 settings on SONAR `s3`, 3 epochs, 20% of the all-`O` windows, DOAB `d2` scored as outside data |
+| `fast` | `baseline` on 3,000 train documents for 1 epoch, ~20-30 min on the L4: copy it, change one knob, compare |
+
+A run is named after its config unless `--run` is given; any knob can be overridden on the command line
+(`--learning-rate 3e-5`, `--head mlp`, `--outside doab:d2`). An existing run is never overwritten.
+
+## Recipes
 
 | Recipe | Does |
 | --- | --- |
-| `just training run <run> --source S --export E [train options] [--skip-pull] [--no-push]` | everything below in five steps: check settings, `data-pull`, `train`, `eval` on val and test, `weights-push` (`run.py`) |
+| `just training run <config> [--run NAME] [--knob value ...] [--skip-pull] [--no-push]` | the whole pipeline: pull the DB and files (own and outside exports), train, evaluate on val, test and each outside export, write `run.json`, upload |
+| `just training train <config> [...]` | train only, no download, evaluation or upload |
 | `just training data-pull <source> <export>` | pull the source DB, then only the export's built files; check sha256 |
 | `just training db-local <source>` | snapshot the repo DB instead (machine that built the export) |
-| `just training train <run> --source S --export E [--init X --epochs 5 --lr 5e-5 --batch-size 8 --max-steps N --freeze-epochs 1]` | fine-tune `LiltForTokenClassification` on train (`--freeze-epochs` trains the head alone first, at `--head-lr`), keep the best val token F1 checkpoint |
-| `just training eval <run> --source S --export E [--split test]` | extract fields and score them against the DB labels |
+| `just training eval <run> [--source S --export E] [--split val\|test\|all] [--outside S:E] [--limit N]` | extract fields and score them against the DB labels; source and export default to the run's own; works on older runs too |
+| `just training baseline <source> <export> <split>` | regex year baseline: first 4-digit year 1500-2099 on the first pages, then the last pages, scored like the model |
+| `just training bench <run> --source S --export E [--limit 100 --threads 4 --device cpu]` | inference time per document from model-input files |
+| `just training plot <run>` | train/val loss and val span F1 per epoch from `trainer_state.json`, saved as `curves.png` |
+| `just training experiments` | write `EXPERIMENTS.md`: one row per local run (config, changes against `baseline`, val, test and outside scores, duration) plus the regex baseline |
 | `just training weights-push <run>` / `weights-pull <run>` | rclone a run to / from `ifage_public:<bucket>/weights/<run>` |
 | `just training tensorboard` | TensorBoard on port 6006 over every run's `logs/` (scalars and hyperparameters only) |
 | `just training test` | unit tests with synthetic files and a tiny LiLT |
 
-`--init` takes a Hugging Face id (default `nielsr/lilt-xlm-roberta-base`), a local path, or an earlier run name.
+`run.json` keeps the full config, the head, the git commit, the device, the window counts (kept and total), the
+val span metrics, the document scores and the duration of each step.
 
 Evaluation: per document, the best title span, every author span with confidence ≥ 0.5 (at least one), and the
 best date span that yields a year (rule-based: four-digit year, else a valid `dd/mm/yy`). Title is correct at
 `fuzz.ratio` ≥ 90 on normalised text against title or title + subtitle (`exact` is reported too), author when any
 predicted name matches a labelled one in either name order, year when equal. Reported for all and for pinned
-documents: accuracy (correct / labelled) and precision (correct / predicted). The per-document file keeps field,
-correctness and confidence only, for calibration later.
+documents: accuracy (correct / labelled) and precision (correct / predicted). Each outside export is scored on all
+its splits, on its own file, never pooled with the training source. The CSV keeps, per document and field, whether the
+catalogue has a value, the predicted text, the confidence and whether it is correct (calibration input). With
+`--limit N` (or the `max_eval_docs` knob) only the first N documents are scored, the files get a `-firstN` suffix and
+`experiments` marks the scores "(first N)".
 
 ## Steps
 
 1. Local CPU: `just export split sonar s1 --jobs 8`, `just export build sonar s1 --jobs 8`, `just export push sonar s1`,
    `just db-push sonar`.
-2. Any GPU: `just training run stage1 --source sonar --export s2`.
+2. Any GPU: `just training run baseline` (or `fast` to try one knob).
 3. Leakage check: `just export split sonar r1 --strategy random` (same input version, files reused), train and
    evaluate the same config on it, compare test scores with the group split.
 
@@ -65,7 +100,7 @@ already installed (GCP Deep Learning VM image, or `sudo ubuntu-drivers install`)
 scp infra/gpu-setup.sh .env user@vm:
 ssh -A user@vm bash gpu-setup.sh
 ssh -L 6006:localhost:6006 user@vm
-cd bcul-ifage && just training run stage1 --source sonar --export s2
+cd bcul-ifage && just training run baseline
 ```
 
 Run inside `tmux` so the run survives a dropped connection; `just training tensorboard` in a second window shows the

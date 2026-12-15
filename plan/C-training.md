@@ -24,15 +24,24 @@ Owns: `training/`, `inference/`.
   the model: `just training baseline <source> <export> <split>`.
 - [x] `run.json` stores the full config and git commit; `just training plot <run>` saves train/val loss and F1 curves
   (PNG); `just training experiments` writes `training/EXPERIMENTS.md` from every local `run.json`.
-- [ ] `training/HYPERPARAMETERS.md`: one row per knob (what it does, default, why, what we tried, what happened),
+- [x] `training/HYPERPARAMETERS.md`: one row per knob (what it does, default, why, what we tried, what happened),
   using the journal (overfitting after epoch 3, batch 8, bf16, 57% empty windows, head-only phase needs a second Trainer).
 - [x] Inference uses the shared model loading and prediction (no duplicates); CPU default 4 threads; upload page and
   API unchanged.
 - [x] Tests: config load and override, head variants (shape, init), empty-window sampling (seeded, keeps all tagged),
   regex baseline, CPU smoke run, inference on a synthetic PDF.
-- [ ] Update `training/README.md` and `inference/README.md`.
+- [x] Update `training/README.md` and `inference/README.md`.
 
 ## Done when
 
 - `just training test` and `just inference test` pass; `just training run smoke` works on CPU end to end; `stage1-e1`
   re-evaluated on `s2` val still gives title 0.838, author 0.881, year 0.833 (if the data drive is mounted).
+
+## Outcome
+
+- Tests: training 65, inference 13, passing.
+- No `smoke` export in the SONAR DB any more, so `just training run smoke` stops at "export smoke not found" until one
+  is built. The same pipeline ran end to end on CPU with `just training run smoke --run smoke-epic-c --export s2
+  --max-docs 4 --max-eval-docs 3 --outside sonar:s2 --skip-pull --no-push` (4 min of training, scores meaningless).
+- `stage1-e1` on `s2` val, first 10 documents: all 30 per-field results equal those of the earlier full evaluation
+  (title 0.838, author 0.881, year 0.833 on 1,414 documents); the full re-run takes about 5 h on CPU and was not done.
