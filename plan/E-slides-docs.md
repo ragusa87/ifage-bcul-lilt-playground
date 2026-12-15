@@ -13,7 +13,7 @@ Owns: `slides/`, `docs/`.
   why the first 5 + last 3 pages (coverage 94.8 / 97.5 / 98.6% for 5 / 5+3 / 10+3; per field at 5+3 title 99.5%,
   author 99.3%, date 98.3%; OCR 94.0% vs born-digital 97.9%), 11.8 windows per document and 57.2% all `O`, label
   copies (65% title, 64% author, 78% date) and the fix (numbers after the fix come from epic B).
-- [ ] Slides (`slides/index.html`, French, rules in `slides/README.md`), each mapped to a criterion:
+- [x] Slides (`slides/index.html`, French, rules in `slides/README.md`), each mapped to a criterion:
   - scope change: BCUL goal → course project (Patrinum lost, public sources);
   - data in numbers: documents per source and split, pages and windows, languages, born-digital vs scanned, OCR
     counts, labels found per field (counts from the source DBs and the journal);
@@ -33,9 +33,11 @@ Owns: `slides/`, `docs/`.
     identical PDFs across splits, DB migration, copied tags in headers, 57% empty windows and 9 h runs, overfitting
     after epoch 3, gap on outside documents;
   - experiments table and results vs the regex baseline (placeholders marked "à compléter" until epic D);
+    **waiting on epic D**: fill the runs, regex baseline and DOAB columns (slide 9a), the knobs once
+    `training/HYPERPARAMETERS.md` exists (9b), the outside-document gap (10b) and the post-fix counts in `docs/DATASET.md`;
   - future work for BCUL: calibration, review app, BCUL documents.
   Fix the 768 → 7 head on the model slide (it is 960 → 7).
-- [ ] Render every slide at 1280×720 with Playwright (uvx, local Chromium in `~/.cache/ms-playwright`), check overflow
+- [x] Render every slide at 1280×720 with Playwright (uvx, local Chromium in `~/.cache/ms-playwright`), check overflow
   and console errors.
 
 ## Done when
