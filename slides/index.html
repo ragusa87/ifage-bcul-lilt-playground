@@ -289,15 +289,48 @@ flowchart LR
   J --> K{"Confiance<br/>calibrée ≥ seuil ?"}
   K -->|oui| A[Notice pré-remplie]
   K -->|non| R[Revue manuelle]
+  classDef future fill:#ffffff,stroke:#5f6b7a,stroke-dasharray:5 4,color:#5f6b7a
+  class K,A,R future
     </pre>
     <div class="stats">
       <div><span class="stat">14 483</span><br/>documents SONAR</div>
       <div><span class="stat">80/10/10</span><br/>split par groupes (SONAR)<br/><span class="small">train 11 655 · val 1 414 · test 1 414</span></div>
-      <div><span class="stat">98,3 %</span><br/>dates dans la fenêtre de pages</div>
+      <div><span class="stat">98,3&nbsp;%</span><br/>dates dans la fenêtre de pages</div>
+      <div><span class="stat">· · ·</span><br/>en pointillé : suite du projet</div>
     </div>
   </section>
   <section>
-    <p class="kicker">4 · Les données</p>
+    <p class="kicker">4 · Le pipeline</p>
+    <h2>OCR : par document, puis par page</h2>
+    <pre class="mermaid">
+flowchart LR
+  P[PDF] --> C["PyMuPDF compte<br/>le texte de chaque page"]
+  C --> D{"Toutes les pages<br/>non vides ont du texte ?"}
+  D -->|"oui : natif"| N["Pas d'OCR<br/>12&nbsp;729 docs · 87,6&nbsp;%"]
+  D -->|"non : mixte ou scan"| O["OCRmyPDF --skip-text<br/>Tesseract fra+deu+ita+eng<br/>rotation + redressement"]
+  O --> G["OCR des seules pages sans texte<br/>1&nbsp;754 docs · 22&nbsp;458 pages"]
+  G --> E["PDF enrichi<br/>couche de texte invisible"]
+  N --> W["Mots + boîtes<br/>0-1000"]
+  E --> W
+    </pre>
+    <div class="cols3">
+      <div class="box">
+        <h3>Rotation</h3>
+        <ul><li>550 pages tournées dans 64 documents, vérifiées visuellement</li></ul>
+      </div>
+      <div class="box good">
+        <h3>Effet sur les scans</h3>
+        <ul><li>Étiquettes trouvées : titre 0 → 92,3&nbsp;%, auteur 0 → 94,8&nbsp;%, date 0 → 62,4&nbsp;%</li></ul>
+      </div>
+      <div class="box">
+        <h3>Coût</h3>
+        <ul><li>~10&nbsp;h pour SONAR, 44 PDF corrompus écartés</li></ul>
+      </div>
+    </div>
+    <aside class="notes">Deux niveaux. Par document : PyMuPDF compte les caractères non blancs de chaque page ; une page sans texte, image ni dessin est vide et ignorée. Natif = toutes les pages non vides ont du texte, document sauté. Scan = aucune page avec texte ; mixte = certaines pages seulement. Par page : OCRmyPDF en mode --skip-text n'OCRise que les pages sans texte (pages_ocred). Modes redo et force existent mais n'ont pas servi. L'original est conservé, le PDF enrichi va dans le bucket : 1 745 fichiers, 22,6 Gio, ~1 h d'envoi. Rotation : comparer les drapeaux /Rotate comptait à tort 877 pages (pages paysage réécrites droites) ; on compare des vignettes à 0/90/180/270°. Détail : 90° 414 pages, 270° 135, 180° 4. Échecs : 44 PDF aux flux image cassés (code 4), mis en liste noire ; 4 plantages jbig2 (code 15) repassés avec --optimize 0 ; un plantage MuPDF tuait tout le lot, l'analyse tourne maintenant dans un sous-processus. Limites : le seuil d'un caractère est bas, un scan avec un tampon numérique ou un numéro de page compte comme natif ; un PDF natif à la couche texte illisible n'est jamais OCRisé. Pistes : seuil plus haut, contrôle de la qualité du texte. Les dates manquent souvent sur les scans car elles ne sont pas imprimées (chapitres, articles).</aside>
+  </section>
+  <section>
+    <p class="kicker">4 · Le pipeline</p>
     <h2>Split par groupes</h2>
     <p class="small muted">Chaque source est découpée séparément selon les mêmes règles. Chiffres actuels : SONAR seul</p>
     <div class="cols3">
