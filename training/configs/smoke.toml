@@ -1,0 +1,7 @@
+# CPU check that the whole pipeline runs end to end in a few minutes; scores mean nothing.
+source = "sonar"
+export = "smoke"
+max_steps = 4
+batch_size = 2
+workers = 0
+freeze_epochs = 0.05

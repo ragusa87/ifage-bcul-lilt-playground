@@ -1,6 +1,6 @@
 import subprocess
 
-from config import ROOT
+from core import ROOT
 
 SCRIPT = ROOT / "infra" / "gpu-setup.sh"
 PUBLIC = "IFAGE_DATA_DIR=/data\nRCLONE_CONFIG_IFAGE_PUBLIC_ACCESS_KEY_ID=abc\n"

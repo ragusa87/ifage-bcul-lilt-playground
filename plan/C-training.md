@@ -7,11 +7,11 @@ Owns: `training/`, `inference/`.
 
 ## Tasks
 
-- [ ] Config: one TOML file per experiment in `training/configs/` (`smoke.toml`, `baseline.toml`, `fast.toml`), loaded
+- [x] Config: one TOML file per experiment in `training/configs/` (`smoke.toml`, `baseline.toml`, `fast.toml`), loaded
   into the config dataclass; CLI flags override. Knobs: `epochs`, `max_steps`, `batch_size`, `learning_rate`,
   `lr_scheduler`, `warmup_ratio`, `weight_decay`, `seed`, `freeze_epochs`, `head_lr`, `early_stopping_patience`,
   `hidden_dropout`, `head` (`linear` or `mlp`), `head_activation`, `head_init`, `max_docs`, `empty_window_ratio`.
-- [ ] Head module wrapping `LiltModel` (linear or Linear → activation → dropout → Linear, chosen init) returning
+- [x] Head module wrapping `LiltModel` (linear or Linear → activation → dropout → Linear, chosen init) returning
   `TokenClassifierOutput`, so the HF `Trainer` stays unchanged. `empty_window_ratio` keeps every tagged window and a
   seeded share of all-`O` windows in train only.
 - [ ] Structure: `train.py` reads top to bottom (load config → load split → build model → train → evaluate → save);

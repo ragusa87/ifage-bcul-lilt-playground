@@ -1,0 +1,15 @@
+# Stage 1 settings on the fixed-label SONAR export, 3 epochs instead of 5 (val loss rose after epoch 1,
+# document-level year fell from epoch 1 to 5), 20% of the all-O windows kept, DOAB scored as outside data.
+# Every knob not set here keeps the default documented in training/HYPERPARAMETERS.md.
+source = "sonar"
+export = "s3"
+epochs = 3
+learning_rate = 5e-5
+batch_size = 8
+lr_scheduler = "linear"
+warmup_ratio = 0.1
+weight_decay = 0.01
+seed = 42
+head = "linear"
+empty_window_ratio = 0.2
+outside = ["doab:d2"]

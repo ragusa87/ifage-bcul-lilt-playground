@@ -1,0 +1,8 @@
+# Baseline shrunk to try one knob in about 20-30 min on the L4: 3,000 train documents, 1 epoch.
+# Copy this file, change one knob, compare the run with `just training experiments`.
+source = "sonar"
+export = "s3"
+epochs = 1
+max_docs = 3000
+empty_window_ratio = 0.2
+outside = ["doab:d2"]
