@@ -23,13 +23,16 @@ training-time windowing. The output holds document text.
 
 ## HTTP service
 
-`just serve [--port 8000 --host 0.0.0.0 --run stage1-e1 --threads 4]` loads the model once and serves:
+`just serve` mounts this service at `/model/` of the portal (see `portal/README.md`). Alone, for the API only:
+`cd inference && uv run python service.py [--port 8000 --host 0.0.0.0 --run stage1-e1 --threads 4]`. No model is
+loaded at start: the first request for a run loads it, and only the last loaded run stays in memory.
 
 | Route | Does |
 | --- | --- |
-| `POST /predict` | multipart field `file` (a PDF): `just ocr file`, then the model; the JSON above plus `ocr` (`classification`, `ocr`, `ocr_seconds`). 415 when not a PDF, 422 when OCR fails |
-| `GET /` | upload page (French): drop a PDF, see each field with its confidence bar, "à vérifier" below 0.5, timings and the raw JSON, next to the PDF itself (shown by the browser from the picked file, never sent back by the server); "page N" jumps the viewer to that page |
-| `GET /health` | `{"status": "ok", "run": ...}` |
+| `POST /predict` | multipart field `file` (a PDF) and optional field `run` (default `--run`): `just ocr file`, then the model; the JSON above plus `ocr` (`classification`, `ocr`, `ocr_seconds`). 415 when not a PDF, 422 when OCR fails, 409 when the run has no weights (with the `just training weights-pull` hint) |
+| `GET /` | upload page: pick a run, drop a PDF, see each field with its confidence bar, "check" below 0.5, timings and the raw JSON, next to the PDF itself (shown by the browser from the picked file, never sent back by the server); "page N" jumps the viewer to that page |
+| `GET /runs` | runs with weights under `$IFAGE_DATA_DIR/weights`, the default and the loaded one |
+| `GET /health` | `{"status": "ok", "run": <default run>}` |
 | `GET /docs`, `/openapi.json` | Swagger UI and the OpenAPI schema |
 
 ```

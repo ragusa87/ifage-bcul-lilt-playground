@@ -4,6 +4,7 @@ import subprocess
 from fastapi.testclient import TestClient
 
 import service
+from models import Models
 
 PDF = b"%PDF-1.7\n..."
 FIELDS = {"title": {"text": "Les oiseaux", "confidence": 0.9, "page": 1}, "authors": [], "date": None, "year": None,
@@ -11,17 +12,33 @@ FIELDS = {"title": {"text": "Les oiseaux", "confidence": 0.9, "page": 1}, "autho
 OCR = {"classification": "born_digital", "ocr": False, "ocr_seconds": 0}
 
 
-def client(predictor=lambda pdf: FIELDS, ocr=None):
+class OneRun(Models):
+    def __init__(self, predictor):
+        super().__init__(None, "r", lambda run: predictor)
+
+    def available(self) -> list[str]:
+        return ["r"]
+
+
+def weights(tmp_path, *runs):
+    for run in runs:
+        (tmp_path / run / "model").mkdir(parents=True)
+    return tmp_path
+
+
+def client(predictor=lambda pdf: FIELDS, ocr=None, models=None):
     def copy(src, dst):
         dst.write_bytes(src.read_bytes())
         return OCR
-    return TestClient(service.create_app(predictor, ocr or copy, run="r"))
+    return TestClient(service.create_app(models or OneRun(predictor), ocr or copy))
 
 
 def test_page_posts_to_predict():
     response = client().get("/")
     assert response.status_code == 200 and response.headers["content-type"].startswith("text/html")
-    assert 'fetch("predict"' in response.text and 'fetch("health")' in response.text
+    assert 'fetch("predict"' in response.text and 'fetch("runs")' in response.text
+    assert 'class="site"' in response.text and 'href="theme.css"' in response.text
+    assert client().get("/theme.css").headers["content-type"].startswith("text/css")
 
 
 def test_health():
@@ -59,3 +76,29 @@ def test_just_ocr_reads_the_last_stdout_line(monkeypatch, tmp_path):
         return subprocess.CompletedProcess(args, 0, "noise\n" + json.dumps(OCR) + "\n", "")
     monkeypatch.setattr(service.subprocess, "run", run)
     assert service.just_ocr(tmp_path / "a.pdf", tmp_path / "b.pdf") == OCR
+
+
+def test_runs_lists_runs_with_weights_and_loads_lazily(tmp_path):
+    loads = []
+    models = Models(weights(tmp_path, "a", "b"), "a", lambda run: loads.append(run) or (lambda pdf: {**FIELDS, "run": run}))
+    (tmp_path / "empty").mkdir()
+    c = client(models=models)
+    assert c.get("/runs").json() == {"runs": ["a", "b"], "default": "a", "loaded": None} and loads == []
+    pdf = {"file": ("d.pdf", PDF, "application/pdf")}
+    assert c.post("/predict", files=pdf).json()["run"] == "a"
+    assert c.post("/predict", files=pdf, data={"run": "b"}).json()["run"] == "b"
+    assert c.post("/predict", files=pdf, data={"run": "b"}).status_code == 200
+    assert loads == ["a", "b"] and c.get("/runs").json()["loaded"] == "b"
+
+
+def test_missing_weights_is_409_with_the_pull_hint(tmp_path):
+    c = client(models=Models(weights(tmp_path, "a"), "a", lambda run: lambda pdf: FIELDS))
+    response = c.post("/predict", files={"file": ("d.pdf", PDF, "application/pdf")}, data={"run": "nope"})
+    assert response.status_code == 409 and "just training weights-pull nope" in response.json()["detail"]
+
+
+def test_portal_nav_marks_the_model_page():
+    from ifage_common import ui
+
+    app = service.create_app(Models(None, "r", lambda run: None), nav=ui.portal_links(), home="/")
+    assert 'href="/model/" class="active"' in TestClient(app).get("/").text

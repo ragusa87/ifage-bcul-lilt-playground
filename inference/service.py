@@ -2,21 +2,23 @@ import argparse
 import json
 import shutil
 import subprocess
-import sys
 import tempfile
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, UploadFile
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, Response
+from fastapi.templating import Jinja2Templates
+from ifage_common import ui
 from pydantic import BaseModel
 
-import predict
+from models import MissingWeights, Models
 
-PAGE = Path(__file__).resolve().parent / "static" / "index.html"
-Predictor = Callable[[Path], dict]
+TEMPLATES = Jinja2Templates(Path(__file__).resolve().parent / "templates")
+ROOT = Path(__file__).resolve().parent.parent
 Ocr = Callable[[Path, Path], dict]
+STANDALONE = (ui.Link("model", "Try the model", "./"), ui.Link("docs", "API docs", "docs"))
 
 
 class Field(BaseModel):
@@ -46,28 +48,38 @@ class Prediction(BaseModel):
 
 
 def just_ocr(src: Path, dst: Path) -> dict:
-    done = subprocess.run([shutil.which("just") or "just", "ocr", "file", str(src), str(dst)], cwd=predict.ROOT,
+    done = subprocess.run([shutil.which("just") or "just", "ocr", "file", str(src), str(dst)], cwd=ROOT,
                           capture_output=True, text=True)
     if done.returncode != 0:
         raise RuntimeError(done.stderr.strip()[-500:])
     return json.loads(done.stdout.strip().splitlines()[-1])
 
 
-def create_app(predictor: Predictor, ocr: Ocr = just_ocr, run: str = "") -> FastAPI:
-    app = FastAPI(title="BCUL metadata extraction", version="0.1.0",
+def create_app(models: Models, ocr: Ocr = just_ocr, nav: Sequence[ui.Link] = STANDALONE, home: str = "./") -> FastAPI:
+    app = FastAPI(title="IFAGE metadata extraction", version="0.2.0",
                   description="Title, authors and publication date of a PDF, each with a confidence score")
     lock = threading.Lock()
+    header = ui.header(nav, "model", home)
+    css = ui.theme_css()
 
-    @app.get("/", include_in_schema=False)
-    def page() -> FileResponse:
-        return FileResponse(PAGE, media_type="text/html")
+    @app.get("/", include_in_schema=False, response_class=HTMLResponse)
+    def page(request: Request):
+        return TEMPLATES.TemplateResponse(request, "index.html", {"header": header})
+
+    @app.get("/theme.css", include_in_schema=False)
+    def theme() -> Response:
+        return Response(css, media_type="text/css")
 
     @app.get("/health")
     def health() -> dict:
-        return {"status": "ok", "run": run}
+        return {"status": "ok", "run": models.default}
+
+    @app.get("/runs")
+    def runs() -> dict:
+        return {"runs": models.available(), "default": models.default, "loaded": models.loaded}
 
     @app.post("/predict", response_model=Prediction)
-    def predict_pdf(file: UploadFile) -> dict:
+    def predict_pdf(file: UploadFile, run: str | None = Form(None)) -> dict:
         with tempfile.TemporaryDirectory() as tmp:
             src, dst = Path(tmp) / "upload.pdf", Path(tmp) / "input.pdf"
             with src.open("wb") as out:
@@ -79,26 +91,42 @@ def create_app(predictor: Predictor, ocr: Ocr = just_ocr, run: str = "") -> Fast
             except Exception as error:
                 raise HTTPException(422, f"OCR failed: {error}") from error
             with lock:
+                try:
+                    predictor = models.get(run)
+                except MissingWeights as error:
+                    raise HTTPException(409, str(error)) from error
                 result = predictor(dst)
         return {**result, "ocr": info}
 
     return app
 
 
+def weights_dir() -> Path | None:
+    from predict import core
+
+    try:
+        return core.data_dir() / "weights"
+    except core.ConfigError:
+        return None
+
+
+def make_models(run: str, tokenizer: str, device: str | None, threads: int) -> Models:
+    import predict
+
+    return Models(weights_dir(), run, lambda name: predict.load(name, tokenizer, device, threads))
+
+
 def main(argv: list[str] | None = None) -> int:
     import uvicorn
+
+    import predict
 
     p = argparse.ArgumentParser(description="HTTP service: POST a PDF to /predict, get the fields as JSON")
     predict.add_model_options(p)
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
     args = p.parse_args(argv)
-    try:
-        loaded = predict.load(args.run, args.tokenizer, args.device, args.threads)
-    except predict.SetupError as error:
-        print(f"error: {error}", file=sys.stderr)
-        return 2
-    uvicorn.run(create_app(loaded, run=args.run), host=args.host, port=args.port)
+    uvicorn.run(create_app(make_models(args.run, args.tokenizer, args.device, args.threads)), host=args.host, port=args.port)
     return 0
 
 

@@ -426,6 +426,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "fastapi" },
     { name = "ifage-common" },
+    { name = "jinja2" },
     { name = "numpy" },
     { name = "pyarrow" },
     { name = "pymupdf" },
@@ -447,6 +448,7 @@ dev = [
 requires-dist = [
     { name = "fastapi", specifier = ">=0.115" },
     { name = "ifage-common", editable = "../dataset/common" },
+    { name = "jinja2", specifier = ">=3.1" },
     { name = "numpy", specifier = ">=2" },
     { name = "pyarrow", specifier = ">=18" },
     { name = "pymupdf", specifier = ">=1.25" },
