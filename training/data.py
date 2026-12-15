@@ -2,6 +2,7 @@ import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import pyarrow.parquet as pq
 import torch
 
@@ -52,25 +53,29 @@ def read_words(path: Path) -> dict[int, list[str]]:
 
 class WindowDataset(torch.utils.data.Dataset):
     def __init__(self, files: list[DocFile]):
-        self.items = [w for f in files for w in read_windows(f.path)]
+        self.items = [compact(w) for f in files for w in read_windows(f.path)]
 
     def __len__(self) -> int:
         return len(self.items)
 
     def __getitem__(self, index: int) -> dict:
-        item = self.items[index]
-        return {"input_ids": item["input_ids"], "bbox": item["bbox"], "labels": item["labels"]}
+        input_ids, bbox, labels = self.items[index]
+        return {"input_ids": input_ids, "bbox": bbox, "labels": labels}
+
+
+def compact(window: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    return (np.asarray(window["input_ids"], dtype=np.int32), np.asarray(window["bbox"], dtype=np.int16),
+            np.asarray(window["labels"], dtype=np.int16))
 
 
 def collate(batch: list[dict], pad_id: int) -> dict[str, torch.Tensor]:
     width = max(len(b["input_ids"]) for b in batch)
-
-    def pad(values: list, fill) -> list:
-        return values + [fill] * (width - len(values))
-
-    return {
-        "input_ids": torch.tensor([pad(b["input_ids"], pad_id) for b in batch]),
-        "bbox": torch.tensor([pad(b["bbox"], [0, 0, 0, 0]) for b in batch]),
-        "attention_mask": torch.tensor([pad([1] * len(b["input_ids"]), 0) for b in batch]),
-        "labels": torch.tensor([pad(b["labels"], IGNORE) for b in batch]),
-    }
+    input_ids = np.full((len(batch), width), pad_id, dtype=np.int64)
+    bbox = np.zeros((len(batch), width, 4), dtype=np.int64)
+    mask = np.zeros((len(batch), width), dtype=np.int64)
+    labels = np.full((len(batch), width), IGNORE, dtype=np.int64)
+    for row, b in enumerate(batch):
+        n = len(b["input_ids"])
+        input_ids[row, :n], bbox[row, :n], mask[row, :n], labels[row, :n] = b["input_ids"], b["bbox"], 1, b["labels"]
+    return {"input_ids": torch.from_numpy(input_ids), "bbox": torch.from_numpy(bbox),
+            "attention_mask": torch.from_numpy(mask), "labels": torch.from_numpy(labels)}

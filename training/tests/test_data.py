@@ -12,6 +12,9 @@ def test_export_files_and_windows(tmp_path):
     assert [f.id for f in files] == ["1", "2"]
     dataset = data.WindowDataset(files)
     assert len(dataset) == 4 and set(dataset[0]) == {"input_ids", "bbox", "labels"}
+    assert dataset[0]["bbox"].dtype.itemsize == 2 and dataset[0]["bbox"].shape[1] == 4
+    batch = data.collate([dataset[0], dataset[1]], pad_id=1)
+    assert batch["bbox"].dtype == batch["input_ids"].dtype == batch["labels"].dtype == data.torch.int64
     test = data.export_files(sqlite3.connect(db), SOURCE, "s1", tmp_path, ("test",))
     assert test[0].pinned and data.read_words(test[0].path)[2] == ["fin", "du", "livre"]
 
