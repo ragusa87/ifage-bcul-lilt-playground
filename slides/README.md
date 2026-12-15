@@ -1,8 +1,9 @@
 # Slides
 
 Instructions for agents editing the jury deck (22 December 2026). The audience is the IFAGE jury: they grade
-fine-tuning on a dataset we built, so the deck shows the problem, why a general LLM falls short, the model we chose,
-our pipeline and data, results, and obstacles.
+the approach (goal and problem, dataset, challenges, metrics, code; see [EVALUATION.md](../EVALUATION.md)), so the deck
+shows the problem and the scope change, why a general LLM falls short, how the model works, our pipeline and data,
+training, results and obstacles, in about 10 minutes.
 
 ## Format
 
@@ -13,9 +14,14 @@ our pipeline and data, results, and obstacles.
 - Every slide text is in French. Use French typography: a space before `:` and `%`, and `&nbsp;` between a number and
   its unit (`76&nbsp;Go`). Prefer plain French words ("mentions d'édition", not "impressum").
 - Each slide has a kicker (`<p class="kicker">N · Section</p>`) and a short `<h2>`.
-- Prefer horizontal slides: the user navigates with the right arrow and missed vertical sub-slides.
-- Numbers come from [JOURNAL.md](../JOURNAL.md). Never put private document text, titles or names on a slide.
-  Mark illustrative values as such.
+- The main story is horizontal (12 slides for 10 minutes); detail goes into vertical sub-slides (the jury can skip
+  them) and speaker notes (`<aside class="notes">`, `S` in reveal.js). The first slide of a vertical stack says there
+  is more below when it matters.
+- Numbers come from [JOURNAL.md](../JOURNAL.md), or from counts on the source DBs. Never put document text, titles or
+  names on a slide. Mark illustrative values as such and not-yet-known numbers as "à compléter".
+- Figures live in `assets/` as static SVG: the label heatmaps (SQL counts on `label_locations`) and the loss and score
+  curves (journal numbers). Regenerate with `uv run --no-project python slides/figures.py` from the repo root (reads
+  `dataset/sonar.ch/sonar.db` read-only); its tests run with `cd slides && uvx pytest test_figures.py`.
 
 ## Workflow
 
@@ -27,13 +33,29 @@ our pipeline and data, results, and obstacles.
 
 ## Slides and what we want on each
 
+Horizontal number · vertical letter. Criteria from `EVALUATION.md` in brackets.
+
 | # | Kicker · title | Intent |
 |---|----------------|--------|
-| 0 | Title | Project, BCU Lausanne, jury date |
-| 1 | 1 · La problématique, "Le dépôt légal numérique à la BCUL" | Legal deposit PDFs catalogued by hand (title, date, author); ~80% born-digital, ~20% scans; goal: pre-fill the record and send only doubtful cases to manual review. The privacy rules (Swiss GPU only, no private document sent to an LLM) are a constraint here, not a difficulty. Second box: scope moved from periodicals to monographs (DNLBooks, 7,380 MARC records used as labels). **To do**: the reason periodicals were dropped |
-| 2 | 2 · La solution précédente, "Concept avec un LLM généraliste" | Diagram: PDF → scan? yes: OCR / no: native PDF text → prompt with pages 1-3 + last 2 → LLM (hint: Mistral 3 at Infomaniak) → JSON title, date, author + confidence. Limits: no idea where a field is on the page, no measurable confidence (the score is made up), event vs publication date, private documents sent out, no learning on our data |
-| 3 | 3 · Le choix du modèle, "Modèles existants" (+ sub-slide "LiLT : entrées et sorties") | Table: general LLM (verdict "—"), LayoutLMv3/LayoutXLM (non-commercial licence), XLM-RoBERTa (fallback, no layout), **LiLT (MIT) + XLM-RoBERTa (MIT)** chosen. No Donut. Docling (MIT): converts a PDF into structure and reading order, but has no title/author/date extraction; possible upstream step for multi-column reading order. Family line under the table: RoBERTa = BERT trained longer and better, XLM-R = RoBERTa on ~100 languages, CamemBERT = RoBERTa on French only. Sub-slide: LiLT text and layout streams, output vector per token, then our head |
-| 4 | 4 · Notre solution, "Le pipeline" (+ sub-slides "Split par groupes", "Performances") | Pipeline diagram up to pre-filled record or manual review; key figures, the split given as 80/10/10 with train / val / test sizes and marked SONAR. Split slide: role of each split (train learns the weights; val chooses hyperparameters, calibration and review thresholds; test is the final measure, used once), group rules, 15% leakage of a random split; each source is split separately with the same rules and the numbers are SONAR only. Results table: regex vs LLM POC vs LiLT. **To do**: fill after training |
-| 5 | 4 · Le modèle, "Deux briques : XLM-RoBERTa + LiLT" | What a BERT-style model is (Google 2018, encoder only, reads both directions, does not generate text unlike GPT or Claude, pre-trained by guessing ~15% masked words, outputs one vector per token then a small task head). XLM-RoBERTa: multilingual, ~100 languages, text only. LiLT: a second small branch reads each token's box and mixes it with XLM-R, so the model knows a token is big, centred, at the top of page 1 |
-| 6 | 4 · Le modèle, "LiLT + XLM-RoBERTa : avant et après fine-tuning" | Two diagrams, input → model → output: the pre-trained model (output illustrated as numbers per token, no label) and our fine-tuned one (classification head 768 → 7, output illustrated as tag + probability per token, then assembly into JSON with per-field confidence). List the 7 tags (O, B/I-TITRE, B/I-AUTEUR, B/I-DATE) and the meaning of B-, I-, O. Green marks our additions; fine-tuning retrains the whole model; assembly is code |
-| 7 | 5 · Difficultés techniques, "Obstacles rencontrés" | Data and pipeline boxes; each point starts with ❌ (negative), ➖ (neutral) or ✅ (positive) instead of a bullet: Patrinum NDA ❌, SONAR fallback (14k documents, 76 Go) ✅, dates missing on scans ➖, titles repeated in running headers ➖, OCR ➖, train/test leakage fixed ✅, multi-column layouts (bulletins, magazines) probably weakly supported ➖: rare in the training data and the word reading order is uncertain |
+| 0 | Title | Course project, extraction of title / date / author with confidence, jury date |
+| 1 | 1 · La problématique, "Du dépôt légal de la BCUL à un projet de cours" | [goal] BCUL's need (legal deposit PDFs catalogued by hand, ~80% born-digital); scope change: registered on periodicals, refocused on monographs, BCUL PDFs never accessible (NDA, API key ~1%), dropped; today same task and model on public data (SONAR train/val/test, DOAB outside test), goal = show the approach. Notes: 403/401 file levels |
+| 2 | 2 · La solution précédente, "Concept avec un LLM généraliste" | [goal] Diagram of the LLM POC and its limits (no layout, made-up confidence, event vs publication date, no learning on our data) |
+| 3a | 3 · Le modèle, "Modèles existants" | [method] Table: LLM, LayoutLMv3/LayoutXLM (non-commercial), XLM-R (fallback), Docling, **LiLT + XLM-R (MIT)** chosen; RoBERTa family line |
+| 3b | Comment fonctionne LiLT 1/5, "Qu'est-ce que LiLT ?" | Language-independent Layout Transformer, encoder not chat LLM, word + box per token, text part and layout part talking at every layer. Notes: what BERT-style means |
+| 3c | 2/5, "Pré-entraîné sans nous" | Text part by Meta on CommonCrawl ~100 languages; layout part on ~11M IIT-CDIP pages; layout transfers to French = transfer learning |
+| 3d | 3/5, "Sa sortie : un vecteur par token" | The vector as a description of word, context and position (Lausanne examples); 960 = 768 text + 192 layout |
+| 3e | 4/5, "Ce que nous ajoutons" | Diagram input → fine-tuned model → head **960 → 7** → probabilities → JSON; tags legend; head 6,727 params, all 284.2M fine-tuned, softmax as confidence |
+| 3f | 5/5, "Pourquoi ce modèle pour nous" | Layout matters, multilingual + MIT, text + boxes without image (fast, local), real per-token probability (calibration later) |
+| 4a | 4 · Le pipeline, "Le pipeline" | [method] PDF → OCR if needed → words + boxes → pages 1-5 + last 3 → 512-token windows → LiLT → JSON; calibrated threshold and review drawn dashed (future); key figures |
+| 4b | "OCR : par document, puis par page" | [dataset] Document gate (PyMuPDF text per page; born-digital skipped, 87.6%) then `--skip-text` per page (1,754 docs, 22,458 pages); rotation, effect on scans, cost. Notes: modes, failures, rotation check, 1-character threshold limit |
+| 4c | "Split par groupes" | [dataset] Train / val / test roles and sizes, group rules, 15% leakage of a random split |
+| 5 | 4 · Les données, "Les données en chiffres" | [dataset] Documents, pages and windows per split (SONAR) and DOAB; languages; born-digital vs OCR; labels found per field; no augmentation |
+| 6a | "Où sont le titre, l'auteur et la date ?" | [dataset] Three 10×10 heatmaps of the first match per document (`assets/heatmap-*.svg`): title top, author middle, date bottom |
+| 6b | "Pourquoi les 5 premières et 3 dernières pages" | [challenge] Coverage table 5 / 5+3 / 10+3 per field and first-match page shares |
+| 7 | 5 · L'entraînement, "Combien de temps, et le premier résultat" | [metrics] Time per step (download, OCR, locate, S3, split, extraction, training 10 h 25 min, inference) and `stage1` doc-level accuracy val/test and precision test |
+| 8 | "Surapprentissage après l'époque 3" | [metrics] Loss and score curves (`assets/loss.svg`, `assets/scores.svg`): val loss up, span F1 up, year accuracy down; stop at 3 epochs |
+| 9a | 6 · Résultats, "Expériences et baseline" | [metrics] Runs table (regex, `stage1`, `baseline`, `fast` variants) on SONAR test and DOAB. **To do**: fill from epic D (`training/EXPERIMENTS.md`) |
+| 9b | "Les réglages de l'entraînement" | [method] Knobs grouped by duration, optimisation, head. **To do**: align with `training/HYPERPARAMETERS.md` |
+| 10a | 7 · Difficultés, "Données et pipeline" | [challenge] ❌ / ➖ / ✅ points: BCUL access, WAF, SONAR + DOAB fallback, unprinted dates, MuPDF crash, rotation, 92/4/4 split, identical PDFs, two-column layouts |
+| 10b | "Entraînement" | [challenge] Label copies (65/64/78%), F1 as wrong selector, 57% empty windows and 10 h runs, overfitting, outside-document gap (to fill) |
+| 11 | 8 · Le code et la suite, "Le dépôt et la suite pour la BCUL" | [code] Repo map, recipes, 423 tests, journal and run tags; future: calibration, review app, BCUL documents, OpenVINO, Parquet dataset, multi-source |
