@@ -5,8 +5,10 @@ import urllib.error
 from collections import Counter
 from pathlib import Path
 
-from flask import Flask, abort, render_template, request, send_file
-from ifage_common import browse, datadir, window
+from collections.abc import Sequence
+
+from flask import Flask, Response, abort, render_template, request, send_file, url_for
+from ifage_common import browse, datadir, ui, window
 from ifage_common.download import write_atomic
 from ifage_common.http import Fetcher
 
@@ -120,8 +122,9 @@ def pdf_url(source: Source, doc_id: str) -> str | None:
 
 
 def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: window.PageWindow = window.PageWindow(),
-               fetch_pdf=download_pdf) -> Flask:
+               fetch_pdf=download_pdf, nav: Sequence[ui.Link] | None = None, home: str | None = None) -> Flask:
     app = Flask(__name__)
+    css = ui.theme_css()
     label_cache: dict = {}
     app.add_template_filter(browser.json_list, "json_list")
 
@@ -142,10 +145,19 @@ def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: w
         on_disk = bool(SAFE_ID.match(doc_id) and (data_dir / source.raw_dir / f"{doc_id}.pdf").exists())
         return browser.pdf_state(on_disk, source.fetch, status)
 
+    def site_header() -> str:
+        links = nav if nav is not None else (ui.Link("data", "Dataset", url_for("pipeline")),
+                                             ui.Link("labels", "Label locations", url_for("labels")))
+        return ui.header(links, "labels" if request.endpoint == "labels" else "data", home or url_for("pipeline"))
+
+    @app.route("/theme.css")
+    def theme():
+        return Response(css, mimetype="text/css")
+
     @app.context_processor
     def helpers():
         current = request.args.get("source")
-        return {"query_with": lambda **changes: browser.query_with(request.args.to_dict(), **changes),
+        return {"site_header": site_header(), "query_with": lambda **changes: browser.query_with(request.args.to_dict(), **changes),
                 "pct": pct, "shade": shade, "window_fields": queries.WINDOW_FIELDS, "sources": sources, "current": current if current in sources else None,
                 "fields": queries.FIELDS, "data_dir": data_dir, "page_window": page_window, "pdf_state": pdf_state}
 

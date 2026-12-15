@@ -130,3 +130,17 @@ def test_per_source_shows_percentages(client):
     html = client.get("/?source=sonar").get_data(as_text=True)
     assert '3<div class="pct">60.0%</div>' in html
     assert '1<div class="pct">20.0%</div>' in html
+
+
+def test_standalone_header_links_its_own_pages(client):
+    html = client.get("/labels").get_data(as_text=True)
+    assert 'class="site"' in html and '<a href="/labels" class="active"' in html
+    assert client.get("/theme.css").mimetype == "text/css"
+
+
+def test_portal_nav_replaces_the_standalone_links(sources, tmp_path):
+    from ifage_common import ui
+
+    client = create_app(sources, None, nav=ui.portal_links(), home="/").test_client()
+    html = client.get("/").get_data(as_text=True)
+    assert 'href="/results"' in html and 'href="/data/" class="active"' in html

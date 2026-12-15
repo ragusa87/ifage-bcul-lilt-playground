@@ -55,10 +55,13 @@ const data = {{ {
   "author_count": {"labels": data.author_count | map(attribute=0) | list, "values": data.author_count | map(attribute=1) | list}
 } | tojson }};
 const horizontal = new Set(["kinds", "groups", "languages"]);
+const token = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+Chart.defaults.color = token("--muted");
+Chart.defaults.borderColor = token("--line");
 for (const [id, series] of Object.entries(data)) {
   new Chart(document.getElementById(id), {
     type: "bar",
-    data: { labels: series.labels.map(l => l ?? "none"), datasets: [{ data: series.values, backgroundColor: "#2a6fdb" }] },
+    data: { labels: series.labels.map(l => l ?? "none"), datasets: [{ data: series.values, backgroundColor: token("--accent") }] },
     options: { indexAxis: horizontal.has(id) ? "y" : "x", plugins: { legend: { display: false } }, maintainAspectRatio: false, responsive: true }
   });
 }
