@@ -23,6 +23,7 @@ run source *args:
 file src dst *args:
     #!/usr/bin/env bash
     set -euo pipefail
+    cd {{quote(invocation_directory())}}
     src=$(realpath {{quote(src)}}); dst=$(realpath -m {{quote(dst)}})
     {{docker}} --network none -v "$src":/in/src.pdf:ro -v "$(dirname "$dst")":/out {{image}} file /in/src.pdf "/out/$(basename "$dst")" {{args}}
 

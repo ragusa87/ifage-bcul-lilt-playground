@@ -8,6 +8,7 @@ mod export 'dataset/export/justfile'
 mod common 'dataset/common/justfile'
 mod dashboard 'dataset/dashboard/justfile'
 mod training 'training/justfile'
+mod inference 'inference/justfile'
 
 default:
     @just --list
@@ -67,3 +68,13 @@ fetch source *args:
 # Counts per source (documents, rejects, harvest batches, PDFs), e.g. `just stats doab`
 stats source *args:
     just {{source}} stats {{args}}
+
+# Title, authors and date of one PDF as JSON on stdout, OCR first when pages lack text, e.g. `just predict doc.pdf [--run stage1-e1 --threads 8]`
+predict pdf *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    pdf=$(cd {{quote(invocation_directory())}} && realpath {{quote(pdf)}})
+    {{just_executable()}} ocr file "$pdf" "$tmp/input.pdf" >&2
+    cd inference && uv run --quiet python main.py "$tmp/input.pdf" {{args}}

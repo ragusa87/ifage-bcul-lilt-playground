@@ -123,5 +123,5 @@ The jury slides are built from `JOURNAL.md`. At the end of every session, add an
 | Sync      | `db-pull` `db-push` `pdfs-push` (root, driven by `dataset/sources.toml`) |
 | Dataset   | `harvest` `download` `ocr` `extract` `label`                            |
 | Training  | `calibrate` (done: `data-pull` `train` `eval` `run` `weights-push` `tensorboard`) |
-| Inference | `predict` `compare`                                                     |
+| Inference | `compare` (done: `predict`)                                             |
 | Infra     | `gpu-down` `check-region` (done: `infra/gpu-setup.sh` bootstrap, local TensorBoard monitoring) |
