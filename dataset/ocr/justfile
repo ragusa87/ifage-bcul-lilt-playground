@@ -19,6 +19,13 @@ run source *args:
     tty=$([ -t 1 ] && echo -it || true)
     {{docker}} ${OCR_DOCKER_ARGS:-} -v "$data":/data -e IFAGE_DATA_DIR=/data $net $tty {{image}} run --source {{quote(source)}} {{args}}
 
+# OCR one PDF offline when it has pages without text (else copy it), e.g. `just ocr file in.pdf out.pdf [--lang fra]`
+file src dst *args:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    src=$(realpath {{quote(src)}}); dst=$(realpath -m {{quote(dst)}})
+    {{docker}} --network none -v "$src":/in/src.pdf:ro -v "$(dirname "$dst")":/out {{image}} file /in/src.pdf "/out/$(basename "$dst")" {{args}}
+
 # Record which pages OCRmyPDF visibly turned, for done runs without it, e.g. `just ocr rotations sonar [--force]`
 rotations source *args:
     #!/usr/bin/env bash

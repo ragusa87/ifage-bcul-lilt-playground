@@ -1,4 +1,5 @@
 import argparse
+import json
 import os
 import re
 import signal
@@ -17,7 +18,7 @@ import datadir
 import state
 from analysis import MODES, analyse_isolated
 from fetch import obtain_raw
-from ocr import Outcome, Settings, backfill_rotations, process, threads_per_job, tool_versions
+from ocr import ALL_LANGS, Outcome, ocr_file, Settings, backfill_rotations, process, threads_per_job, tool_versions
 from progress import Monitor, Stats, render, summary
 from scheduler import Scheduler
 from selection import Document, Filters, Source, load_source, read_ids_file, select
@@ -67,7 +68,19 @@ def parser() -> argparse.ArgumentParser:
     black.add_argument("--reason", help="reason code; default derived from the OCR error")
     black.add_argument("--remove", action="store_true", help="take the --id documents off the blacklist")
     black.add_argument("--dry-run", action="store_true")
+    one = sub.add_parser("file", help="OCR one PDF when it has pages without text, else copy it as is")
+    one.add_argument("src", type=Path)
+    one.add_argument("dst", type=Path)
+    one.add_argument("--lang", dest="langs", default=ALL_LANGS)
+    one.add_argument("--threads", type=int, default=os.cpu_count() or 1)
     return p
+
+
+def cmd_file(args) -> int:
+    classification, measure = ocr_file(args.src, args.dst, langs=args.langs, threads=args.threads)
+    print(json.dumps({"classification": classification, "ocr": measure is not None,
+                      "ocr_seconds": round(measure.duration_s, 2) if measure else 0}))
+    return 0
 
 
 def filters_from(args: argparse.Namespace) -> Filters:
@@ -191,6 +204,8 @@ def cmd_blacklist(console: Console, conn: sqlite3.Connection, source: str, args)
 
 def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
+    if args.command == "file":
+        return cmd_file(args)
     console = Console()
     try:
         data_root = datadir.resolve(args.data_dir)

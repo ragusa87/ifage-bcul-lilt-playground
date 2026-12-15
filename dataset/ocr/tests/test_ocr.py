@@ -10,7 +10,8 @@ import pytest
 
 import state
 from ocr import (
-    Measure, Settings, backfill_rotations, build_args, execute, langs_for, process, threads_per_job, tool_versions,
+    Measure, OcrError, Settings, backfill_rotations, build_args, execute, langs_for, ocr_file, process, threads_per_job,
+    tool_versions,
 )
 from selection import Document, Source
 
@@ -237,3 +238,22 @@ def test_backfill_rotations(source):
     assert (errors, missing) == (["3"], ["4"])
     rows = conn.execute("SELECT id, pages_rotated, rotated_pages FROM ocr_runs ORDER BY id").fetchall()
     assert rows == [("1", 1, "[[2, 270]]"), ("2", 0, "[]"), ("3", None, None), ("4", None, None)]
+
+
+def test_ocr_file_copies_born_digital(tmp_path):
+    make_pdf(tmp_path / "src.pdf", [True])
+    calls = []
+    assert ocr_file(tmp_path / "src.pdf", tmp_path / "dst.pdf", run=lambda *a, **k: calls.append(a)) == ("born_digital", None)
+    assert (tmp_path / "dst.pdf").read_bytes() == (tmp_path / "src.pdf").read_bytes() and not calls
+
+
+def test_ocr_file_runs_ocrmypdf_on_scans(tmp_path):
+    make_pdf(tmp_path / "src.pdf", [False, False])
+    classification, measure = ocr_file(tmp_path / "src.pdf", tmp_path / "dst.pdf", langs="fra", run=fake_ocr())
+    assert classification == "scanned" and measure.duration_s == 1.5 and (tmp_path / "dst.pdf").exists()
+
+
+def test_ocr_file_raises_on_failure(tmp_path):
+    make_pdf(tmp_path / "src.pdf", [False])
+    with pytest.raises(OcrError):
+        ocr_file(tmp_path / "src.pdf", tmp_path / "dst.pdf", run=fake_ocr(returncode=1))

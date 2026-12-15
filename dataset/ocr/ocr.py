@@ -1,6 +1,7 @@
 import hashlib
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import tempfile
@@ -117,6 +118,20 @@ class Outcome:
 
 class OcrError(RuntimeError):
     pass
+
+
+def ocr_file(
+    src: Path, dst: Path, *, langs: str = ALL_LANGS, threads: int = 1, run: Callable[..., Measure] = execute,
+) -> tuple[str, Measure | None]:
+    classification = analyse_isolated(src).classification
+    if not needs_ocr(classification):
+        shutil.copyfile(src, dst)
+        return classification, None
+    measure = run(build_args(src, dst, mode="skip", langs=langs, threads=threads, classification=classification),
+                  on_start=lambda pid: None)
+    if measure.returncode != 0:
+        raise OcrError(f"ocrmypdf exited with {measure.returncode}: {measure.stderr_tail.strip()}")
+    return classification, measure
 
 
 def now() -> str:
