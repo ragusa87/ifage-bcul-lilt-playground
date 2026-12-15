@@ -7,7 +7,7 @@ from pathlib import Path
 
 from collections.abc import Sequence
 
-from flask import Flask, Response, abort, render_template, request, send_file, url_for
+from flask import Flask, Response, abort, redirect, render_template, request, send_file, url_for
 from ifage_common import browse, datadir, ui, window
 from ifage_common.download import write_atomic
 from ifage_common.http import Fetcher
@@ -70,6 +70,25 @@ def pipeline_data(sources: list[Source]) -> dict:
     rotated.sort(key=lambda r: (-r["pages_rotated"], r["source"], r["id"]))
     failed.sort(key=lambda r: r["finished_at"] or "", reverse=True)
     return {"rows": rows, "totals": totals, "rotated": rotated, "failures": failed, "blacklisted": blacklisted}
+
+
+def source_summary(source: Source, label_cache: dict) -> dict:
+    conn = connect(source)
+    if conn is None:
+        return {"source": source.name, "missing": True}
+    try:
+        if not browse.has_view(conn):
+            return {"source": source.name, "missing": False, "browse": False}
+        filters = browser.parse_filters({})
+        years = [y for y, _ in browse.group_counts(conn, filters, "year") if y is not None]
+        summary = {
+            "source": source.name, "missing": False, "browse": True, "total": browse.count(conn, filters),
+            "kinds": browse.kind_counts(conn, filters)[:4], "languages": browse.group_counts(conn, filters, "language", 4),
+            "years": (min(years), max(years)) if years else None, "pdf": browse.group_counts(conn, filters, "pdf_status"),
+        }
+    finally:
+        conn.close()
+    return {**summary, "found": labels_data([source], label_cache)["found"]}
 
 
 def source_label_parts(conn, source: str, view: str = queries.DEFAULT_VIEW) -> dict:
@@ -151,9 +170,8 @@ def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: w
         return browser.pdf_state(on_disk, source.fetch, status)
 
     def site_header() -> str:
-        links = nav if nav is not None else (ui.Link("data", "Dataset", url_for("pipeline")),
-                                             ui.Link("labels", "Label locations", url_for("labels")))
-        return ui.header(links, "labels" if request.endpoint == "labels" else "data", home or url_for("pipeline"))
+        links = nav if nav is not None else (ui.Link("data", "Dataset", url_for("overview")),)
+        return ui.header(links, "data", home or url_for("overview"))
 
     @app.route("/theme.css")
     def theme():
@@ -167,8 +185,22 @@ def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: w
                 "fields": queries.FIELDS, "data_dir": data_dir, "page_window": page_window, "pdf_state": pdf_state}
 
     @app.route("/")
+    def overview():
+        chosen = selected(sources, request.args.get("source"))
+        return render_template("overview.html", summaries=[source_summary(s, label_cache) for s in chosen])
+
+    @app.route("/pipeline")
     def pipeline():
         return render_template("pipeline.html", **pipeline_data(selected(sources, request.args.get("source"))))
+
+    @app.route("/pipeline/rotated")
+    def rotated():
+        return render_template("rotated.html", rotated=pipeline_data(selected(sources, request.args.get("source")))["rotated"])
+
+    @app.route("/browse")
+    def browse_source():
+        name = request.args.get("source")
+        return redirect(url_for("source_overview", name=name if name in sources else next(iter(sources))))
 
     @app.route("/labels")
     def labels():

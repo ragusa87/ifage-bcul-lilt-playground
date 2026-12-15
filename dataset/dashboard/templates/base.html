@@ -18,9 +18,17 @@ canvas.chart { height: 300px !important; }
 <body>
 {{ site_header|safe }}
 <div class="subnav">
-  <a href="{{ url_for('pipeline', source=current) }}" class="{{ 'active' if request.endpoint == 'pipeline' }}">Pipeline</a>
+  <a href="{{ url_for('overview', source=current) }}" class="{{ 'active' if request.endpoint == 'overview' }}">Overview</a>
+  <a href="{{ url_for('browse_source', source=current) }}" class="{{ 'active' if source is defined }}">Browse</a>
   <a href="{{ url_for('labels', source=current) }}" class="{{ 'active' if request.endpoint == 'labels' }}">Label locations</a>
-  {% for name in sources %}<a href="{{ url_for('source_overview', name=name) }}" class="{{ 'active' if source is defined and source.name == name }}">{{ name }}</a>{% endfor %}
+  <a href="{{ url_for('pipeline', source=current) }}" class="{{ 'active' if request.endpoint in ('pipeline', 'rotated') }}">OCR pipeline</a>
+  {% if source is defined %}
+  <label class="muted">Source
+    <select onchange="location = this.value">
+      {% for name in sources %}<option value="{{ url_for('source_overview', name=name) }}" {{ 'selected' if source.name == name }}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  {% else %}
   <form method="get">
     {% if request.args.get('view') %}<input type="hidden" name="view" value="{{ request.args.get('view') }}">{% endif %}
     <label class="muted">Source
@@ -30,6 +38,7 @@ canvas.chart { height: 300px !important; }
       </select>
     </label>
   </form>
+  {% endif %}
 </div>
 <main>{% block content %}{% endblock %}</main>
 </body>

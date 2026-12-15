@@ -1,16 +1,5 @@
 {% extends "base.html" %}
-{% block title %}Pipeline<div class="card">
-  <h2>Blacklisted documents ({{ blacklisted|length }})</h2>
-  {% if blacklisted %}
-  <table>
-    <tr><th>source</th><th>id</th><th>reason</th><th>detail</th><th>added</th></tr>
-    {% for b in blacklisted %}
-    <tr><td>{{ b.source }}</td><td>{{ b.id }}</td><td>{{ b.reason }}</td><td class="error">{{ (b.detail or '')[:300] }}</td><td class="muted">{{ b.added_at }}</td></tr>
-    {% endfor %}
-  </table>
-  {% else %}<p class="muted">Nothing blacklisted.</p>{% endif %}
-</div>
-{% endblock %}
+{% block title %}OCR pipeline{% endblock %}
 {% macro cell(n, whole, extra='') %}<td class="num {{ extra }}">{{ n }}<div class="pct">{{ pct(n, whole) }}</div></td>{% endmacro %}
 {% block content %}
 {% set t = totals %}
@@ -21,7 +10,7 @@
   <div class="tile"><div class="muted">OCR failed</div><div class="big {{ 'bad' if t.statuses.failed }}">{{ t.statuses.failed }}</div></div>
   <div class="tile"><div class="muted">Blacklisted</div><div class="big">{{ t.blacklist.values()|sum }}</div>{% for reason, n in t.blacklist.most_common() %}<div class="muted">{{ reason }} {{ n }}</div>{% endfor %}</div>
   <div class="tile"><div class="muted">Pages OCRed</div><div class="big">{{ t.pages_ocred }}</div><div class="muted">of {{ t.pages }} analysed</div></div>
-  <div class="tile"><div class="muted">Rotated pages</div><div class="big">{{ t.rotated_pages }}</div><div class="muted">in {{ t.rotated_documents }} documents</div></div>
+  <div class="tile"><div class="muted">Rotated pages</div><div class="big">{{ t.rotated_pages }}</div><div class="muted">in {{ t.rotated_documents }} documents · <a href="{{ url_for('rotated', source=current) }}">list</a></div></div>
   <div class="tile"><div class="muted">Labels located</div><div class="big">{{ t.labels.located }}</div><div class="muted">{{ t.labels.failed }} failed</div></div>
 </div>
 
@@ -53,20 +42,6 @@
   scanned, of analysed pages for pages OCRed and rotated pages, of OCR-done documents for rotated docs, of label runs
   (one per document and PDF layer) for locate status.</p>
   {% if t.rotation_unknown %}<p class="muted">Rotation not checked: done before rotations were recorded; run <code>just ocr rotations &lt;source&gt;</code>.</p>{% endif %}
-</div>
-
-<div class="card">
-  <h2>Rotated documents ({{ rotated|length }})</h2>
-  {% if rotated %}
-  <table>
-    <tr><th>source</th><th>id</th><th>class</th><th class="num">pages</th><th class="num">rotated</th><th>pages and angles</th>{% if data_dir %}<th>PDF</th>{% endif %}</tr>
-    {% for d in rotated %}
-    <tr><td>{{ d.source }}</td><td>{{ d.id }}</td><td>{{ d.classification }}</td><td class="num">{{ d.pages }}</td><td class="num">{{ d.pages_rotated }}</td>
-      <td>{% for page, angle in d.rotated_pages[:12] %}p{{ page }} {{ angle }}°{{ ', ' if not loop.last }}{% endfor %}{% if d.rotated_pages|length > 12 %} …{% endif %}</td>
-      {% if data_dir %}<td><a href="{{ url_for('pdf', source=d.source, layer='raw', doc_id=d.id) }}" target="_blank">original</a> · <a href="{{ url_for('pdf', source=d.source, layer='enriched', doc_id=d.id) }}" target="_blank">OCR</a></td>{% endif %}</tr>
-    {% endfor %}
-  </table>
-  {% else %}<p class="muted">No rotated pages recorded.</p>{% endif %}
 </div>
 
 <div class="card">

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Dataset{% endblock %}
+{% block content %}
+<h1>Dataset</h1>
+<p class="lead">Public documents with their catalogue metadata as labels: SONAR for training, DOAB as outside test set.</p>
+<div class="grid">
+{% for s in summaries %}
+<div class="card">
+  <h2>{{ s.source }}</h2>
+  {% if s.missing %}<p class="muted">No DB yet: run <code>just db-pull {{ s.source }}</code>.</p>
+  {% elif not s.browse %}<p class="muted">No browse view: run <code>just db-pull {{ s.source }}</code>.</p>
+  {% else %}
+  <div class="tiles">
+    <div class="tile"><div class="muted">Documents</div><div class="big">{{ "{:,}".format(s.total) }}</div></div>
+    <div class="tile"><div class="muted">Years</div><div class="big">{{ "%s–%s"|format(*s.years) if s.years else "–" }}</div></div>
+  </div>
+  <table>
+    <tr><th>Kind</th><th class="num">documents</th></tr>
+    {% for kind, label, n in s.kinds %}<tr><td>{{ label or kind }}</td><td class="num">{{ "{:,}".format(n) }}</td></tr>{% endfor %}
+  </table>
+  <p class="muted">Languages: {% for lang, n in s.languages %}{{ lang or "none" }} {{ pct(n, s.total) }}{{ " · " if not loop.last }}{% endfor %}<br>
+  PDF: {% for status, n in s.pdf %}{{ status or "none" }} {{ "{:,}".format(n) }}{{ " · " if not loop.last }}{% endfor %}</p>
+  {% if s.found %}
+  <table>
+    <tr><th>Label found in the PDF</th><th class="num">rate</th><th style="width:40%"></th></tr>
+    {% for f in fields %}{% set c = s.found.get(f, {}) %}
+    <tr><td>{{ f }}</td><td class="num">{{ pct(c.found or 0, c.labelled or 0) }}</td><td><div class="bar" style="width:{{ (100 * c.found / c.labelled) if c.labelled else 0 }}%"></div></td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  <p><a class="button primary" href="{{ url_for('source_overview', name=s.source) }}">Browse documents</a><a class="button" href="{{ url_for('labels', source=s.source) }}">Label locations</a></p>
+  {% endif %}
+</div>
+{% endfor %}
+</div>
+{% endblock %}

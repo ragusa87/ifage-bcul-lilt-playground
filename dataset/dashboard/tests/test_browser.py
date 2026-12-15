@@ -144,3 +144,20 @@ def test_missing_file_without_fetch_gets_a_disabled_button(tmp_path):
     (tmp_path / "data/pub/pdf/1.pdf").write_bytes(make_pdf())
     page = client.get("/sources/pub/documents/1").get_data(as_text=True)
     assert "/pdf/pub/raw/1?download=1" in page and "button off" not in page
+
+
+def test_data_overview_summarises_each_source(app_and_dir):
+    html = app_and_dir[0].test_client().get("/").get_data(as_text=True)
+    assert "<h2>pub</h2>" in html and "2020–2020" in html and 'href="/sources/pub"' in html
+
+
+def test_browse_redirects_to_the_chosen_or_first_source(app_and_dir):
+    client = app_and_dir[0].test_client()
+    assert client.get("/browse").headers["Location"].endswith("/sources/pub")
+    assert client.get("/browse?source=nope").headers["Location"].endswith("/sources/pub")
+
+
+def test_source_pages_switch_source_with_the_selector(app_and_dir):
+    html = app_and_dir[0].test_client().get("/sources/pub").get_data(as_text=True)
+    assert 'onchange="location = this.value"' in html and '<option value="/sources/pub" selected>' in html
+    assert "All sources" not in html

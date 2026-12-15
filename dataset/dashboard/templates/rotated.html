@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Rotated documents{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('pipeline', source=current) }}">← OCR pipeline</a></p>
+<div class="card">
+  <h2>Rotated documents ({{ rotated|length }})</h2>
+  {% if rotated %}
+  <table>
+    <tr><th>source</th><th>id</th><th>class</th><th class="num">pages</th><th class="num">rotated</th><th>pages and angles</th>{% if data_dir %}<th>PDF</th>{% endif %}</tr>
+    {% for d in rotated %}
+    <tr><td>{{ d.source }}</td><td>{{ d.id }}</td><td>{{ d.classification }}</td><td class="num">{{ d.pages }}</td><td class="num">{{ d.pages_rotated }}</td>
+      <td>{% for page, angle in d.rotated_pages[:12] %}p{{ page }} {{ angle }}°{{ ', ' if not loop.last }}{% endfor %}{% if d.rotated_pages|length > 12 %} …{% endif %}</td>
+      {% if data_dir %}<td><a href="{{ url_for('pdf', source=d.source, layer='raw', doc_id=d.id) }}" target="_blank">original</a> · <a href="{{ url_for('pdf', source=d.source, layer='enriched', doc_id=d.id) }}" target="_blank">OCR</a></td>{% endif %}</tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted">No rotated pages recorded.</p>{% endif %}
+</div>
+
+{% endblock %}

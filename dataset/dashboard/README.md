@@ -2,11 +2,13 @@
 
 Cross-source pipeline dashboard on http://127.0.0.1:5001 (`just dashboard serve`). It reads every source in
 `dataset/sources.toml`, opens each source DB read-only and only queries the tables shared by all sources, so a new
-source shows up without code changes. The source selector in the header filters every page; "All sources" sums them.
+source shows up without code changes. The source selector filters every page ("All sources" sums them); on the browser pages it switches source, and
+`/browse` opens the selected or first source.
 
 | Page | Reads | Shows |
 | --- | --- | --- |
-| Pipeline (`/`) | `<table>` from `sources.toml`, `ocr_runs`, `label_docs` | OCR status per source (pending = documents without a run), born-digital / mixed / scanned, pages OCRed, OCR hours, rotated documents with pages and angles, runs not yet checked for rotation, OCR failures with their error, locate status |
+| Overview (`/`) | `browse_documents`, label stats | per source: documents, years, kinds, languages, PDF status, labels found per field, links to browse it and to its label locations |
+| OCR pipeline (`/pipeline`) | `<table>` from `sources.toml`, `ocr_runs`, `label_docs` | OCR status per source (pending = documents without a run), born-digital / mixed / scanned, pages OCRed, OCR hours, runs not yet checked for rotation, OCR failures with their error, locate status; rotated documents with pages and angles on `/pipeline/rotated` |
 | Source browser (`/sources/<name>`) | `browse_documents`, `rejects`, `harvest_log`, `pdf_files`, `raw_records` | per source: filters (kind, language, organisation or publisher, years, PDF status, MARC and articles when the source has them), charts, field coverage, rejects, harvest log, a paginated list, and a detail page with the raw records and PDF files |
 | Label locations (`/labels`) | `label_*` views from `just export stats <source>`, `label_locations`; PDF toggle: model input (OCR when available), original, OCR, original of OCRed documents only | found rate per field, first match page, match closest to the end, vertical band, first N + last M coverage, heatmap of match box centres on a 10x10 page grid |
 

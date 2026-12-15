@@ -47,22 +47,23 @@ def test_repo_config_lists_every_source():
 
 
 def test_pipeline_all_sources(client):
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/pipeline").get_data(as_text=True)
     assert "no DB yet" in html
     assert html.count("OcrError: boom") == 2
-    assert "p1 90°, p4 270°" in html
+    assert "p1 90°, p4 270°" not in html and "/pipeline/rotated" in html
+    assert "p1 90°, p4 270°" in client.get("/pipeline/rotated").get_data(as_text=True)
     assert "just ocr rotations" in html
     assert "ocr_output_invalid 2" in html
     assert "Blacklisted documents (2)" in html
-    assert "Blacklisted documents (1)" in client.get("/?source=sonar").get_data(as_text=True)
+    assert "Blacklisted documents (1)" in client.get("/pipeline?source=sonar").get_data(as_text=True)
 
 
 def test_pipeline_filtered_by_source(client):
-    html = client.get("/?source=sonar").get_data(as_text=True)
+    html = client.get("/pipeline?source=sonar").get_data(as_text=True)
     assert html.count("OcrError: boom") == 1
     assert "no DB yet" not in html
     assert '<option value="sonar" selected>' in html
-    assert client.get("/?source=unknown").status_code == 200
+    assert client.get("/pipeline?source=unknown").status_code == 200
 
 
 def test_labels_page(client):
@@ -84,7 +85,7 @@ def test_pdf_route(client):
 
 
 def test_every_source_gets_pdf_links(client):
-    html = client.get("/").get_data(as_text=True)
+    html = client.get("/pipeline/rotated").get_data(as_text=True)
     assert "/pdf/sonar/raw/1" in html
     assert client.get("/pdf/other/raw/1").status_code == 200
 
@@ -127,14 +128,15 @@ def test_labels_view_toggle(client):
 
 
 def test_per_source_shows_percentages(client):
-    html = client.get("/?source=sonar").get_data(as_text=True)
+    html = client.get("/pipeline?source=sonar").get_data(as_text=True)
     assert '3<div class="pct">60.0%</div>' in html
     assert '1<div class="pct">20.0%</div>' in html
 
 
 def test_standalone_header_links_its_own_pages(client):
     html = client.get("/labels").get_data(as_text=True)
-    assert 'class="site"' in html and '<a href="/labels" class="active"' in html
+    assert 'class="site"' in html and '<a href="/" class="active"' in html
+    assert '<a href="/labels" class="active">Label locations</a>' in html
     assert client.get("/theme.css").mimetype == "text/css"
 
 
@@ -144,3 +146,8 @@ def test_portal_nav_replaces_the_standalone_links(sources, tmp_path):
     client = create_app(sources, None, nav=ui.portal_links(), home="/").test_client()
     html = client.get("/").get_data(as_text=True)
     assert 'href="/results"' in html and 'href="/data/" class="active"' in html
+
+
+def test_overview_without_browse_view_asks_for_db_pull(client):
+    html = client.get("/").get_data(as_text=True)
+    assert "No DB yet: run <code>just db-pull absent</code>" in html and "No browse view" in html
