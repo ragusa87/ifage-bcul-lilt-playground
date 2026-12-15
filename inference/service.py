@@ -8,11 +8,13 @@ from collections.abc import Callable
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 import main as cli
 import predict
 
+PAGE = Path(__file__).resolve().parent / "static" / "index.html"
 Predictor = Callable[[Path], dict]
 Ocr = Callable[[Path, Path], dict]
 
@@ -55,6 +57,10 @@ def create_app(predictor: Predictor, ocr: Ocr = just_ocr, run: str = "") -> Fast
     app = FastAPI(title="BCUL metadata extraction", version="0.1.0",
                   description="Title, authors and publication date of a PDF, each with a confidence score")
     lock = threading.Lock()
+
+    @app.get("/", include_in_schema=False)
+    def page() -> FileResponse:
+        return FileResponse(PAGE, media_type="text/html")
 
     @app.get("/health")
     def health() -> dict:

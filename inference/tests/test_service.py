@@ -18,6 +18,12 @@ def client(predictor=lambda pdf: FIELDS, ocr=None):
     return TestClient(service.create_app(predictor, ocr or copy, run="r"))
 
 
+def test_page_posts_to_predict():
+    response = client().get("/")
+    assert response.status_code == 200 and response.headers["content-type"].startswith("text/html")
+    assert 'fetch("predict"' in response.text
+
+
 def test_health():
     assert client().get("/health").json() == {"status": "ok", "run": "r"}
 

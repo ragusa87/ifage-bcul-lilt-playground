@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extraction de métadonnées</title>
+<style>
+:root {
+  --bg: #f7f7f5; --card: #ffffff; --text: #1d1d1b; --muted: #6b6b66; --line: #e2e2dc;
+  --accent: #2f5d8a; --good: #2e7d4f; --warn: #b7791f; --bad: #b3261e; --track: #ececE6;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #161615; --card: #1f1f1d; --text: #ececE8; --muted: #9a9a93; --line: #34342f;
+    --accent: #7fb0e0; --good: #6cc391; --warn: #e3b25c; --bad: #f08a80; --track: #2c2c28;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 22px; margin: 0 0 4px; }
+.sub { color: var(--muted); margin: 0 0 24px; }
+#drop {
+  display: block; border: 2px dashed var(--line); border-radius: 10px; padding: 36px 16px; text-align: center;
+  background: var(--card); cursor: pointer; transition: border-color .15s;
+}
+#drop.over, #drop:hover { border-color: var(--accent); }
+#drop input { display: none; }
+#drop strong { color: var(--accent); }
+#status { margin: 16px 0; color: var(--muted); min-height: 1.5em; }
+#status.error { color: var(--bad); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px 20px; }
+.field { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.field:last-child { border-bottom: 0; }
+.label { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.value { font-size: 17px; margin: 2px 0 6px; overflow-wrap: anywhere; }
+.value.none { color: var(--muted); font-style: italic; font-size: 15px; }
+.conf { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--muted); }
+.bar { flex: 1; max-width: 220px; height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.bar span { display: block; height: 100%; }
+.review { color: var(--warn); font-weight: 600; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0; color: var(--muted); font-size: 13px; }
+details { margin-top: 12px; }
+summary { cursor: pointer; color: var(--muted); }
+pre { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; font-size: 12px; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Extraction de métadonnées</h1>
+  <p class="sub">Titre, auteurs et date de publication d'un PDF, avec un score de confiance par champ.</p>
+  <label id="drop">
+    <input id="file" type="file" accept="application/pdf,.pdf">
+    <div><strong>Choisir un PDF</strong> ou le déposer ici</div>
+  </label>
+  <div id="status"></div>
+  <section id="result" hidden>
+    <div class="card" id="fields"></div>
+    <div class="meta" id="meta"></div>
+    <details><summary>JSON</summary><pre id="raw"></pre></details>
+  </section>
+</main>
+<script>
+const REVIEW_BELOW = 0.5;
+const drop = document.getElementById("drop");
+const input = document.getElementById("file");
+const statusEl = document.getElementById("status");
+const result = document.getElementById("result");
+
+function color(c) { return c >= 0.8 ? "var(--good)" : c >= REVIEW_BELOW ? "var(--warn)" : "var(--bad)"; }
+
+function fieldRow(label, span, extra) {
+  const row = document.createElement("div");
+  row.className = "field";
+  const name = document.createElement("div");
+  name.className = "label";
+  name.textContent = label;
+  const value = document.createElement("div");
+  value.className = span ? "value" : "value none";
+  value.textContent = span ? span.text + (extra || "") : "non trouvé";
+  row.append(name, value);
+  if (span) {
+    const conf = document.createElement("div");
+    conf.className = "conf";
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    const fill = document.createElement("span");
+    fill.style.width = (span.confidence * 100).toFixed(0) + "%";
+    fill.style.background = color(span.confidence);
+    bar.append(fill);
+    const text = document.createElement("span");
+    text.textContent = `confiance ${(span.confidence * 100).toFixed(1)} % · page ${span.page}`;
+    conf.append(bar, text);
+    if (span.confidence < REVIEW_BELOW) {
+      const flag = document.createElement("span");
+      flag.className = "review";
+      flag.textContent = "à vérifier";
+      conf.append(flag);
+    }
+    row.append(conf);
+  }
+  return row;
+}
+
+function render(data, elapsed) {
+  const fields = document.getElementById("fields");
+  fields.replaceChildren(fieldRow("Titre", data.title));
+  if (data.authors.length) data.authors.forEach((a, i) => fields.append(fieldRow(i ? "Auteur " + (i + 1) : "Auteur", a)));
+  else fields.append(fieldRow("Auteur", null));
+  fields.append(fieldRow("Date", data.date, data.year && data.date && data.date.text !== String(data.year) ? ` → ${data.year}` : ""));
+  const ocr = data.ocr.ocr ? `OCR ${data.ocr.ocr_seconds} s` : "sans OCR";
+  const items = [`${data.ocr.classification.replace("_", " ")}, ${ocr}`, `modèle ${data.seconds} s`,
+    `pages lues ${data.pages_read.join(", ")} sur ${data.pages}`, `${data.windows} fenêtre${data.windows > 1 ? "s" : ""}`,
+    `total ${elapsed.toFixed(1)} s`, `${data.run} · ${data.device}`];
+  document.getElementById("meta").replaceChildren(...items.map(t => Object.assign(document.createElement("span"), {textContent: t})));
+  document.getElementById("raw").textContent = JSON.stringify(data, null, 2);
+  result.hidden = false;
+}
+
+async function send(file) {
+  if (!file) return;
+  result.hidden = true;
+  statusEl.className = "";
+  statusEl.textContent = `Analyse de ${file.name}…`;
+  const body = new FormData();
+  body.append("file", file);
+  const start = performance.now();
+  try {
+    const response = await fetch("predict", {method: "POST", body});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || response.statusText);
+    statusEl.textContent = file.name;
+    render(data, (performance.now() - start) / 1000);
+  } catch (error) {
+    statusEl.className = "error";
+    statusEl.textContent = "Erreur : " + error.message;
+  }
+}
+
+input.addEventListener("change", () => send(input.files[0]));
+["dragenter", "dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", ev => send(ev.dataTransfer.files[0]));
+</script>
+</body>
+</html>
