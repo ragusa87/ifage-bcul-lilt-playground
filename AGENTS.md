@@ -126,4 +126,4 @@ The jury slides are built from `JOURNAL.md`. At the end of every session, add an
 | Dataset   | `fetch` `stats` (root); per source `harvest` `download` `stats`; `ocr run`, `export locate` `split` `build` `push` |
 | Training  | `data-pull` `train` `eval` `bench` `run` `weights-push` `weights-pull` `tensorboard` |
 | Inference | `predict` `serve` (root)                                                |
-| Infra     | `infra/gpu-setup.sh` bootstrap, local TensorBoard monitoring            |
+| Infra     | `gpu-up` `gpu-down` (root), `infra/gpu-setup.sh` bootstrap, TensorBoard; see `infra/README.md` |

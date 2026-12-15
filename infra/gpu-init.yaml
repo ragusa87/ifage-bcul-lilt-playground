@@ -1,0 +1,13 @@
+#cloud-config
+package_update: true
+packages: [ubuntu-drivers-common, tmux]
+mounts:
+  - [LABEL=ifage-data, /mnt/data, ext4, "defaults,nofail", "0", "2"]
+runcmd:
+  - mkdir -p /mnt/data && (mount /mnt/data || true)
+  - chown ubuntu:ubuntu /mnt/data
+  - sudo -u ubuntu ln -sfn /mnt/data /home/ubuntu/ifage-data
+  - ubuntu-drivers install
+power_state:
+  mode: reboot
+  condition: true

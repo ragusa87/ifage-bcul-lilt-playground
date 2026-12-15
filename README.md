@@ -10,7 +10,7 @@ PDF's first and last pages and extracts its **title**, **authors** and **publica
 | `training/` | Graded code: fine-tuning, evaluation, benchmark, one-command run (`run.py`). See [training/README.md](training/README.md) |
 | `inference/` | Graded code: PDF → fields JSON (`just predict`) and an HTTP service (`just serve`). See [inference/README.md](inference/README.md) |
 | `dataset/` | Produces the training data: harvests public metadata (SONAR, DOAB), downloads and OCRs the PDFs, locates the labels, splits by group and writes one model-input Parquet file per document (words, boxes, BIO tags, no labels) plus the split in the source DB. See [dataset/README.md](dataset/README.md) |
-| `infra/` | GPU VM bootstrap |
+| `infra/` | GPU VM: create, bootstrap, delete ([infra/README.md](infra/README.md)) |
 | [JOURNAL.md](JOURNAL.md) | One entry per session: decisions, difficulties, metrics |
 
 Reproduce a run (needs the public bucket keys in `.env`, see `.env.example`):

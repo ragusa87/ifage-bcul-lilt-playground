@@ -70,9 +70,10 @@ main() {
 
 Ready. Next:
   cd $REPO_DIR
-  just training data-pull <source> <export>
-  just training run <run> --source <source> --export <export> [--freeze-epochs 1]
-  just training tensorboard   # laptop: ssh -L 6006:localhost:6006 <vm>
+  tmux new -s train
+  just training run baseline   # or another file in training/configs
+  just training tensorboard    # laptop: ssh -L 6006:localhost:6006 <vm>
+See infra/README.md.
 EOF
 }
 

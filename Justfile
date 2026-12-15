@@ -76,3 +76,28 @@ predict pdf *args:
 # HTTP service on 127.0.0.1:8000: POST a PDF to /predict (multipart field `file`), Swagger UI at /docs, e.g. `just serve [--port 8000 --host 0.0.0.0 --run stage1-e1]`
 serve *args:
     cd inference && uv run --quiet python service.py {{args}}
+
+os_cloud := env("OS_CLOUD", "PCP-RCSFMPD-dc3-a")
+gpu_flavor := "nvl4-a8-ram16-disk80-perf1"
+gpu_image := "Ubuntu 24.04 LTS Noble Numbat"
+
+# Create the GPU VM with the ifage-data volume attached (driver install + reboot by cloud-init), e.g. `just gpu-up`
+gpu-up name="ifage-gpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export OS_CLOUD={{quote(os_cloud)}}
+    [ "$(openstack volume show ifage-data -f value -c status)" = available ] || { echo "volume ifage-data is not available" >&2; exit 1; }
+    openstack server create --flavor {{quote(gpu_flavor)}} --image {{quote(gpu_image)}} --network ext-net1 \
+        --key-name laurent --security-group default --security-group ssh --user-data infra/gpu-init.yaml \
+        --wait {{quote(name)}} -f value -c addresses
+    openstack server add volume {{quote(name)}} ifage-data
+    echo "driver install and reboot take a few minutes; then: ssh ubuntu@<ip> nvidia-smi"
+
+# Unmount the data volume and delete the GPU VM; the ifage-data volume is kept, e.g. `just gpu-down ubuntu@<ip>`
+gpu-down host name="ifage-gpu":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export OS_CLOUD={{quote(os_cloud)}}
+    ssh {{quote(host)}} 'tmux kill-server 2>/dev/null; pkill -f tensorboard; [ -f ~/bcul-ifage/.env ] && shred -u ~/bcul-ifage/.env; sync; sudo umount /mnt/data'
+    openstack server delete --wait {{quote(name)}}
+    openstack volume list -f value -c Name -c Size -c Status
