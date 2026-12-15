@@ -16,15 +16,15 @@ kind_column = "kind"
 raw_dir = "sonar.ch/pdf"
 enriched_dir = "sonar.ch/enriched/pdf"
 
-[patrinum]
-db = "dataset/patrinum/patrinum.db"
+[offline]
+db = "dataset/offline/offline.db"
 table = "ocr_documents"
 id_column = "id"
 url_column = "pdf_url"
 language_column = "language"
 kind_column = "kind"
-raw_dir = "patrinum/pdf"
-enriched_dir = "patrinum/enriched/pdf"
+raw_dir = "offline/pdf"
+enriched_dir = "offline/enriched/pdf"
 fetch = false
 """
 
@@ -60,10 +60,10 @@ def test_load_source_resolves_paths(source):
     assert source.fetch is True
 
 
-def test_load_source_private_disables_fetch(tmp_path):
+def test_load_source_reads_fetch(tmp_path):
     config = tmp_path / "sources.toml"
     config.write_text(CONFIG)
-    assert load_source(config, "patrinum", Path("/repo"), Path("/data")).fetch is False
+    assert load_source(config, "offline", Path("/repo"), Path("/data")).fetch is False
 
 
 def test_load_source_unknown(tmp_path):

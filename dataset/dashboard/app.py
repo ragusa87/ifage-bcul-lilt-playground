@@ -137,8 +137,10 @@ def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: w
         return sources[name], conn
 
     def pdf_state(source: Source, doc_id: str, status: str | None = None) -> str | None:
-        on_disk = bool(data_dir and SAFE_ID.match(doc_id) and (data_dir / source.raw_dir / f"{doc_id}.pdf").exists())
-        return browser.pdf_state(on_disk, source.private or data_dir is None, source.fetch, status)
+        if data_dir is None:
+            return None
+        on_disk = bool(SAFE_ID.match(doc_id) and (data_dir / source.raw_dir / f"{doc_id}.pdf").exists())
+        return browser.pdf_state(on_disk, source.fetch, status)
 
     @app.context_processor
     def helpers():
@@ -196,7 +198,7 @@ def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: w
 
     @app.route("/pdf/<source>/<layer>/<doc_id>")
     def pdf(source, layer, doc_id):
-        if data_dir is None or source not in sources or sources[source].private:
+        if data_dir is None or source not in sources:
             abort(404)
         if layer not in ("raw", "enriched") or not SAFE_ID.match(doc_id):
             abort(404)

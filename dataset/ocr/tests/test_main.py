@@ -58,7 +58,7 @@ def test_main_requires_data_dir(monkeypatch):
 
 def test_main_requires_source_db(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "ROOT", tmp_path)
-    assert main.main(["run", "--source", "patrinum", "--data-dir", str(tmp_path)]) == 2
+    assert main.main(["run", "--source", "doab", "--data-dir", str(tmp_path)]) == 2
 
 
 def test_parser_rotations():

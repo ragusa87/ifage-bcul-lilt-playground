@@ -3,27 +3,17 @@ import pytest
 from source_config import docker_network_flag, pdfs_target, push_target, remote
 
 CONFIG = """
-[public]
+[default]
 db = "x"
-private = false
 
-[explicit]
+[fetching]
 db = "x"
-private = false
 fetch = true
 
-[unmarked]
-db = "x"
-
-[nda_fetching]
-db = "x"
-private = true
-fetch = true
-
-[private]
+[offline]
 db = "x"
 fetch = false
-remote = "ifage_private:"
+remote = "crypt:"
 """
 
 
@@ -34,10 +24,7 @@ def config(tmp_path):
     return path
 
 
-@pytest.mark.parametrize(("name", "flag"), [
-    ("public", ""), ("explicit", ""), ("private", "--network none"), ("unmarked", "--network none"),
-    ("nda_fetching", "--network none"),
-])
+@pytest.mark.parametrize(("name", "flag"), [("default", ""), ("fetching", ""), ("offline", "--network none")])
 def test_network_flag(config, name, flag):
     assert docker_network_flag(config, name) == flag
 
@@ -55,9 +42,9 @@ def test_repo_sources_fetch_online():
 
 
 def test_remote(config):
-    assert remote(config, "private") == "ifage_private:"
+    assert remote(config, "offline") == "crypt:"
     with pytest.raises(SystemExit):
-        remote(config, "public")
+        remote(config, "default")
 
 
 def test_repo_sources_push_to_the_public_remote():

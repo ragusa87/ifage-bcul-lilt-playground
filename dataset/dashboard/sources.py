@@ -17,7 +17,6 @@ class Source:
     table: str
     raw_dir: str
     enriched_dir: str
-    private: bool = True
     fetch: bool = False
 
 
@@ -27,7 +26,7 @@ def load_sources(config: Path = CONFIG, root: Path = ROOT) -> dict[str, Source]:
         if not IDENTIFIER.match(entry["table"]):
             raise ValueError(f"invalid table for {name}: {entry['table']!r}")
         sources[name] = Source(name, root / entry["db"], entry["table"], entry["raw_dir"], entry["enriched_dir"],
-                               entry.get("private", True), entry.get("fetch", False))
+                               entry.get("fetch", False))
     return sources
 
 

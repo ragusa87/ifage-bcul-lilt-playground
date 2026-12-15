@@ -66,9 +66,8 @@ def make_db(path: Path, source: str = "sonar", views: bool = True) -> sqlite3.Co
     return conn
 
 
-def write_config(path: Path, sources: dict[str, str], private: set[str] = frozenset()) -> Path:
+def write_config(path: Path, sources: dict[str, str]) -> Path:
     path.write_text("".join(
         f'[{name}]\ndb = "{db}"\ntable = "documents"\nraw_dir = "{name}/pdf"\nenriched_dir = "{name}/enriched/pdf"\n'
-        f'private = {"true" if name in private else "false"}\n'
         for name, db in sources.items()))
     return path

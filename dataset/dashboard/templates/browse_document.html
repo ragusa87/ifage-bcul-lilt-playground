@@ -5,7 +5,7 @@
   <h2>{{ doc.title or '(no title)' }}{% if doc.subtitle %} : {{ doc.subtitle }}{% endif %}</h2>
   <p>
     <a href="{{ url_for('source_documents', name=source.name) }}">&larr; {{ source.name }} documents</a>
-    {% if doc.pdf_url and not source.private %} · <a href="{{ doc.pdf_url }}" target="_blank" rel="noopener">source PDF URL</a>{% endif %}
+    {% if doc.pdf_url %} · <a href="{{ doc.pdf_url }}" target="_blank" rel="noopener">source PDF URL</a>{% endif %}
   </p>
   <table>
     {% for key, value in fields %}<tr><th>{{ key }}</th><td>{{ value if value is not none else '' }}</td></tr>{% endfor %}
@@ -20,7 +20,7 @@
     <tr>
       <td>{{ f.id }}</td><td class="num">{{ f.pages or '' }}</td><td class="num">{{ f.size or '' }}</td>
       <td class="muted">{{ (f.sha256 or '')[:12] }}</td><td class="bad">{{ f.error or '' }}</td>
-      <td>{% if source.private %}<span class="muted">private, local only</span>{% else %}{% with doc_id=f.id, status='error' if f.error else 'ok', view=true, small=false %}{% include "_pdf_buttons.html" %}{% endwith %}{% endif %}</td>
+      <td>{% with doc_id=f.id, status='error' if f.error else 'ok', view=true, small=false %}{% include "_pdf_buttons.html" %}{% endwith %}</td>
     </tr>
     {% endfor %}
   </table>

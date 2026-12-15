@@ -196,12 +196,12 @@ def test_ocr_image_only_pdf(tmp_path, source):
 
 
 def test_process_without_fetch_fails_on_missing_raw(source):
-    private = dataclasses.replace(source, fetch=False)
+    offline = dataclasses.replace(source, fetch=False)
 
     def no_network(url):
         raise AssertionError("must not fetch")
 
-    outcome = process(Document("1", "u", "fre"), Settings(source=private), fetch=no_network, run=fake_ocr())
+    outcome = process(Document("1", "u", "fre"), Settings(source=offline), fetch=no_network, run=fake_ocr())
     assert outcome.run.status == "failed"
     assert outcome.run.error.startswith("MissingRawError")
 

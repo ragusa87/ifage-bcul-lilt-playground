@@ -44,10 +44,8 @@ def make_source_db(path):
 @pytest.fixture
 def app_and_dir(tmp_path):
     make_source_db(tmp_path / "pub.db")
-    make_source_db(tmp_path / "priv.db")
     (tmp_path / "sources.toml").write_text(
-        '[pub]\ndb = "pub.db"\ntable = "documents"\nraw_dir = "pub/pdf"\nenriched_dir = "pub/e"\nprivate = false\nfetch = true\n'
-        '[priv]\ndb = "priv.db"\ntable = "documents"\nraw_dir = "priv/pdf"\nenriched_dir = "priv/e"\nprivate = true\n')
+        '[pub]\ndb = "pub.db"\ntable = "documents"\nraw_dir = "pub/pdf"\nenriched_dir = "pub/e"\nfetch = true\n')
     fetched = []
 
     def fetch_pdf(url):
@@ -80,16 +78,6 @@ def test_document_detail_shows_raw_and_files(app_and_dir):
     assert client.get("/sources/pub/documents/404").status_code == 404
 
 
-def test_private_metadata_is_browsable_but_pdfs_are_not(app_and_dir):
-    app, data_dir = app_and_dir
-    client = app.test_client()
-    page = client.get("/sources/priv/documents/1").get_data(as_text=True)
-    assert "Les oiseaux" in page and "private, local only" in page and "/pdf/priv/" not in page
-    (data_dir / "priv/pdf").mkdir(parents=True)
-    (data_dir / "priv/pdf/1.pdf").write_bytes(make_pdf())
-    assert client.get("/pdf/priv/raw/1").status_code == 404
-
-
 def test_public_pdf_is_fetched_once_and_cached(app_and_dir):
     app, data_dir = app_and_dir
     client = app.test_client()
@@ -103,7 +91,7 @@ def test_public_pdf_is_fetched_once_and_cached(app_and_dir):
 def test_refused_upstream_pdf_is_a_502_and_not_cached(tmp_path):
     make_source_db(tmp_path / "pub.db")
     (tmp_path / "sources.toml").write_text(
-        '[pub]\ndb = "pub.db"\ntable = "documents"\nraw_dir = "pub/pdf"\nenriched_dir = "pub/e"\nprivate = false\nfetch = true\n')
+        '[pub]\ndb = "pub.db"\ntable = "documents"\nraw_dir = "pub/pdf"\nenriched_dir = "pub/e"\nfetch = true\n')
 
     def refuse(url):
         raise urllib.error.HTTPError(url, 403, "Forbidden", {}, None)
@@ -118,7 +106,7 @@ def test_outdated_db_asks_for_db_pull(tmp_path):
     import sqlite3
     sqlite3.connect(tmp_path / "old.db").execute("CREATE TABLE documents (pid TEXT)").connection.close()
     (tmp_path / "sources.toml").write_text(
-        '[old]\ndb = "old.db"\ntable = "documents"\nraw_dir = "o"\nenriched_dir = "e"\nprivate = false\n')
+        '[old]\ndb = "old.db"\ntable = "documents"\nraw_dir = "o"\nenriched_dir = "e"\n')
     client = create_app(load_sources(tmp_path / "sources.toml", tmp_path), None).test_client()
     response = client.get("/sources/old")
     assert response.status_code == 409 and "just db-pull old" in response.get_data(as_text=True)
@@ -132,26 +120,23 @@ def test_parse_filters_and_page_links():
 
 
 def test_pdf_state():
-    assert pdf_state(True, True, True, "ok") is None
-    assert pdf_state(True, False, False, "error") == "local"
-    assert pdf_state(False, False, True, None) == "fetch"
-    assert pdf_state(False, False, True, "error") == "missing"
-    assert pdf_state(False, False, False, "ok") == "missing"
+    assert pdf_state(True, False, "error") == "local"
+    assert pdf_state(False, True, None) == "fetch"
+    assert pdf_state(False, True, "error") == "missing"
+    assert pdf_state(False, False, "ok") == "missing"
 
 
-def test_document_list_has_lazy_download_buttons_except_for_private(app_and_dir):
+def test_document_list_has_lazy_download_buttons(app_and_dir):
     app, data_dir = app_and_dir
     client = app.test_client()
     page = client.get("/sources/pub/documents").get_data(as_text=True)
     assert "/pdf/pub/raw/2?download=1" in page and "fetched from the publisher on first click" in page
-    private = client.get("/sources/priv/documents").get_data(as_text=True)
-    assert "/pdf/priv/" not in private and "Download" not in private
 
 
 def test_missing_file_without_fetch_gets_a_disabled_button(tmp_path):
     make_source_db(tmp_path / "pub.db")
     (tmp_path / "sources.toml").write_text(
-        '[pub]\ndb = "pub.db"\ntable = "documents"\nraw_dir = "pub/pdf"\nenriched_dir = "pub/e"\nprivate = false\n')
+        '[pub]\ndb = "pub.db"\ntable = "documents"\nraw_dir = "pub/pdf"\nenriched_dir = "pub/e"\n')
     (tmp_path / "data/pub/pdf").mkdir(parents=True)
     client = create_app(load_sources(tmp_path / "sources.toml", tmp_path), tmp_path / "data").test_client()
     page = client.get("/sources/pub/documents/1").get_data(as_text=True)

@@ -7,7 +7,7 @@
 {% include "_browse_filters.html" %}
 <div class="card">
   <div class="big">{{ "{:,}".format(data.total) }}</div>
-  <div class="muted">documents matching · <a href="{{ url_for('source_documents', name=source.name) }}{{ query_with() }}">browse</a>{% if source.private %} · PDFs are private and never served{% endif %}</div>
+  <div class="muted">documents matching · <a href="{{ url_for('source_documents', name=source.name) }}{{ query_with() }}">browse</a></div>
 </div>
 <div class="grid">
   <div class="card"><h2>Kind</h2><canvas class="chart" id="kinds"></canvas></div>

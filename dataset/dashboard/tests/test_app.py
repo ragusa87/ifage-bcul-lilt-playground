@@ -13,7 +13,7 @@ def sources(tmp_path):
     make_db(tmp_path / "sonar.db", "sonar").close()
     make_db(tmp_path / "other.db", "other", views=False).close()
     config = write_config(tmp_path / "sources.toml",
-                          {"sonar": "sonar.db", "other": "other.db", "patrinum": "missing.db"}, private={"other"})
+                          {"sonar": "sonar.db", "other": "other.db", "absent": "missing.db"})
     return load_sources(config, tmp_path)
 
 
@@ -27,9 +27,9 @@ def client(sources, tmp_path):
 
 
 def test_load_sources_and_connect(sources, tmp_path):
-    assert list(sources) == ["sonar", "other", "patrinum"]
+    assert list(sources) == ["sonar", "other", "absent"]
     assert sources["sonar"].db == tmp_path / "sonar.db"
-    assert connect(sources["patrinum"]) is None
+    assert connect(sources["absent"]) is None
     conn = connect(sources["sonar"])
     with pytest.raises(Exception):
         conn.execute("CREATE TABLE x (a)")
@@ -43,7 +43,7 @@ def test_load_sources_rejects_bad_table(tmp_path):
 
 
 def test_repo_config_lists_every_source():
-    assert {"sonar", "patrinum"} <= set(load_sources(CONFIG))
+    assert {"sonar", "doab"} <= set(load_sources(CONFIG))
 
 
 def test_pipeline_all_sources(client):
@@ -71,7 +71,7 @@ def test_labels_page(client):
     assert "First match page" in html and "+ last 1" in html
     sonar_only = client.get("/labels?source=sonar").get_data(as_text=True)
     assert "No stats views yet" not in sonar_only
-    assert client.get("/labels?source=patrinum").status_code == 200
+    assert client.get("/labels?source=absent").status_code == 200
 
 
 def test_pdf_route(client):
@@ -81,26 +81,12 @@ def test_pdf_route(client):
     assert client.get("/pdf/sonar/raw/..%2F..%2Fsecret").status_code == 404
     assert client.get("/pdf/sonar/other/1").status_code == 404
     assert client.get("/pdf/unknown/raw/1").status_code == 404
-    assert client.get("/pdf/other/raw/1").status_code == 404
 
 
-def test_private_sources_get_no_pdf_links(client):
+def test_every_source_gets_pdf_links(client):
     html = client.get("/").get_data(as_text=True)
     assert "/pdf/sonar/raw/1" in html
-    assert "/pdf/other/" not in html
-    assert ">private<" in html
-    assert "/pdf/other/" not in client.get("/?source=other").get_data(as_text=True)
-
-
-def test_sources_are_private_unless_marked_public(tmp_path):
-    config = tmp_path / "sources.toml"
-    config.write_text('[a]\ndb = "a.db"\ntable = "t"\nraw_dir = "a"\nenriched_dir = "b"\n')
-    assert load_sources(config, tmp_path)["a"].private
-
-
-def test_repo_config_marks_patrinum_private():
-    sources = load_sources(CONFIG)
-    assert sources["patrinum"].private and not sources["sonar"].private
+    assert client.get("/pdf/other/raw/1").status_code == 200
 
 
 def test_labels_cache_refreshes_when_locate_writes(sources, tmp_path):
