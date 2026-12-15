@@ -42,6 +42,7 @@ clone_repo() {
 
 install_env() {
     mkdir -p "$DATA_DIR"
+    [[ -f "$DATA_DIR/.env.handoff" ]] && shred -u "$DATA_DIR/.env.handoff"
     mv "$ENV_FILE" "$REPO_DIR/.env"
     chmod 600 "$REPO_DIR/.env"
     if grep -q '^IFAGE_DATA_DIR=' "$REPO_DIR/.env"; then

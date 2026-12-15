@@ -81,7 +81,7 @@ os_cloud := env("OS_CLOUD", "PCP-RCSFMPD-dc3-a")
 gpu_flavor := "nvl4-a8-ram16-disk80-perf1"
 gpu_image := "Ubuntu 24.04 LTS Noble Numbat"
 
-# Create the GPU VM with the ifage-data volume attached (driver install + reboot by cloud-init), e.g. `just gpu-up`
+# Create the GPU VM with the ifage-data volume, wait for the driver, copy .env and bootstrap it, e.g. `just gpu-up`
 gpu-up name="ifage-gpu":
     #!/usr/bin/env bash
     set -euo pipefail
@@ -91,7 +91,16 @@ gpu-up name="ifage-gpu":
         --key-name laurent --security-group default --security-group ssh --user-data infra/gpu-init.yaml \
         --wait {{quote(name)}} -f value -c addresses
     openstack server add volume {{quote(name)}} ifage-data
-    echo "driver install and reboot take a few minutes; then: ssh ubuntu@<ip> nvidia-smi"
+    ip=$(openstack server show {{quote(name)}} -f json -c addresses | python3 -c 'import json,sys; print(next(a for v in json.load(sys.stdin)["addresses"].values() for a in v if "." in a))')
+    ssh-keygen -R "$ip" >/dev/null 2>&1 || true
+    echo "waiting for the NVIDIA driver and the reboot on $ip"
+    for i in $(seq 1 90); do
+        ssh -o StrictHostKeyChecking=accept-new -o ConnectTimeout=5 -o BatchMode=yes "ubuntu@$ip" nvidia-smi -L 2>/dev/null && break
+        sleep 10
+    done
+    scp -q infra/gpu-setup.sh .env "ubuntu@$ip:"
+    ssh -A "ubuntu@$ip" bash gpu-setup.sh
+    echo "ready: ssh -A -L 6006:localhost:6006 ubuntu@$ip"
 
 # Unmount the data volume and delete the GPU VM; the ifage-data volume is kept, e.g. `just gpu-down ubuntu@<ip>`
 gpu-down host name="ifage-gpu":

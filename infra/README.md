@@ -14,34 +14,27 @@ The laptop needs the `openstack` CLI with the cloud `PCP-RCSFMPD-dc3-a` in `~/.c
 
 The VM itself is disposable: create it for a training session, delete it after.
 
-## 1. Create the VM
+## 1. Create and bootstrap the VM
+
+From the laptop, at the repo root (the SSH agent must hold a key with access to the GitLab repo):
 
 ```
 just gpu-up
 ```
 
-Creates `ifage-gpu` (`nvl4-a8-ram16-disk80-perf1`: Nvidia L4 24 GB, 8 vCPU, 16 GB RAM, 80 GB disk; image Ubuntu 24.04,
-network `ext-net1`) with [gpu-init.yaml](gpu-init.yaml) as cloud-init, then attaches `ifage-data`. Cloud-init mounts the
-volume by label on `/mnt/data`, links `~/ifage-data` to it, installs the NVIDIA driver and reboots. After a few minutes:
+1. Creates `ifage-gpu` (`nvl4-a8-ram16-disk80-perf1`: Nvidia L4 24 GB, 8 vCPU, 16 GB RAM, 80 GB disk; image Ubuntu
+   24.04, network `ext-net1`) with [gpu-init.yaml](gpu-init.yaml) as cloud-init, and attaches `ifage-data`. Cloud-init
+   mounts the volume by label on `/mnt/data`, links `~/ifage-data` to it, installs the NVIDIA driver and reboots.
+2. Waits until `nvidia-smi` lists the L4 (a few minutes).
+3. Copies `infra/gpu-setup.sh` and the laptop's `.env` to the VM and runs the setup with the SSH agent forwarded:
+   it installs `git`, `sqlite3`, `tmux`, `uv`, `just` and `rclone`, clones the repo into `~/bcul-ifage`, moves `.env`
+   there (mode 600) with `IFAGE_DATA_DIR=~/ifage-data` (the volume), shreds a leftover `.env.handoff` on the volume,
+   runs `uv sync` in `training/` and checks that torch sees the GPU.
 
-```
-ssh ubuntu@<ip> nvidia-smi        # lists the L4
-```
+To rerun only the setup (it pulls the repo and resyncs): `scp infra/gpu-setup.sh .env ubuntu@<ip>:` then
+`ssh -A ubuntu@<ip> bash gpu-setup.sh`.
 
-## 2. Bootstrap
-
-From the laptop, at the repo root (the SSH agent must hold a key with access to the GitLab repo):
-
-```
-scp infra/gpu-setup.sh .env ubuntu@<ip>:
-ssh -A ubuntu@<ip> bash gpu-setup.sh
-```
-
-`gpu-setup.sh` installs `git`, `sqlite3`, `tmux`, `uv`, `just` and `rclone`, clones the repo into `~/bcul-ifage`, moves
-`~/.env` there with `IFAGE_DATA_DIR=~/ifage-data` (the volume), runs `uv sync` in `training/` and checks that torch sees
-the GPU. Running it again pulls the repo and resyncs.
-
-## 3. Train
+## 2. Train
 
 ```
 ssh -A -L 6006:localhost:6006 ubuntu@<ip>
@@ -60,7 +53,7 @@ just training run baseline 2>&1 | tee ~/baseline.log
   the start of training.
 - Before a run, tag the commit it uses (`<date>-<source>-<export>`, see the root README) and push the tag.
 
-## 4. Stop paying
+## 3. Stop paying
 
 ```
 just gpu-down ubuntu@<ip>
