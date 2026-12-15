@@ -26,7 +26,7 @@ training-time windowing. The output holds document text: never run it on private
 | Route | Does |
 | --- | --- |
 | `POST /predict` | multipart field `file` (a PDF): `just ocr file`, then the model; the JSON above plus `ocr` (`classification`, `ocr`, `ocr_seconds`). 415 when not a PDF, 422 when OCR fails |
-| `GET /` | upload page (French): drop a PDF, see each field with its confidence bar, "à vérifier" below 0.5, timings and the raw JSON |
+| `GET /` | upload page (French): drop a PDF, see each field with its confidence bar, "à vérifier" below 0.5, timings and the raw JSON, next to the PDF itself (shown by the browser from the picked file, never sent back by the server); "page N" jumps the viewer to that page |
 | `GET /health` | `{"status": "ok", "run": ...}` |
 | `GET /docs`, `/openapi.json` | Swagger UI and the OpenAPI schema |
 
