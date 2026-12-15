@@ -630,6 +630,33 @@ flowchart LR
   </section>
 </section>
 
+
+<section>
+  <p class="kicker">8 · Le code et la suite</p>
+  <h2>Le dépôt et la suite pour la BCUL</h2>
+  <div class="cols">
+    <div class="box">
+      <h3>Le code</h3>
+      <ul>
+        <li><code>dataset/</code> → <code>training/</code> → <code>inference/</code>, échanges par fichiers</li>
+        <li>Une commande par étape : <code>just training run</code>, <code>just predict doc.pdf</code></li>
+        <li>423 tests sur des données synthétiques</li>
+        <li><code>JOURNAL.md</code> : chaque décision et chaque chiffre ; un tag git par run GPU</li>
+        <li>Service HTTP et page d'envoi d'un PDF</li>
+      </ul>
+    </div>
+    <div class="box good">
+      <h3>La suite</h3>
+      <ul>
+        <li><b>Calibration</b> (temperature scaling) puis seuils de revue : la confiance devient une probabilité fiable</li>
+        <li><b>Application de revue</b> et d'étiquetage, ~200 documents vérifiés à la main</li>
+        <li><b>Documents de la BCUL</b> : fine-tuning sur GPU suisse si l'accès est accordé</li>
+        <li>Déploiement OpenVINO, jeu de données Parquet publiable, entraînement multi-sources</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">Tests après le nettoyage : common 56, ocr 118, dashboard 32, export 81, sonar 34, doab 51, training 40, inference 11. La récolte, S3 et les statistiques ne servent qu'à produire le jeu de données découpé ; la partie notée est surtout training/ et inference/. La configuration GPU suisse reste prête pour que la BCUL fine-tune sur ses propres documents.</aside>
+</section>
 </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/reveal.js/5.1.0/reveal.min.js"></script>
