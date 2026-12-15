@@ -25,7 +25,7 @@ Owns: `dataset/patrinum`, `dataset/sources.toml`, `dataset/ocr`, `dataset/dashbo
 - [x] Docs: `dataset/SOURCES.md` (Patrinum dropped, reason: no NDA or API key before the course ends), source READMEs
   ("stand-in for Patrinum" wording), `training/README.md` (remove Privacy and Two stages), `inference/README.md`,
   `dataset/ocr/README.md`, `dataset/dashboard/README.md`, `dataset/export/README.md`.
-- [ ] Rewrite AGENTS.md: course goal and changed scope, public data only (SONAR, DOAB CC BY / BY-SA), guards from
+- [x] Rewrite AGENTS.md: course goal and changed scope, public data only (SONAR, DOAB CC BY / BY-SA), guards from
   `plan/README.md`, keep the "Plans" section, conventions, journal rules, layout and inference import exception;
   remove private-document, Swiss-GPU, encrypted-remote and `private = true` rules; update the recipes table.
 - [ ] Root `README.md` opens with a reviewer map: the problem in two lines, the graded code (`training/`,

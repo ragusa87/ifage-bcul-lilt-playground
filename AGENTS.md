@@ -1,23 +1,23 @@
 # AGENTS.md
 
-BCUL metadata extraction, the IFAGE AI course project. We fine-tune a small model that extracts
-**title**, **publication date** and **author** (optional) from the digital legal deposit (DLN) monographs
-of BCU Lausanne. Each field gets a calibrated confidence score, and a low score sends the document to manual review.
-The course grades fine-tuning on a dataset we prepared ourselves, so the project must not become a wrapper around a general LLM.
+The IFAGE AI course project. We fine-tune a small layout-aware model (LiLT) that extracts **title**, **publication
+date** and **author** (optional) from the first pages of book-like PDFs, each field with a confidence score.
 
-## Hard rules
+The project started as a production tool for BCU Lausanne's digital legal deposit. Those documents never became
+available, so the scope changed: the goal is now to pass the course jury (22 December 2026, see `EVALUATION.md`), which
+grades the approach, the course concepts (transfer learning, epochs, overfitting, baseline, experiment tracking) and the
+numbers. The model is trained on a dataset we prepared ourselves, so the project must not become a wrapper around a
+general LLM.
 
-- **Private documents never reach an LLM**, coding agents included. Do not open, print, cat, grep or paste
-  the contents of private PDFs, text extracted from them (OCR output, words and boxes, located labels) or dataset
-  exports. Work on schemas, counts, metrics and public samples only. When you need to see real data, ask the user
-  to run the command and share an anonymised summary.
-- Patrinum's catalogue metadata (MARC records: titles, authors, dates, publishers) is public, as on patrinum.ch, so its
-  `documents`, `raw_records` and `rejects` rows may be read and browsed. Its PDFs are not: they are downloaded and opened
-  only locally, never served by the dashboard, never pushed outside the encrypted private remote.
-- Training on private data runs only on a Swiss GPU (no Colab). Weights trained on private data stay in Switzerland.
-  Pre-training on public data may run abroad, and its weights may move to Switzerland, never back out.
-- Monitoring logs metrics only and never document text.
-- Never commit secrets. They live in `.env`.
+## Guards
+
+- Public data only: SONAR and DOAB (CC BY / BY-SA PDFs).
+- Never delete downloaded PDFs or OCR output (data drive and S3).
+- Never delete existing weights (`stage1-e1`, `stage1-e3`, `stage1`). New runs use new names.
+- Keep export `s2` and its model-input files so `stage1` stays re-evaluable. New exports and a new `input_version`
+  go beside it.
+- Storage stays as is: SQLite source DBs and one Parquet file per document.
+- Never commit secrets. They live in `.env`; agents never read or print it.
 
 ## Layout
 
@@ -26,20 +26,18 @@ artifacts move between them as files (JSONL/HF exports, weights) rather than thr
 
 | Folder       | Responsibility                                                                 |
 | ------------ | ------------------------------------------------------------------------------ |
-| `dataset/`   | Harvest MARC, download PDFs, OCR, extract words + boxes, build labels, split, export |
-| `training/`  | Fine-tune LiLT, evaluate, calibrate (temperature scaling)                      |
-| `inference/` | PDF → fields + confidence JSON, comparison against the baselines               |
+| `dataset/`   | Harvest metadata, download PDFs, OCR, locate labels, split, export model-input files |
+| `training/`  | Fine-tune LiLT, evaluate                                                       |
+| `inference/` | PDF → fields + confidence JSON, HTTP service                                   |
 
 ## Data
 
-- Main source: ~7,300 labelled monographs in the Patrinum (TIND) collection
-  [DNLBooks](https://patrinum.ch/search?c=DNLBooks&cc=DNLBooks&ln=fr). The PDFs are not public. Access is
-  waiting on an NDA and an API key from BCUL.
+- Main source: [SONAR](https://sonar.ch), theses, books and reports with their metadata as labels.
+- [DOAB](https://www.doabooks.org) open books (CC BY / BY-SA, French, English, German, Italian) serve as an outside
+  test set: a model trained on SONAR is also scored on DOAB.
 - Periodicals are out of scope.
-- About 80% of the documents are born-digital and 20% are scans that need OCR. MARC 336 "Natifs numériques" marks born-digital ones.
-- Public pre-training data: every source considered, with its status and the reason, is tracked in
-  [dataset/SOURCES.md](dataset/SOURCES.md). Update that file whenever a source is investigated, adopted or dropped.
-- Target size: a few thousand auto-labelled documents plus ~200 hand-checked test documents.
+- Every source considered, with its status and the reason, is tracked in [dataset/SOURCES.md](dataset/SOURCES.md).
+  Update that file whenever a source is investigated, adopted or dropped.
 
 ### MARC → labels
 
@@ -54,33 +52,27 @@ artifacts move between them as files (JSONL/HF exports, weights) rather than thr
 ## Model and pipeline
 
 - Primary model: LiLT + XLM-RoBERTa base doing token classification with BIO tags (MIT licence, 8-16 GB VRAM).
-- Fallback model: XLM-R base on text only. Baselines: regex and the existing LLM POC.
+- Fallback model: XLM-R base on text only. Baseline: regex.
 - Pipeline: PDF → OCRmyPDF (`fra+deu+ita`, scans only) → PyMuPDF words + boxes normalised to 0-1000
   → tokenizer (sub-tokens inherit the word box) → tags → JSON assembled in code, with each field's confidence
-  taken from the softmax → temperature scaling on the validation set → review thresholds.
+  taken from the softmax. Calibration, a review app and deployment are future work.
 - Dates are normalised by rules, not by the model.
-- Input is the first pages plus the imprint page, cut into 512-token windows.
+- Input is the first and last pages (`IFAGE_FIRST_PAGES`, `IFAGE_LAST_PAGES`), cut into 512-token windows.
 
 ## Storage and reproducibility
 
 - SQLite, keyed by the source record id (with the PDF sha256 kept per file to drop duplicates), is the source of truth.
   It is edited locally and replicated to S3.
-- Each source (SONAR, Patrinum, ...) has its own DB, listed in `dataset/sources.toml`. Keep their schemas aligned:
-  a pipeline step (OCR, locate, ...) owns its tables and creates or migrates them identically in every source DB,
-  and source-specific columns are mapped through a view with shared column names (`ocr_documents`,
-  `label_documents`) rather than special-cased in the step. When a source cannot provide something, say so in
-  its README instead of diverging silently.
-- Mark every source under NDA `private = true` in `dataset/sources.toml` (a missing key counts as private): its OCR
-  runs offline and the dashboard never serves its PDFs (it may still browse the source's metadata).
-- An encrypted Swiss S3 bucket holds the PDFs (stored as `<source>/pdf/<id>.pdf`, with the sha256 kept in `pdf_files`),
-  frozen dataset exports and the weights.
+- Each source has its own DB, listed in `dataset/sources.toml`. Keep their schemas aligned: a pipeline step (OCR,
+  locate, ...) owns its tables and creates or migrates them identically in every source DB, and source-specific
+  columns are mapped through a view with shared column names (`ocr_documents`, `label_documents`) rather than
+  special-cased in the step. When a source cannot provide something, say so in its README instead of diverging silently.
+- An S3 bucket (`ifage_public:`) holds the PDFs (`<source>/pdf/<id>.pdf`, sha256 kept in `pdf_files`), the source
+  DBs, the model-input files and the weights.
 - Train/val/test live in the source DB (`exports`, `export_documents`), split by group (same work, layout cluster,
-  institution, series, PDF producer) so near-identical documents never sit on both sides. The ~200 hand-checked
-  documents are pinned to test (`test_pins`). Model-input files hold one document each and never contain the
-  document labels; training reads labels from the DB only to score predictions.
-- Training on a private source, or from weights trained on one, runs only where `IFAGE_SWISS_HOST=1`; such weights
-  go only to the encrypted private remote.
-- Seeds are fixed, versions pinned and datasets versioned.
+  institution, series, PDF producer) so near-identical documents never sit on both sides. Model-input files hold one
+  document each and never contain the document labels; training reads labels from the DB only to score predictions.
+- Seeds are fixed, versions pinned and datasets versioned. A GPU run's commit gets a tag `<date>-<source>-<export>`.
 
 ## Conventions
 
@@ -93,7 +85,7 @@ artifacts move between them as files (JSONL/HF exports, weights) rather than thr
   a `progress` argument that defaults to a no-op `NullProgress`, so tests run without a terminal.
 - Python tooling is `uv` (`uvx` for one-off tools outside a container).
 - Write small, independently testable units with no hidden global state, and write their tests alongside them
-  in each subproject's `tests/`. Tests use synthetic fixtures, never private data.
+  in each subproject's `tests/`. Tests use synthetic fixtures, never real documents.
 - Keep comments to the strict minimum.
 - Commit each logical step separately, with the ticket number and a short message and no body. Do not push.
 
@@ -124,14 +116,14 @@ The jury slides are built from `JOURNAL.md`. At the end of every session, add an
 
 - Leave out any bullet the session did not touch.
 - Write concrete facts: counts, scores, file names, decisions. Do not narrate.
-- The journal follows the hard rules too: never include document text, titles or names from private data.
+- The journal follows the guards too: no document text.
 
-## Planned recipes
+## Recipes
 
 | Area      | Recipes                                                                 |
 | --------- | ----------------------------------------------------------------------- |
-| Sync      | `db-pull` `db-push` `pdfs-push` (root, driven by `dataset/sources.toml`) |
-| Dataset   | `harvest` `download` `ocr` `extract` `label`                            |
-| Training  | `calibrate` (done: `data-pull` `train` `eval` `run` `weights-push` `tensorboard`) |
-| Inference | `compare` (done: `predict`)                                             |
-| Infra     | `gpu-down` `check-region` (done: `infra/gpu-setup.sh` bootstrap, local TensorBoard monitoring) |
+| Sync      | `db-pull` `db-push` `pdfs-push` `mount-public` (root, driven by `dataset/sources.toml`) |
+| Dataset   | `fetch` `stats` (root); per source `harvest` `download` `stats`; `ocr run`, `export locate` `split` `build` `push` |
+| Training  | `data-pull` `train` `eval` `bench` `run` `weights-push` `weights-pull` `tensorboard` |
+| Inference | `predict` `serve` (root)                                                |
+| Infra     | `infra/gpu-setup.sh` bootstrap, local TensorBoard monitoring            |
