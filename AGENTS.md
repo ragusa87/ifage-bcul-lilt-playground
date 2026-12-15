@@ -97,6 +97,16 @@ artifacts move between them as files (JSONL/HF exports, weights) rather than thr
 - Keep comments to the strict minimum.
 - Commit each logical step separately, with the ticket number and a short message and no body. Do not push.
 
+## Plans
+
+Active multi-step work lives in `plan/`, one file per epic, until it is done.
+
+- Read `plan/README.md` (context, guards, ownership) and your epic file before starting.
+- Edit and commit only the paths your epic owns.
+- Tick a task (`- [x]`) in the same commit as the work, and keep the status table in `plan/README.md` current.
+- When an epic is done, write its outcome to `JOURNAL.md` and delete its file. Delete `plan/` when the last epic is done.
+- Plans follow the hard rules: no document text.
+
 ## Session journal
 
 The jury slides are built from `JOURNAL.md`. At the end of every session, add an entry at the bottom of
