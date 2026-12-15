@@ -46,7 +46,7 @@ def client(tmp_path, results=None, curves=lambda run: None):
 
 def test_home_links_every_section_with_status(tmp_path):
     html = client(tmp_path).get("/").text
-    for href in ('href="/data/"', 'href="/data/labels"', 'href="/slides"', 'href="/results"', 'href="/model/"'):
+    for href in ('href="/data/"', 'href="/slides"', 'href="/results"', 'href="/model/"'):
         assert href in html
     assert "sonar 14,483" in html and "doab no DB" in html and "default stage1-e1" in html
 

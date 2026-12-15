@@ -13,12 +13,8 @@
 <div class="cards">
   <a class="card" href="/data/">
     <h2>Dataset</h2>
-    <p>OCR pipeline, label status and a browser for each source, with the PDFs.</p>
+    <p>Each source at a glance, where title, author and date sit in the PDFs, a document browser and the OCR pipeline.</p>
     <p class="muted">{% for name, docs in status.sources %}{{ name }} {{ "{:,}".format(docs) if docs is not none else "no DB" }}{{ " · " if not loop.last }}{% endfor %}</p>
-  </a>
-  <a class="card" href="/data/labels">
-    <h2>Label locations</h2>
-    <p>Where title, author and date sit in the documents: pages, page bands and a heatmap per field.</p>
   </a>
   <a class="card" href="/slides">
     <h2>Slides</h2>

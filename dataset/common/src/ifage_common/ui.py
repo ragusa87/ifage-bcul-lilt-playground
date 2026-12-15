@@ -17,7 +17,6 @@ class Link:
 def portal_links(prefix: str = "") -> tuple[Link, ...]:
     return (
         Link("data", "Dataset", f"{prefix}/data/"),
-        Link("labels", "Label locations", f"{prefix}/data/labels"),
         Link("slides", "Slides", f"{prefix}/slides"),
         Link("results", "Results", f"{prefix}/results"),
         Link("model", "Try the model", f"{prefix}/model/"),

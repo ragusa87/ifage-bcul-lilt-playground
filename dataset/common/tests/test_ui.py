@@ -14,7 +14,7 @@ def test_header_without_active():
 
 
 def test_portal_links_cover_every_section():
-    assert [link.key for link in ui.portal_links()] == ["data", "labels", "slides", "results", "model"]
+    assert [link.key for link in ui.portal_links()] == ["data", "slides", "results", "model"]
     assert ui.portal_links("/x")[0].href == "/x/data/"
 
 
