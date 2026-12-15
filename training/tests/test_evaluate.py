@@ -5,7 +5,6 @@ import pytest
 
 import assemble
 import evaluate
-import privacy
 import train
 from tests.fixtures import SOURCE, corpus, make_export, tiny_model
 
@@ -43,8 +42,7 @@ def test_score_and_summarize():
     assert not {"text", "title_text"} & set(records[0])
 
 
-def test_evaluate_writes_numbers_only(tmp_path, monkeypatch):
-    monkeypatch.delenv(privacy.SWISS_VAR, raising=False)
+def test_evaluate_writes_numbers_only(tmp_path):
     make_export(tmp_path, corpus())
     cfg = train.TrainConfig("r", "sonar", "s1", init=str(tiny_model(tmp_path / "tiny")), max_steps=1, batch_size=2,
                             workers=0)

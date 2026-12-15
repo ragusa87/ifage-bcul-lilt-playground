@@ -7,7 +7,6 @@ from pathlib import Path
 
 import predict
 import config
-from privacy import read_private, require_swiss
 from windows import load_tokenizer
 
 
@@ -45,7 +44,6 @@ def load(run: str, tokenizer: str = config.BASE_MODEL, device: str | None = None
         raise SetupError(f"{error}; start it with `just predict` or `just serve`, which load .env") from error
     if not (weights / "model").is_dir():
         raise SetupError(f"no weights for {run} in {weights}; run `just training weights-pull {run}`")
-    require_swiss(read_private(weights), f"running private weights {run}")
     if threads:
         torch.set_num_threads(threads)
     target = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))

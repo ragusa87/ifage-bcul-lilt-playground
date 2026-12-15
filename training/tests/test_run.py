@@ -1,13 +1,8 @@
 import pytest
 
 import fetch
-import privacy
 import run
-from config import SourceConfig
 from tests.fixtures import SOURCE
-
-PRIVATE = SourceConfig("patrinum", "patrinum", "ifage_private:", "x", "label_documents", True)
-
 
 class Recorder:
     def __init__(self, mismatched=()):
@@ -41,11 +36,6 @@ def execute(tmp_path, argv, source=SOURCE, recorder=None):
     return recorder.calls
 
 
-@pytest.fixture(autouse=True)
-def off_swiss(monkeypatch):
-    monkeypatch.delenv(privacy.SWISS_VAR, raising=False)
-
-
 def test_steps_run_in_order(tmp_path):
     calls = execute(tmp_path, ["r1", "--source", "sonar", "--export", "s1", "--freeze-epochs", "1"])
     assert calls == [("pull", "sonar", "s1"), ("fit", "r1", 1), ("score", "val"), ("score", "test"), ("upload", "r1")]
@@ -61,10 +51,3 @@ def test_bad_download_stops_before_training(tmp_path):
     with pytest.raises(ValueError):
         execute(tmp_path, ["r1", "--source", "sonar", "--export", "s1"], recorder=recorder)
     assert [c[0] for c in recorder.calls] == ["pull"]
-
-
-def test_private_source_stops_at_check_off_swiss_host(tmp_path):
-    recorder = Recorder()
-    with pytest.raises(privacy.PrivacyError):
-        execute(tmp_path, ["r1", "--source", "patrinum", "--export", "p1"], source=PRIVATE, recorder=recorder)
-    assert recorder.calls == []

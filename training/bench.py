@@ -10,7 +10,6 @@ import pyarrow.parquet as pq
 import data
 import evaluate
 from config import SourceConfig, db_path, run_dir
-from privacy import read_private, require_swiss
 
 
 def cpu_name(cpuinfo: Path = Path("/proc/cpuinfo")) -> str:
@@ -52,7 +51,6 @@ def bench(run: str, source: SourceConfig, export: str, split: str, root: Path, l
     from transformers import LiltForTokenClassification
 
     out = run_dir(root, run)
-    require_swiss(source.private or read_private(out), f"benchmarking {run} on {source.name}")
     if threads:
         torch.set_num_threads(threads)
     device = torch.device(device_name or ("cuda" if torch.cuda.is_available() else "cpu"))

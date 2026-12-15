@@ -12,8 +12,8 @@ data-pull source export:
 db-local source:
     uv run python main.py db-local {{source}}
 
-# Fine-tune LiLT on an export, e.g. `just training train stage1 --source sonar --export s1` or, from stage 1,
-# `just training train stage2 --source patrinum --export p1 --init stage1`
+# Fine-tune LiLT on an export, e.g. `just training train stage1 --source sonar --export s1` or, from a run,
+# `just training train stage1-ft --source sonar --export s2 --init stage1`
 train run *args:
     uv run python main.py train {{run}} {{args}}
 
@@ -25,11 +25,11 @@ eval run *args:
 bench run *args:
     uv run python main.py bench {{run}} {{args}}
 
-# Upload a run's weights; the remote (public or encrypted private) follows run.json, e.g. `just training weights-push stage1`
+# Upload a run's weights to the public bucket, e.g. `just training weights-push stage1`
 weights-push run:
     uv run python main.py weights-push {{run}}
 
-# Download a run's weights, e.g. `just training weights-pull stage1` or `just training weights-pull stage2 --private`
+# Download a run's weights, e.g. `just training weights-pull stage1`
 weights-pull run *args:
     uv run python main.py weights-pull {{run}} {{args}}
 

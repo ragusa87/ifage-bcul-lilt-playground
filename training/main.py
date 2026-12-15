@@ -10,7 +10,6 @@ import fetch
 import run
 import train
 import weights
-from privacy import PrivacyError
 from report import print_metrics
 
 
@@ -38,11 +37,10 @@ def parser(sources: list[str]) -> argparse.ArgumentParser:
     b.add_argument("--batch-size", type=int, default=16)
     b.add_argument("--device", choices=("cpu", "cuda"))
     b.add_argument("--threads", type=int)
-    w = sub.add_parser("weights-push", help="upload a run (public or private remote from its run.json)")
+    w = sub.add_parser("weights-push", help="upload a run to the public remote")
     w.add_argument("run")
     w = sub.add_parser("weights-pull", help="download a run")
     w.add_argument("run")
-    w.add_argument("--private", action="store_true", help="from the encrypted private remote (Swiss host only)")
     return p
 
 
@@ -83,7 +81,7 @@ def cmd_weights_push(args, sources, root, console: Console) -> int:
 
 
 def cmd_weights_pull(args, sources, root, console: Console) -> int:
-    console.print(f"pulled {args.run} to {weights.pull(args.run, root, args.private)}")
+    console.print(f"pulled {args.run} to {weights.pull(args.run, root)}")
     return 0
 
 
@@ -96,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     console = Console()
     try:
         return COMMANDS[args.command](args, sources, config.data_dir(), console)
-    except (PrivacyError, config.ConfigError, FileNotFoundError, FileExistsError, ValueError) as error:
+    except (config.ConfigError, FileNotFoundError, FileExistsError, ValueError) as error:
         console.print(f"[red]{error}")
         return 2
 

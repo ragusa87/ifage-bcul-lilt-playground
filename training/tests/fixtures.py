@@ -8,7 +8,7 @@ from transformers import LiltConfig, LiltForTokenClassification
 
 from config import LABELS, SourceConfig
 
-SOURCE = SourceConfig("sonar", "sonar.ch", "ifage_public:ifage-public", "remote:sonar.db", "label_documents", False)
+SOURCE = SourceConfig("sonar", "sonar.ch", "ifage_public:ifage-public", "remote:sonar.db", "label_documents")
 LABEL_IDS = {label: i for i, label in enumerate(LABELS)}
 VOCAB = 60
 

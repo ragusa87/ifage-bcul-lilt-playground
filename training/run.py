@@ -1,7 +1,7 @@
 """Full training run in five steps: check, download, train, evaluate, save + upload.
 
 just training run stage1 --source sonar --export s1
-just training run stage2 --source patrinum --export p1 --init stage1 --freeze-epochs 1
+just training run stage1-ft --source sonar --export s2 --init stage1 --freeze-epochs 1
 """
 import argparse
 from collections.abc import Callable
@@ -16,7 +16,6 @@ import fetch
 import train
 import weights
 from config import SourceConfig
-from privacy import PrivacyError, require_swiss, run_private
 from report import print_metrics
 
 STEPS = 5
@@ -67,10 +66,7 @@ def device_name() -> str:
 
 
 def check(args, source: SourceConfig, root: Path, console: Console) -> None:
-    _, init_private, _ = train.resolve_init(args.init, root)
-    private = run_private([source], init_private)
-    require_swiss(private, f"run {args.run}")
-    console.print(f"source  {source.name} / export {args.export} ({'private' if private else 'public'})")
+    console.print(f"source  {source.name} / export {args.export}")
     console.print(f"model   {args.init}, {args.epochs:g} epochs at lr {args.lr:g}"
                   + (f", head alone for {args.freeze_epochs:g} epochs first" if args.freeze_epochs else ""))
     console.print(f"device  {device_name()}")
@@ -107,7 +103,7 @@ def save_and_upload(args, out: Path, root: Path, console: Console, steps: Steps)
 
 
 def run(args, source: SourceConfig, root: Path, console: Console, steps: Steps = Steps()) -> Path:
-    console.rule(f"Step 1/{STEPS} · Check privacy and settings")
+    console.rule(f"Step 1/{STEPS} · Check settings")
     check(args, source, root, console)
 
     console.rule(f"Step 2/{STEPS} · Download the DB and the model-input files")
@@ -130,7 +126,7 @@ def main(argv: list[str] | None = None) -> int:
     console = Console()
     try:
         run(args, sources[args.source], config.data_dir(), console)
-    except (PrivacyError, config.ConfigError, FileNotFoundError, FileExistsError, ValueError) as error:
+    except (config.ConfigError, FileNotFoundError, FileExistsError, ValueError) as error:
         console.print(f"[red]{error}")
         return 2
     return 0

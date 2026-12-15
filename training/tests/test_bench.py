@@ -2,7 +2,6 @@ import json
 from itertools import count
 
 import bench
-import privacy
 import train
 from tests.fixtures import SOURCE, corpus, make_export, tiny_model
 
@@ -27,8 +26,7 @@ def test_time_documents_warms_up_then_times_each():
     assert calls == ["a", "a", "b", "c"] and seconds == [1, 1, 1]
 
 
-def test_bench_writes_numbers_only(tmp_path, monkeypatch):
-    monkeypatch.delenv(privacy.SWISS_VAR, raising=False)
+def test_bench_writes_numbers_only(tmp_path):
     make_export(tmp_path, corpus())
     cfg = train.TrainConfig("r", "sonar", "s1", init=str(tiny_model(tmp_path / "tiny")), max_steps=1, batch_size=2,
                             workers=0)

@@ -10,7 +10,6 @@ import numpy as np
 
 import data
 from config import BASE_MODEL, LABELS, SourceConfig, db_path, run_dir
-from privacy import read_private, require_swiss, run_private
 
 
 @dataclass(frozen=True)
@@ -32,11 +31,11 @@ class TrainConfig:
     head_lr: float = 1e-3
 
 
-def resolve_init(init: str, root: Path) -> tuple[str, bool, dict | None]:
+def resolve_init(init: str, root: Path) -> tuple[str, dict | None]:
     local = root / "weights" / init
     if (local / "run.json").exists():
-        return str(local / "model"), read_private(local), json.loads((local / "run.json").read_text())
-    return init, False, None
+        return str(local / "model"), json.loads((local / "run.json").read_text())
+    return init, None
 
 
 def git_commit() -> str | None:
@@ -70,9 +69,7 @@ def train(cfg: TrainConfig, source: SourceConfig, root: Path) -> Path:
     import torch
     from transformers import LiltForTokenClassification, Trainer, TrainingArguments, set_seed
 
-    init_path, init_private, init_run = resolve_init(cfg.init, root)
-    private = run_private([source], init_private)
-    require_swiss(private, f"training {cfg.run}")
+    init_path, init_run = resolve_init(cfg.init, root)
     out = run_dir(root, cfg.run)
     if (out / "run.json").exists():
         raise FileExistsError(f"{out} already holds a trained run; pick another name")
@@ -117,8 +114,8 @@ def train(cfg: TrainConfig, source: SourceConfig, root: Path) -> Path:
     metrics = trainer.evaluate()
     trainer.save_model(str(out / "model"))
     meta = {
-        "run": cfg.run, "private": private, "source": source.name, "export": cfg.export, "input_version": version,
-        "init": cfg.init, "init_run": init_run and {k: init_run.get(k) for k in ("run", "source", "export", "private")},
+        "run": cfg.run, "source": source.name, "export": cfg.export, "input_version": version,
+        "init": cfg.init, "init_run": init_run and {k: init_run.get(k) for k in ("run", "source", "export")},
         "config": asdict(cfg), "labels": list(LABELS), "git_commit": git_commit(),
         "train": {"documents": len(train_files), "windows": len(train_set)},
         "val": {"documents": len(val_files), "windows": len(val_set), **metrics},

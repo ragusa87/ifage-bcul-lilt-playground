@@ -12,7 +12,6 @@ from rapidfuzz import fuzz
 import assemble
 import data
 from config import SourceConfig, db_path, run_dir
-from privacy import read_private, require_swiss
 
 FUZZY = 90
 NON_ALNUM = re.compile(r"[^a-z0-9]")
@@ -109,7 +108,6 @@ def evaluate(run: str, source: SourceConfig, export: str, split: str, root: Path
     from transformers import LiltForTokenClassification
 
     out = run_dir(root, run)
-    require_swiss(source.private or read_private(out), f"evaluating {run} on {source.name}")
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     model = LiltForTokenClassification.from_pretrained(out / "model").to(device).eval()
     with sqlite3.connect(db_path(root, source)) as conn:

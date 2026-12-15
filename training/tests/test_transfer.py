@@ -6,12 +6,10 @@ from pathlib import Path
 import pytest
 
 import fetch
-import privacy
 import weights
 from config import SourceConfig
 
-PUBLIC = SourceConfig("sonar", "sonar.ch", "ifage_public:ifage-public", "remote:sonar.db", "label_documents", False)
-PRIVATE = SourceConfig("patrinum", "patrinum", "ifage_private:", "remote:p.db", "label_documents", True)
+PUBLIC = SourceConfig("sonar", "sonar.ch", "ifage_public:ifage-public", "remote:sonar.db", "label_documents")
 
 
 def make_db(path, source="sonar"):
@@ -55,47 +53,35 @@ def test_pull_export_copies_db_and_listed_files(tmp_path):
     assert fake.calls[1][1] == "ifage_public:ifage-public/sonar.ch/model-input/v1"
 
 
-def test_pull_private_source_refused_outside_switzerland(tmp_path, monkeypatch):
-    monkeypatch.delenv(privacy.SWISS_VAR, raising=False)
-    with pytest.raises(privacy.PrivacyError):
-        fetch.pull_export(PRIVATE, "p1", tmp_path, lambda args: None)
-
-
-def write_run(root, run, private):
+def write_run(root, run, meta):
     path = root / "weights" / run
     path.mkdir(parents=True)
-    (path / "run.json").write_text(json.dumps({"private": private}))
+    (path / "run.json").write_text(json.dumps(meta))
     return path
 
 
-def test_push_public_run_goes_to_public_bucket(tmp_path, monkeypatch):
-    monkeypatch.delenv(privacy.SWISS_VAR, raising=False)
-    write_run(tmp_path, "s1", False)
+def test_weights_remote_uses_the_public_bucket():
+    assert weights.weights_remote("s1", {"IFAGE_PUBLIC_BUCKET": "b"}) == "ifage_public:b/weights/s1"
+    assert weights.weights_remote("s1", {}) == "ifage_public:ifage-public/weights/s1"
+
+
+def test_push_goes_to_public_bucket(tmp_path):
+    write_run(tmp_path, "s1", {"private": False})
     calls = []
     assert weights.push("s1", tmp_path, calls.append).startswith("ifage_public:")
     assert "checkpoints/**" in calls[0]
 
 
-def test_push_private_run_needs_swiss_host_and_goes_private(tmp_path, monkeypatch):
-    write_run(tmp_path, "s2", True)
-    monkeypatch.delenv(privacy.SWISS_VAR, raising=False)
-    with pytest.raises(privacy.PrivacyError):
-        weights.push("s2", tmp_path, lambda args: None)
-    monkeypatch.setenv(privacy.SWISS_VAR, "1")
-    assert weights.push("s2", tmp_path, lambda args: None) == "ifage_private:weights/s2"
-
-
-def test_pull_rejects_private_run_found_on_public_remote(tmp_path):
-    def fake(args):
-        write_run(tmp_path, "s2", True)
-
-    with pytest.raises(RuntimeError):
-        weights.pull("s2", tmp_path, False, fake)
+def test_pull_accepts_old_run_json(tmp_path):
+    local = weights.pull("s1", tmp_path, lambda args: write_run(tmp_path, "s1", {"private": False}))
+    assert local == tmp_path / "weights" / "s1"
+    with pytest.raises(FileNotFoundError):
+        weights.pull("s2", tmp_path, lambda args: None)
 
 
 def test_copy_local_db_snapshots_repo_db(tmp_path):
     repo = tmp_path / "repo"
     make_db(repo.mkdir() or repo / "s.db").commit()
-    source = SourceConfig("sonar", "sonar.ch", None, None, "label_documents", False, "s.db")
+    source = SourceConfig("sonar", "sonar.ch", None, None, "label_documents", "s.db")
     copied = fetch.copy_local_db(source, tmp_path / "data", repo)
     assert sqlite3.connect(copied).execute("SELECT input_version FROM exports").fetchone() == ("v1",)

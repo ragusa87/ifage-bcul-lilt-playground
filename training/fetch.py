@@ -6,7 +6,6 @@ from pathlib import Path
 
 import rclone
 from config import ROOT, SourceConfig, db_path
-from privacy import require_swiss
 
 
 @dataclass(frozen=True)
@@ -59,7 +58,6 @@ def built_files(conn: sqlite3.Connection, source: str, export: str) -> tuple[str
 
 
 def pull_export(source: SourceConfig, export: str, root: Path, runner: rclone.Runner = rclone.run) -> PullResult:
-    require_swiss(source.private, f"pulling {source.name}")
     db = pull_db(source, root, runner)
     with sqlite3.connect(db) as conn:
         version, files = built_files(conn, source.name, export)

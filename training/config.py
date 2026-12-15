@@ -22,7 +22,6 @@ class SourceConfig:
     remote: str | None
     db_remote: str | None
     labels_table: str
-    private: bool
     db: str | None = None
 
     def input_dir(self, version: str) -> str:
@@ -40,8 +39,7 @@ def load_sources(path: Path = SOURCES_TOML) -> dict[str, SourceConfig]:
         if "labels_table" not in entry:
             continue
         sources[name] = SourceConfig(name, Path(entry["raw_dir"]).parent.as_posix(), entry.get("remote"),
-                                     entry.get("db_remote"), entry["labels_table"], entry.get("private", True),
-                                     entry.get("db"))
+                                     entry.get("db_remote"), entry["labels_table"], entry.get("db"))
     return sources
 
 
