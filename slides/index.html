@@ -48,6 +48,13 @@
   .reveal .stat { font-size: 1.6em; font-weight: 700; color: var(--accent); line-height: 1.1; }
   .reveal .stats { display: flex; justify-content: center; gap: 1.6em; margin-top: 0.6em; }
   .reveal .stats div { text-align: center; font-size: 0.6em; color: var(--muted); }
+  .reveal .heat { display: flex; justify-content: center; gap: 2.4em; margin-top: 0.4em; }
+  .reveal .heat figure { margin: 0; text-align: center; font-size: 0.6em; }
+  .reveal .heat img { height: 300px; margin: 0 0 0.3em; border: none; box-shadow: none; }
+  .reveal .heat b { display: block; color: #14213d; font-size: 1.2em; }
+  .reveal .chart { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2em; text-align: center; font-size: 0.6em; }
+  .reveal .chart img { width: 100%; margin: 0.2em 0; border: none; box-shadow: none; }
+  .reveal .key { display: inline-block; width: 1.6em; height: 0; border-top: 4px solid; vertical-align: middle; margin: 0 0.3em 0 0.8em; }
 </style>
 </head>
 <body>
@@ -421,6 +428,55 @@ flowchart LR
   </div>
   <p class="small muted">Étiquettes = métadonnées du catalogue (titre, auteurs, année) retrouvées dans le PDF. Pas d'augmentation : des documents réels uniquement</p>
   <aside class="notes">SONAR : 14 527 PDF téléchargés (66 Go, 1,27 million de pages), 14 483 utilisables ; thèses de bachelor 6 046, doctorats 1 493, chapitres 1 299, masters 1 246, articles 1 417, rapports, livres… DOAB : 8 086 notices récoltées, 603 PDF CC BY / BY-SA téléchargés, 581 utilisables, jamais vus à l'entraînement. Les étiquettes ne sont pas dessinées à la main : on cherche dans chaque page le titre, les auteurs et l'année du catalogue (correspondance floue ≥ 90 sur le texte normalisé) et on garde la boîte de chaque correspondance. 11,8 fenêtres par document en train, dont 57,2 % sans aucune étiquette.</aside>
+</section>
+
+<section>
+  <section>
+    <p class="kicker">4 · Les données</p>
+    <h2>Où sont le titre, l'auteur et la date ?</h2>
+    <div class="heat">
+      <figure><img src="assets/heatmap-title.svg" alt="Carte des titres"><b>Titre</b>61,5&nbsp;% dans le haut de la page</figure>
+      <figure><img src="assets/heatmap-author.svg" alt="Carte des auteurs"><b>Auteur</b>57,9&nbsp;% au milieu</figure>
+      <figure><img src="assets/heatmap-date.svg" alt="Carte des dates"><b>Date</b>59,0&nbsp;% dans le bas</figure>
+    </div>
+    <p class="small muted">Première occurrence par document et par champ, SONAR (13&nbsp;261 à 14&nbsp;090 documents par champ), page découpée en 10 × 10 cases</p>
+    <aside class="notes">Chaque carte représente une page : plus la case est foncée, plus il y a de documents dont le champ y apparaît en premier (racine carrée du nombre, échelle propre à chaque carte). Haut = 30 % supérieurs, milieu = 40 %, bas = 30 % inférieurs. Le titre est presque toujours centré (96 % dans les colonnes centrales). C'est exactement l'information que LiLT lit dans les boîtes et qu'un LLM sur du texte brut perd. Calculé en SQL sur label_locations (slides/figures.py).</aside>
+  </section>
+  <section>
+    <p class="kicker">4 · Les données</p>
+    <h2>Pourquoi les 5 premières et 3 dernières pages</h2>
+    <div class="cols">
+      <div>
+        <p class="small">Étiquettes trouvées couvertes par la fenêtre</p>
+        <table>
+          <thead><tr><th>Fenêtre</th><th>Tous</th><th>Titre</th><th>Auteur</th><th>Date</th></tr></thead>
+          <tbody>
+            <tr><td>5 premières</td><td>94,8&nbsp;%</td><td>99,1&nbsp;%</td><td>98,2&nbsp;%</td><td>96,2&nbsp;%</td></tr>
+            <tr><td><b>5 + 3 dernières</b></td><td><b>97,5&nbsp;%</b></td><td><b>99,5&nbsp;%</b></td><td><b>99,3&nbsp;%</b></td><td><b>98,3&nbsp;%</b></td></tr>
+            <tr><td>10 + 3 dernières</td><td>98,6&nbsp;%</td><td>99,8&nbsp;%</td><td>99,6&nbsp;%</td><td>99,0&nbsp;%</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div>
+        <p class="small">Page de la première occurrence</p>
+        <table>
+          <thead><tr><th>Champ</th><th>p. 1</th><th>p. 2</th><th>p. 3-5</th><th>p. 6-10</th><th>&gt; 10</th></tr></thead>
+          <tbody>
+            <tr><td>Titre</td><td>93,9&nbsp;%</td><td>2,4&nbsp;%</td><td>2,8&nbsp;%</td><td>0,7&nbsp;%</td><td>0,2&nbsp;%</td></tr>
+            <tr><td>Auteur</td><td>90,8&nbsp;%</td><td>4,3&nbsp;%</td><td>3,2&nbsp;%</td><td>0,7&nbsp;%</td><td>1,1&nbsp;%</td></tr>
+            <tr><td>Date</td><td>86,4&nbsp;%</td><td>5,9&nbsp;%</td><td>3,8&nbsp;%</td><td>1,6&nbsp;%</td><td>2,3&nbsp;%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <ul class="small group">
+      <li>LiLT lit 512 tokens à la fois : impossible de lire tout le PDF</li>
+      <li>Les 3 dernières pages rattrapent les achevés d'imprimer et les dates en fin de volume</li>
+      <li>Passer à 10 + 3 : +1,1 point pour jusqu'à 5 pages de plus par document</li>
+      <li>PDF passés à l'OCR : 94,0&nbsp;% couverts, contre 97,9&nbsp;% pour les natifs</li>
+    </ul>
+    <aside class="notes">Mesuré sur SONAR, couche lue par le modèle (OCR si présente). Les chiffres par champ hors 5 + 3 viennent d'une nouvelle requête du 15 décembre, après l'ajout des dates à deux chiffres (écart ≤ 0,3 point avec le journal).</aside>
+  </section>
 </section>
 
 <section>
