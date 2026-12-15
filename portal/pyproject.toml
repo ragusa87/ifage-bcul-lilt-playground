@@ -1,0 +1,37 @@
+[project]
+name = "portal"
+version = "0.1.0"
+description = "One server for the dataset dashboard, the slides, the training results and the model test page"
+requires-python = ">=3.12"
+dependencies = [
+    "a2wsgi>=1.10",
+    "fastapi>=0.115",
+    "flask>=3.0",
+    "ifage-common",
+    "jinja2>=3.1",
+    "numpy>=2",
+    "pyarrow>=18",
+    "pymupdf>=1.25",
+    "python-multipart>=0.0.12",
+    "rapidfuzz>=3.9",
+    "sentencepiece>=0.2",
+    "torch>=2.5",
+    "transformers>=4.46,<5",
+    "uvicorn>=0.32",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.27",
+    "pytest>=8.0",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+ifage-common = { path = "../dataset/common", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

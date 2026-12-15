@@ -1,0 +1,115 @@
+import json
+import sys
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from flask import Flask, url_for
+
+import server
+
+STATUS = {"sources": [("sonar", 14483), ("doab", None)], "runs": ["stage1-e1"], "default_run": "stage1-e1",
+          "data_dir": True}
+
+
+def flask_app():
+    app = Flask(__name__)
+
+    @app.route("/")
+    def pipeline():
+        return f'<a href="{url_for("labels")}">labels</a>'
+
+    @app.route("/labels")
+    def labels():
+        return "labels"
+
+    return app
+
+
+def model_app():
+    app = FastAPI()
+
+    @app.get("/runs")
+    def runs():
+        return {"runs": ["stage1-e1"]}
+
+    return app
+
+
+def client(tmp_path, results=None, curves=lambda run: None):
+    slides = tmp_path / "slides"
+    slides.mkdir()
+    (slides / "index.html").write_text("<html>deck</html>")
+    results = results or (lambda: {"records": [], "baselines": [], "error": None})
+    app = server.create_app(flask_app(), model_app(), slides, results, lambda: STATUS, curves)
+    return TestClient(app)
+
+
+def test_home_links_every_section_with_status(tmp_path):
+    html = client(tmp_path).get("/").text
+    for href in ('href="/data/"', 'href="/data/labels"', 'href="/slides"', 'href="/results"', 'href="/model/"'):
+        assert href in html
+    assert "sonar 14,483" in html and "doab no DB" in html and "default stage1-e1" in html
+
+
+def test_dashboard_is_mounted_with_its_prefix(tmp_path):
+    c = client(tmp_path)
+    assert c.get("/data/").text == '<a href="/data/labels">labels</a>'
+    assert c.get("/data/labels").text == "labels"
+    assert c.get("/data", follow_redirects=False).status_code in (301, 307, 308)
+
+
+def test_model_app_is_mounted(tmp_path):
+    assert client(tmp_path).get("/model/runs").json() == {"runs": ["stage1-e1"]}
+
+
+def test_slides_shell_and_deck(tmp_path):
+    c = client(tmp_path)
+    shell = c.get("/slides").text
+    assert 'src="/slides/deck/"' in shell and 'href="/slides" class="active"' in shell
+    assert c.get("/slides/deck/").text == "<html>deck</html>"
+
+
+def test_results_page(tmp_path):
+    record = {"run": "baseline", "config": "baseline", "source": "sonar", "export": "s3", "changes": {"epochs": 1},
+              "own": {"val": {"all": {"title": {"accuracy": 0.9}}}}, "train_seconds": 6120, "curves": True,
+              "outside": [{"source": "doab", "export": "d2", "split": "test", "all": {"year": {"accuracy": 0.5}}}]}
+    results = {"records": [record], "baselines": [{"source": "sonar", "export": "s3", "split": "test",
+                                                   "all": {"year": {"accuracy": 0.42}}}], "error": None,
+               "field_scores": lambda m: {f: m["all"].get(f, {}).get("accuracy") for f in ("title", "author", "year")},
+               "duration": lambda s: f"{s} s"}
+    png = tmp_path / "curves.png"
+    png.write_bytes(b"\x89PNG")
+    c = client(tmp_path, lambda: results, lambda run: png if run == "baseline" else None)
+    html = c.get("/results").text
+    assert "0.900" in html and "doab/d2" in html and "0.420" in html and "epochs=1" in html and "6120 s" in html
+    assert c.get("/results/baseline/curves.png").status_code == 200
+    assert c.get("/results/other/curves.png").status_code == 404
+
+
+def test_results_without_data_dir(tmp_path):
+    c = client(tmp_path, lambda: {"records": [], "baselines": [], "error": "$IFAGE_DATA_DIR is not set"})
+    assert "IFAGE_DATA_DIR is not set" in c.get("/results").text
+
+
+def test_theme_is_served(tmp_path):
+    assert client(tmp_path).get("/theme.css").headers["content-type"].startswith("text/css")
+
+
+def test_dashboard_sources_module_wins_over_export(tmp_path):
+    server.add_paths()
+    import app as dashboard_app
+    import predict
+
+    assert dashboard_app.load_sources.__module__ == "sources"
+    assert sys.modules["sources"].__file__.endswith("dataset/dashboard/sources.py") and predict.build
+
+
+def test_results_provider_reads_runs(tmp_path, monkeypatch):
+    server.add_paths()
+    run = tmp_path / "weights" / "r"
+    run.mkdir(parents=True)
+    (run / "run.json").write_text(json.dumps({"source": "sonar", "export": "s3", "config": {"config": "fast"}}))
+    (run / "curves.png").write_bytes(b"png")
+    results, curves = server.results_provider(tmp_path)
+    assert [r["run"] for r in results()["records"]] == ["r"] and curves("r") == run / "curves.png"
+    assert curves("missing") is None and server.results_provider(None)[0]()["error"]

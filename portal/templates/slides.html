@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Slides{% endblock %}
+{% block head %}<style>
+body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.deckbar { display: flex; justify-content: flex-end; padding: 6px 20px; border-bottom: 1px solid var(--line); }
+iframe.deck { flex: 1; width: 100%; border: 0; background: #000; }
+</style>{% endblock %}
+{% block body %}
+<div class="deckbar"><a href="/slides/deck/" target="_blank" rel="noopener">Open full screen</a></div>
+<iframe class="deck" src="/slides/deck/" title="Slides" allow="fullscreen"></iframe>
+{% endblock %}

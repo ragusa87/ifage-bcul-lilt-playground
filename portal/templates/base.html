@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}IFAGE metadata extraction{% endblock %}</title>
+<link rel="stylesheet" href="/theme.css">
+{% block head %}{% endblock %}
+</head>
+<body>
+{{ header|safe }}
+{% block body %}<main class="{% block main_class %}{% endblock %}">{% block content %}{% endblock %}</main>{% endblock %}
+</body>
+</html>

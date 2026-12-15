@@ -1,0 +1,20 @@
+# portal
+
+`just serve` starts one site on http://127.0.0.1:8000 with the same header and theme on every page
+(`ifage_common.ui`, light and dark). It only assembles the other subprojects; nothing imports it.
+
+| Path | Shows | From |
+| --- | --- | --- |
+| `/` | one card per section, documents per source, runs with weights | `server.py` |
+| `/data/` | pipeline, `/data/labels`, `/data/sources/<name>` with the PDFs | `dataset/dashboard`, mounted through `a2wsgi` |
+| `/slides` | the jury deck in a frame; `/slides/deck/` opens it alone | `slides/` |
+| `/results` | finished runs under `$IFAGE_DATA_DIR/weights`: changes vs `configs/baseline.toml`, val / test / outside accuracy per field, train time, `curves.png`, regex baseline | `training/tools.py` |
+| `/model/` | upload a PDF with a run picked from those with weights; API at `/model/predict`, `/model/runs`, `/model/docs` | `inference/service.py` |
+
+`just serve [--port 8000 --host 0.0.0.0 --run stage1-e1 --threads 4]`. No model is loaded at start: the first upload
+for a run loads it (a few seconds) and only the last loaded run stays in memory. Without `$IFAGE_DATA_DIR`, PDF
+links, results and the model show as unavailable and the rest works. The label page is fast only once
+`just dashboard cache` has stored its stats (see `dataset/dashboard/README.md`).
+
+`dataset/dashboard` and `dataset/export` both have a `sources.py`, so `server.py` puts the dashboard first on
+`sys.path` and imports it before `inference/predict.py`; a test checks it. Tests: `just portal test`.

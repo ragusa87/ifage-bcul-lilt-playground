@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block head %}<style>
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 16px; }
+.cards a.card { display: block; color: var(--fg); text-decoration: none; margin: 0; }
+.cards a.card:hover { border-color: var(--accent); }
+.cards h2 { color: var(--accent); }
+.cards p { margin: 0 0 8px; }
+</style>{% endblock %}
+{% block content %}
+<h1>IFAGE metadata extraction</h1>
+<p class="lead">A LiLT model fine-tuned to find the title, authors and publication date on the first and last pages of a PDF, trained on SONAR and tested on DOAB.</p>
+{% if not status.data_dir %}<p class="notice">$IFAGE_DATA_DIR is not set: PDF links, results and the model are unavailable.</p>{% endif %}
+<div class="cards">
+  <a class="card" href="/data/">
+    <h2>Dataset</h2>
+    <p>OCR pipeline, label status and a browser for each source, with the PDFs.</p>
+    <p class="muted">{% for name, docs in status.sources %}{{ name }} {{ "{:,}".format(docs) if docs is not none else "no DB" }}{{ " · " if not loop.last }}{% endfor %}</p>
+  </a>
+  <a class="card" href="/data/labels">
+    <h2>Label locations</h2>
+    <p>Where title, author and date sit in the documents: pages, page bands and a heatmap per field.</p>
+  </a>
+  <a class="card" href="/slides">
+    <h2>Slides</h2>
+    <p>The jury deck (French), 22 December 2026.</p>
+  </a>
+  <a class="card" href="/results">
+    <h2>Results</h2>
+    <p>Finished runs: settings, document-level accuracy on val, test and DOAB, and the regex baseline.</p>
+  </a>
+  <a class="card" href="/model/">
+    <h2>Try the model</h2>
+    <p>Upload a PDF and see each field with its confidence.</p>
+    <p class="muted">{% if status.runs %}{{ status.runs|length }} run{{ "s" if status.runs|length > 1 }} with weights, default {{ status.default_run }}{% else %}No weights found{% endif %}</p>
+  </a>
+</div>
+{% endblock %}
