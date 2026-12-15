@@ -9,7 +9,7 @@ Owns: `slides/`, `docs/`.
 - [x] `docs/MODEL.md`: LiLT + XLM-R, 284.2M parameters (192.0M word embeddings, 86.0M text transformer, 6.1M layout
   stream, 6.7k head 960 → 7), 512 tokens per window, 7 BIO tags, first sub-token rule, training and inference speeds
   from the journal.
-- [ ] `docs/DATASET.md`: sources and licences, group split and the 15% leakage of a random split, counts per split,
+- [x] `docs/DATASET.md`: sources and licences, group split and the 15% leakage of a random split, counts per split,
   why the first 5 + last 3 pages (coverage 94.8 / 97.5 / 98.6% for 5 / 5+3 / 10+3; per field at 5+3 title 99.5%,
   author 99.3%, date 98.3%; OCR 94.0% vs born-digital 97.9%), 11.8 windows per document and 57.2% all `O`, label
   copies (65% title, 64% author, 78% date) and the fix (numbers after the fix come from epic B).
