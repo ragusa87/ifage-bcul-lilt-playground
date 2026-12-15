@@ -28,7 +28,7 @@ Owns: `dataset/patrinum`, `dataset/sources.toml`, `dataset/ocr`, `dataset/dashbo
 - [x] Rewrite AGENTS.md: course goal and changed scope, public data only (SONAR, DOAB CC BY / BY-SA), guards from
   `plan/README.md`, keep the "Plans" section, conventions, journal rules, layout and inference import exception;
   remove private-document, Swiss-GPU, encrypted-remote and `private = true` rules; update the recipes table.
-- [ ] Root `README.md` opens with a reviewer map: the problem in two lines, the graded code (`training/`,
+- [x] Root `README.md` opens with a reviewer map: the problem in two lines, the graded code (`training/`,
   `inference/`), what `dataset/` produces, and the commands to reproduce (data-pull, run, predict).
 
 ## Done when
