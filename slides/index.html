@@ -574,32 +574,60 @@ flowchart LR
       </div>
     </div>
     <p class="small muted">Un fichier TOML par expérience (<code>training/configs/</code>). Détail, valeurs essayées et effets : <code>training/HYPERPARAMETERS.md</code> (à compléter)</p>
-    <aside class="notes">stage1 : 5 époques, taux 5e-5 avec 10 % d'échauffement puis décroissance linéaire, lots de 8, weight decay 0,01, bf16 sur le L4, seed 42. Lots et bf16 ne sont pas des leviers de vitesse : la mémoire du L4 est déjà bien utilisée. Le vrai levier : 57 % des fenêtres sont vides ; en garder 20 % divise le nombre de pas par ~1,8.</aside>
+    <aside class="notes">stage1 : 5 époques, taux 5e-5 avec 10 % d'échauffement puis décroissance linéaire, lots de 8, weight decay 0,01, bf16 sur le L4, seed 42. Lots de 8 et bf16 sont déjà en place : ce ne sont plus des leviers de vitesse. Le vrai levier : 57 % des fenêtres sont vides ; en garder 20 % divise le nombre de pas par ~1,8.</aside>
   </section>
 </section>
 
 <section>
-  <p class="kicker">5 · Difficultés techniques</p>
-  <h2>Obstacles rencontrés</h2>
-  <div class="cols">
-    <div class="box">
-      <h3>Données</h3>
-      <ul class="mood">
-        <li>❌ PDF Patrinum sous NDA : la clé API n'ouvre que ~1 % des fichiers, source reportée</li>
-        <li>✅ Repli sur SONAR (public) : 14k documents récoltés, 76&nbsp;Go</li>
-        <li>➖ Dates absentes de 38 % des scans : chapitres et articles sans mentions d'édition</li>
-        <li>➖ Titres répétés en en-tête sur chaque page</li>
-      </ul>
+  <section>
+    <p class="kicker">7 · Difficultés</p>
+    <h2>Données et pipeline</h2>
+    <div class="cols">
+      <div class="box">
+        <h3>Données</h3>
+        <ul class="mood">
+          <li>❌ PDF de la BCUL : clé API refusée (403, 401) sur ~99&nbsp;% des fichiers, source abandonnée</li>
+          <li>❌ Patrinum derrière un pare-feu web (403) et un robots.txt restrictif</li>
+          <li>✅ Repli sur SONAR et DOAB (publics) : 14&nbsp;527 + 603 PDF, 71&nbsp;Go</li>
+          <li>➖ Dates absentes de 37,6&nbsp;% des scans : chapitres et articles sans mentions d'édition</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Pipeline</h3>
+        <ul class="mood">
+          <li>✅ Un plantage MuPDF tuait tout l'OCR : analyse isolée dans un sous-processus</li>
+          <li>✅ 550 pages pivotées, détectées visuellement</li>
+          <li>✅ Fuite train / test : groupes enchaînés (split 92/4/4), corrigé à 80/10/10</li>
+          <li>➖ 11 PDF identiques de part et d'autre du split <code>s2</code></li>
+          <li>➖ Mises en page à 2 colonnes : rares dans les données, ordre de lecture incertain</li>
+        </ul>
+      </div>
     </div>
-    <div class="box">
-      <h3>Pipeline</h3>
-      <ul class="mood">
-        <li>➖ OCR : 1 754 documents, 44 PDF corrompus, 550 pages pivotées</li>
-        <li>✅ Fuite train / test : groupes enchaînés (split 92/4/4) puis corrigé à 80/10/10</li>
-        <li>➖ Mises en page à 2 colonnes (bulletins, magazines) : probablement mal gérées, rares dans les données d'entraînement et ordre de lecture des mots incertain</li>
-      </ul>
+    <aside class="notes">Migration des bases SQLite vers un schéma commun aux sources : SQLite refuse de renommer une table référencée par une vue, la migration sauvegarde les vues, porte les tables dans une transaction avec comptage des lignes, puis restaure les vues. Split 92/4/4 : sans cluster de mise en page, la clé institution + logiciel du PDF reliait des documents sans rapport (plus gros groupe : 1 792 documents) ; les métadonnées n'affinent plus qu'un cluster.</aside>
+  </section>
+  <section>
+    <p class="kicker">7 · Difficultés</p>
+    <h2>Entraînement</h2>
+    <div class="cols">
+      <div class="box">
+        <h3>Étiquettes bruitées</h3>
+        <ul class="mood">
+          <li>❌ Chaque occurrence est étiquetée : 65&nbsp;% des titres, 64&nbsp;% des auteurs et 78&nbsp;% des dates sont des copies (en-têtes, bibliographie)</li>
+          <li>➖ Le F1 récompense ces copies : mauvais critère pour choisir le checkpoint</li>
+          <li>✅ Correction : une seule occurrence, hors des 10&nbsp;% haut et bas de la page</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Itérations lentes</h3>
+        <ul class="mood">
+          <li>❌ 57,2&nbsp;% des fenêtres sans aucune étiquette, 10&nbsp;h par run</li>
+          <li>➖ Surapprentissage après l'époque 3</li>
+          <li>✅ Runs courts : 20&nbsp;% des fenêtres vides, sous-ensembles, 3 époques au plus</li>
+          <li>➖ Écart sur des documents d'une autre source (DOAB) : <span class="muted">à compléter</span></li>
+        </ul>
+      </div>
     </div>
-  </div>
+  </section>
 </section>
 
 </div>
