@@ -91,18 +91,5 @@ catalogue has a value, the predicted text, the confidence and whether it is corr
 
 ## GPU VM
 
-`infra/gpu-setup.sh` turns a fresh Ubuntu GPU VM into a training host: it installs `git`, `sqlite3`, `tmux`, `uv`, `just`
-(`rust-just`) and `rclone`, clones the repo through the forwarded SSH agent into `~/bcul-ifage`, moves `~/.env` there
-with `IFAGE_DATA_DIR=~/ifage-data`, runs `uv sync` and checks that torch sees the GPU. It needs the NVIDIA driver
-already installed (GCP Deep Learning VM image, or `sudo ubuntu-drivers install`). Running it again pulls and resyncs.
-
-```
-scp infra/gpu-setup.sh .env user@vm:
-ssh -A user@vm bash gpu-setup.sh
-ssh -L 6006:localhost:6006 user@vm
-cd bcul-ifage && just training run baseline
-```
-
-Run inside `tmux` so the run survives a dropped connection; `just training tensorboard` in a second window shows the
-curves on the laptop at http://localhost:6006 through the tunnel. Monitoring stays local: no third-party tracker; the
-logs are pushed with the weights.
+Setting up the Infomaniak GPU instance, training in `tmux`, live curves and stopping the bill: see
+[infra/README.md](../infra/README.md).

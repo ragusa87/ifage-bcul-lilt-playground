@@ -33,6 +33,17 @@ baseline source export split *args:
 bench run *args:
     uv run python cli.py bench {{run}} {{args}}
 
+# Copy checkpoint-<step> of a run into its own run, e.g. `just training snapshot baseline 5000 [--name baseline-e1 --wait 60]`
+snapshot run step *args:
+    uv run python cli.py snapshot {{run}} {{step}} {{args}}
+
+# Snapshot a checkpoint (waiting for it if the run is still training), score it on val and upload it, e.g.
+# `just training eval-checkpoint baseline 5000 baseline-e1`; for runs older than run-started.json add `--source S --export E`
+eval-checkpoint run step name *args:
+    uv run python cli.py snapshot {{run}} {{step}} --name {{name}} --wait 60
+    uv run python cli.py eval {{name}} --split val {{args}}
+    uv run python cli.py weights-push {{name}}
+
 # Train/val loss and span F1 curves of a run, saved as weights/<run>/curves.png, e.g. `just training plot stage1`
 plot run:
     uv run python cli.py plot {{run}}

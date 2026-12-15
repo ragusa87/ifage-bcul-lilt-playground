@@ -3,6 +3,7 @@ import argparse
 import json
 
 from rich.console import Console
+from rich.progress import track
 
 import core
 import storage
@@ -63,6 +64,11 @@ def parser(sources: list[str]) -> argparse.ArgumentParser:
     a.add_argument("export")
     a.add_argument("split", choices=sorted(SPLITS))
     a.add_argument("--limit", type=int)
+    s = sub.add_parser("snapshot", help="copy checkpoint-<step> of a run (even while it trains) into its own run")
+    s.add_argument("run")
+    s.add_argument("step", type=int)
+    s.add_argument("--name", help="default: <run>-step<step>")
+    s.add_argument("--wait", type=float, default=0, help="poll every N seconds until the checkpoint is complete")
     pl = sub.add_parser("plot", help="save train/val loss and span F1 curves of a run as curves.png")
     pl.add_argument("run")
     sub.add_parser("experiments", help="write training/EXPERIMENTS.md from every local run.json")
@@ -105,7 +111,7 @@ def cmd_eval(args, sources, root, console):
     targets += [(*o.split(":", 1), train.SPLITS) for o in args.outside]
     for source, export, splits in targets:
         train.print_metrics(console, core.evaluate(model, args.run, sources[source], export, splits, root, out,
-                                                   args.limit))
+                                                   args.limit, progress=tracker(console)))
 
 
 def cmd_bench(args, sources, root, console):
@@ -116,6 +122,14 @@ def cmd_bench(args, sources, root, console):
 def cmd_baseline(args, sources, root, console):
     train.print_metrics(console, tools.baseline(sources[args.source], args.export, SPLITS[args.split], root,
                                                 args.limit))
+
+
+def tracker(console):
+    return lambda items, description: track(items, description=description, console=console)
+
+
+def cmd_snapshot(args, sources, root, console):
+    console.print(f"copied to {tools.snapshot(root, args.run, args.step, args.name, args.wait)}")
 
 
 def cmd_plot(args, sources, root, console):
@@ -137,7 +151,7 @@ def cmd_weights_pull(args, sources, root, console):
 
 
 COMMANDS = {"data-pull": cmd_data_pull, "db-local": cmd_db_local, "train": cmd_train, "run": cmd_run,
-            "eval": cmd_eval, "bench": cmd_bench, "baseline": cmd_baseline, "plot": cmd_plot,
+            "eval": cmd_eval, "bench": cmd_bench, "baseline": cmd_baseline, "snapshot": cmd_snapshot, "plot": cmd_plot,
             "experiments": cmd_experiments, "weights-push": cmd_weights_push, "weights-pull": cmd_weights_pull}
 
 

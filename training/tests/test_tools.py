@@ -1,6 +1,8 @@
 import json
 from itertools import count
 
+import pytest
+
 import core
 import tools
 import train
@@ -87,3 +89,39 @@ def test_experiments_table(tmp_path):
 def test_write_doc_fixture_has_no_labels(tmp_path):
     write_doc(tmp_path / "x.parquet", "x", [(["a"], ["O"])])
     assert core.read_words(tmp_path / "x.parquet") == {1: ["a"]}
+
+
+def checkpoint(root, run, step, cfg=None):
+    folder = root / "weights" / run / "checkpoints" / f"checkpoint-{step}"
+    if cfg:
+        core.build_tagger(cfg.init, cfg).save_pretrained(folder)
+    else:
+        tiny_model(folder)
+    (folder / "trainer_state.json").write_text(json.dumps({"epoch": 1.0, "log_history": []}))
+    return folder
+
+
+def test_snapshot_copies_a_checkpoint_of_a_run_still_training(tmp_path):
+    cfg = tiny_config(tiny_model(tmp_path / "base"), head="mlp", head_hidden=8)
+    checkpoint(tmp_path, "base-run", 40, cfg)
+    core.dump(tmp_path / "weights" / "base-run" / train.STARTED, {"config": {"source": "sonar", "export": "s3"}})
+    out = tools.snapshot(tmp_path, "base-run", 40)
+    meta = json.loads((out / "run.json").read_text())
+    assert out.name == "base-run-step40" and meta["from"] == "base-run/checkpoint-40" and meta["epoch"] == 1.0
+    assert meta["source"] == "sonar" and meta["export"] == "s3"
+    assert isinstance(core.load_model(out), core.LiltTagger) and (out / "trainer_state.json").exists()
+
+
+def test_snapshot_waits_for_the_checkpoint_and_refuses_to_overwrite(tmp_path):
+    waits = []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        checkpoint(tmp_path, "old", 7)
+
+    out = tools.snapshot(tmp_path, "old", 7, "old-e1", wait=5, sleep=sleep)
+    assert waits == [5] and isinstance(core.load_model(out), core.LiltForTokenClassification)
+    with pytest.raises(FileExistsError):
+        tools.snapshot(tmp_path, "old", 7, "old-e1")
+    with pytest.raises(FileNotFoundError):
+        tools.snapshot(tmp_path, "old", 8)

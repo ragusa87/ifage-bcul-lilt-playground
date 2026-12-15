@@ -336,8 +336,9 @@ def build_tagger(init_path: str, cfg: Config) -> LiltTagger:
 
 
 def load_model(path: Path):
-    """Model of a saved run: LiltTagger when run.json names a head, else an older LiltForTokenClassification run."""
-    cls = LiltTagger if read_run(path).get("head") else LiltForTokenClassification
+    """Model of a saved run or checkpoint copy: LiltTagger when its config names a head, else LiltForTokenClassification."""
+    config = LiltConfig.from_pretrained(path / "model")
+    cls = LiltTagger if getattr(config, "tagger_head", None) else LiltForTokenClassification
     return cls.from_pretrained(path / "model")
 
 
@@ -563,13 +564,18 @@ def write_scores(out: Path, stem: str, metrics: dict, records: Sequence[dict]) -
         writer.writerows(records)
 
 
+def unchanged(items: Sequence, description: str) -> Sequence:
+    return items
+
+
 def score_export(predict, name: str, source: SourceConfig, export: str, splits: Sequence[str], root: Path,
-                 out: Path, limit: int | None = None, fields: Sequence[str] = ("title", "author", "year")) -> dict:
+                 out: Path, limit: int | None = None, fields: Sequence[str] = ("title", "author", "year"),
+                 progress=unchanged) -> dict:
     """Score `predict(path) -> fields` on an export's splits; write eval-<source>-<export>-<split>.json and .csv."""
     files, gold = load_scoring_set(source, export, splits, root, limit)
-    records = [r for doc in files for r in score_document(doc.id, doc.pinned, predict(doc.path), gold[doc.id])
-               if r["field"] in fields]
     split = split_name(splits)
+    records = [r for doc in progress(files, f"{source.name}/{export} {split}")
+               for r in score_document(doc.id, doc.pinned, predict(doc.path), gold[doc.id]) if r["field"] in fields]
     metrics = {"run": name, "source": source.name, "export": export, "split": split, "limit": limit,
                "all": summarize(records), "pinned": summarize([r for r in records if r["pinned"]])}
     stem = f"eval-{source.name}-{export}-{split}" + (f"-first{limit}" if limit else "")
@@ -578,9 +584,10 @@ def score_export(predict, name: str, source: SourceConfig, export: str, splits: 
 
 
 def evaluate(model, name: str, source: SourceConfig, export: str, splits: Sequence[str], root: Path, out: Path,
-             limit: int | None = None) -> dict:
+             limit: int | None = None, progress=unchanged) -> dict:
     model.eval()
-    return score_export(lambda path: predict_document(model, path), name, source, export, splits, root, out, limit)
+    return score_export(lambda path: predict_document(model, path), name, source, export, splits, root, out, limit,
+                        progress=progress)
 
 
 def dump(path: Path, data: dict) -> None:

@@ -1,5 +1,6 @@
 """Helpers around runs: inference timing, regex year baseline, training curves, experiments table."""
 import json
+import shutil
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import asdict
@@ -190,3 +191,42 @@ def experiments(root: Path, reference: Config) -> str:
                   *(f"| {m['source']}/{m['export']} | {m['split']} | {accuracies(m).split(' / ', 2)[2]} |"
                     for m in baselines)]
     return "\n".join(lines) + "\n"
+
+
+CHECKPOINT_FILES = ("config.json", "model.safetensors")
+
+
+def checkpoint_ready(folder: Path) -> bool:
+    return all((folder / f).exists() for f in (*CHECKPOINT_FILES, "trainer_state.json"))
+
+
+def snapshot(root: Path, run: str, step: int, name: str | None = None, wait: float = 0,
+             sleep: Callable[[float], None] = time.sleep) -> Path:
+    """Copy checkpoint-<step> of a run (finished or still training) into its own run folder, ready for eval."""
+    source = core.run_dir(root, run) / "checkpoints" / f"checkpoint-{step}"
+    out = core.run_dir(root, name or f"{run}-step{step}")
+    if (out / "run.json").exists():
+        raise FileExistsError(f"{out} already holds a run; pick another name")
+    while not checkpoint_ready(source):
+        if not wait:
+            raise FileNotFoundError(f"{source} is missing or incomplete")
+        sleep(wait)
+    (out / "model").mkdir(parents=True, exist_ok=True)
+    for f in CHECKPOINT_FILES:
+        shutil.copy2(source / f, out / "model" / f)
+    shutil.copy2(source / "trainer_state.json", out / "trainer_state.json")
+    parent = core.read_run(core.run_dir(root, run)) or started_run(core.run_dir(root, run))
+    state = json.loads((source / "trainer_state.json").read_text())
+    meta = {"run": out.name, "from": f"{run}/checkpoint-{step}", "epoch": state.get("epoch"), "step": step,
+            **{k: parent[k] for k in ("source", "export", "config", "head") if k in parent}}
+    core.dump(out / "run.json", meta)
+    return out
+
+
+def started_run(folder: Path) -> dict:
+    """What a run still training knows about itself (written at its start by train.run)."""
+    started = folder / "run-started.json"
+    if not started.exists():
+        return {}
+    config = json.loads(started.read_text())["config"]
+    return {"source": config["source"], "export": config["export"], "config": config}

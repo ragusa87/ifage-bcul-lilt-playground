@@ -43,7 +43,7 @@ def test_tagger_from_an_old_run_gets_a_fresh_head(tmp_path, head):
     assert torch.equal(model.lilt.embeddings.word_embeddings.weight, old.lilt.embeddings.word_embeddings.weight)
 
 
-def test_load_model_picks_the_class_from_run_json(tmp_path):
+def test_load_model_picks_the_class_from_the_model_config(tmp_path):
     old = tmp_path / "old"
     tiny_model(old / "model")
     (old / "run.json").write_text(json.dumps({"private": False}))
@@ -51,7 +51,6 @@ def test_load_model_picks_the_class_from_run_json(tmp_path):
     new = tmp_path / "new"
     cfg = tiny_config(old / "model", head="mlp", head_hidden=8, hidden_dropout=0.2)
     core.build_tagger(cfg.init, cfg).save_pretrained(new / "model")
-    (new / "run.json").write_text(json.dumps({"head": cfg.head_config()}))
     loaded = core.load_model(new)
     assert isinstance(loaded, core.LiltTagger) and loaded.head.layers[1].out_features == 8
     assert loaded.config.hidden_dropout_prob == 0.2

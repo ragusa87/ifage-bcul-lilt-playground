@@ -18,6 +18,7 @@ from pathlib import Path
 
 import torch
 from rich.console import Console
+from rich.progress import track
 from transformers import EarlyStoppingCallback, Trainer, TrainingArguments, set_seed
 
 import core
@@ -122,7 +123,8 @@ def evaluate(cfg: Config, model, sources: dict[str, SourceConfig], root: Path, o
     targets = [(cfg.source, cfg.export, (s,)) for s in ("val", "test")]
     targets += [(source, export, SPLITS) for source, export in cfg.outside_exports()]
     for source, export, splits in targets:
-        metrics = core.evaluate(model, cfg.run, sources[source], export, splits, root, out, cfg.max_eval_docs or None)
+        metrics = core.evaluate(model, cfg.run, sources[source], export, splits, root, out, cfg.max_eval_docs or None,
+                                progress=lambda items, d: track(items, description=d, console=console))
         print_metrics(console, metrics)
         scores[f"{source}:{export}:{metrics['split']}"] = {f: v["accuracy"] for f, v in metrics["all"].items()}
     return scores
@@ -149,6 +151,8 @@ def run(cfg: Config, root: Path, sources: dict[str, SourceConfig], console: Cons
 
     console.rule("1/7 · Config")
     show_config(cfg, out, console)
+    out.mkdir(parents=True, exist_ok=True)
+    core.dump(out / STARTED, {"config": asdict(cfg), "git_commit": git_commit()})
 
     console.rule("2/7 · Data")
     started = time.monotonic()
@@ -184,6 +188,9 @@ def run(cfg: Config, root: Path, sources: dict[str, SourceConfig], console: Cons
     if push:
         console.print(f"remote  {push(cfg.run, root)}")
     return out
+
+
+STARTED = "run-started.json"
 
 
 def new_run_dir(cfg: Config, root: Path) -> Path:
