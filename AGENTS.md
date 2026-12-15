@@ -22,7 +22,7 @@ The course grades fine-tuning on a dataset we prepared ourselves, so the project
 ## Layout
 
 Data flows one way: `dataset` → `training` → `inference`. No subproject imports from a later one, and
-artifacts move between them as files (JSONL/HF exports, weights) rather than through imports.
+artifacts move between them as files (JSONL/HF exports, weights) rather than through imports. Exception: `inference` imports the windowing of `dataset/export` and the prediction of `training` so it never duplicates them.
 
 | Folder       | Responsibility                                                                 |
 | ------------ | ------------------------------------------------------------------------------ |
