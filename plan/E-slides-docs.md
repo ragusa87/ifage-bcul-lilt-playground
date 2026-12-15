@@ -6,7 +6,7 @@ Owns: `slides/`, `docs/`.
 
 ## Tasks
 
-- [ ] `docs/MODEL.md`: LiLT + XLM-R, 284.2M parameters (192.0M word embeddings, 86.0M text transformer, 6.1M layout
+- [x] `docs/MODEL.md`: LiLT + XLM-R, 284.2M parameters (192.0M word embeddings, 86.0M text transformer, 6.1M layout
   stream, 6.7k head 960 → 7), 512 tokens per window, 7 BIO tags, first sub-token rule, training and inference speeds
   from the journal.
 - [ ] `docs/DATASET.md`: sources and licences, group split and the 15% leakage of a random split, counts per split,
