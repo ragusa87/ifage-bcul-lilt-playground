@@ -5,5 +5,9 @@ default:
 serve *args:
     uv run python app.py {{args}}
 
+# Store the /labels stats of every view in the source DB (after `just export stats <source>`, before `just db-push`), e.g. `just dashboard cache sonar`
+cache *source:
+    uv run python cache.py {{source}}
+
 test *args:
     uv run pytest {{args}}

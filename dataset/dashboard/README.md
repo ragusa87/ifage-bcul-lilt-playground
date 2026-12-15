@@ -11,7 +11,11 @@ source shows up without code changes. The source selector in the header filters 
 | Label locations (`/labels`) | `label_*` views from `just export stats <source>`, `label_locations`; PDF toggle: model input (OCR when available), original, OCR, original of OCRed documents only | found rate per field, first match page, match closest to the end, vertical band, first N + last M coverage, heatmap of match box centres on a 10x10 page grid |
 
 A source without a DB shows "no DB yet"; one without the stats views is listed with the command to create them.
-Label stats are cached per source until `label_docs` changes (a new locate run), since the views take ~20 s on SONAR.
+Label stats take about 20 s per view on SONAR, so `just dashboard cache [source]` stores them for the 4 views in the
+source DB (`dashboard_label_stats`, about 80 s for SONAR) and the page reads them in about 0.01 s. Run it after
+`just export stats <source>` and before `just db-push <source>`: the stats travel inside the DB, so `just db-pull`
+brings them too. Stored stats are ignored once `label_docs` changes (a new locate run); the page then computes them
+live, keeps them in memory and says so.
 With `$IFAGE_DATA_DIR` set, rotated documents link to their original and OCR PDFs, served locally only. For sources
 with `fetch = true`, `/pdf/<source>/raw/<id>` downloads a missing PDF
 once into the raw dir (this replaces SONAR's former `just sonar serve`). A DB without `browse_documents` gets a 409

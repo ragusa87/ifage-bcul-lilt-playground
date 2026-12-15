@@ -28,6 +28,7 @@
   <div class="tile"><div class="muted">Skipped (no text layer yet)</div><div class="big">{{ statuses.skipped }}</div></div>
   <div class="tile"><div class="muted">Failed</div><div class="big {{ 'bad' if statuses.failed }}">{{ statuses.failed }}</div></div>
 </div>
+{% if uncached %}<p class="notice">Computed live, no stored stats for this locate run of {{ uncached|join(', ') }}: run <code>just dashboard cache</code> to make this page open at once.</p>{% endif %}
 {% if without_views %}<div class="card muted">No stats views yet for {{ without_views|join(', ') }}: run <code>just export stats &lt;source&gt;</code>.</div>{% endif %}
 
 <div class="card">

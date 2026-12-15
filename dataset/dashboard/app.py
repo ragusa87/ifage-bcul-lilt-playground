@@ -13,6 +13,7 @@ from ifage_common.download import write_atomic
 from ifage_common.http import Fetcher
 
 import browser
+import labelcache
 import queries
 from sources import Source, connect, load_sources
 
@@ -85,7 +86,7 @@ def source_label_parts(conn, source: str, view: str = queries.DEFAULT_VIEW) -> d
 def labels_data(sources: list[Source], cache: dict | None = None, view: str = queries.DEFAULT_VIEW) -> dict:
     cache = {} if cache is None else cache
     parts = {k: [] for k in ("found", "first_page", "last_page", "window", "position", "heatmap")}
-    without_views, statuses = [], Counter()
+    without_views, uncached, statuses = [], [], Counter()
     for source, conn in each_db(sources):
         if conn is None:
             continue
@@ -93,15 +94,19 @@ def labels_data(sources: list[Source], cache: dict | None = None, view: str = qu
         if not queries.has_label_views(conn):
             without_views.append(source.name)
             continue
-        key = (source.name, view, queries.label_stamp(conn, source.name))
+        stamp = queries.label_stamp(conn, source.name)
+        key = (source.name, view, stamp)
         if key not in cache:
-            cache[key] = source_label_parts(conn, source.name, view)
+            stored = labelcache.load(conn, source.name, view, stamp)
+            if stored is None:
+                uncached.append(source.name)
+            cache[key] = stored if stored is not None else source_label_parts(conn, source.name, view)
         for name, value in cache[key].items():
             parts[name].append(value)
     merged = {k: queries.merge(v) for k, v in parts.items()}
     heat_max = max((c for counts in merged["heatmap"].values() for c in counts.values()), default=0)
     return {
-        **merged, "statuses": statuses, "without_views": without_views, "heat_max": heat_max,
+        **merged, "statuses": statuses, "without_views": without_views, "uncached": uncached, "heat_max": heat_max,
         "first_n": sorted({n for _, n, _ in merged["window"]}), "last_m": sorted({m for _, _, m in merged["window"]}),
     }
 
