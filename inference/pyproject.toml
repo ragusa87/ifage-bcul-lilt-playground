@@ -4,18 +4,24 @@ version = "0.1.0"
 description = "PDF to title, authors and date with confidences, reusing dataset/export windowing and training prediction"
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.115",
     "ifage-common",
     "numpy>=2",
     "pyarrow>=18",
     "pymupdf>=1.25",
+    "python-multipart>=0.0.12",
     "rapidfuzz>=3.9",
     "sentencepiece>=0.2",
     "torch>=2.5",
     "transformers>=4.46,<5",
+    "uvicorn>=0.32",
 ]
 
 [dependency-groups]
-dev = ["pytest>=8.0"]
+dev = [
+    "httpx>=0.27",
+    "pytest>=8.0",
+]
 
 [tool.uv]
 package = false
