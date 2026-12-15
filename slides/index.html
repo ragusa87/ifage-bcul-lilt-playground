@@ -55,37 +55,43 @@
 <div class="slides">
 
 <section>
-  <p class="kicker">Projet IFAGE · BCU Lausanne</p>
+  <p class="kicker">Projet IFAGE · cours d'intelligence artificielle</p>
   <h1>Extraction automatique de métadonnées</h1>
-  <p>Titre, date de publication et auteur, avec un score de confiance par champ</p>
-  <p class="muted small">Jury du 22 décembre 2026</p>
+  <p>Titre, date de publication et auteur de documents PDF, avec un score de confiance par champ</p>
+  <p class="muted small">Fine-tuning de LiLT sur des documents publics suisses · Jury du 22 décembre 2026</p>
 </section>
 
 <section>
   <p class="kicker">1 · La problématique</p>
-  <h2>Le dépôt légal numérique à la BCUL</h2>
+  <h2>Du dépôt légal de la BCUL à un projet de cours</h2>
   <div class="cols">
     <div class="box">
-      <h3>Le constat</h3>
+      <h3>Le besoin de départ : la BCUL</h3>
       <ul>
-        <li>Les éditeurs vaudois déposent leurs publications en PDF (dépôt légal numérique, DLN)</li>
-        <li>Chaque document doit être catalogué : titre, date, auteur saisis à la main</li>
-        <li>~80 % de PDF natifs numériques, ~20 % de scans à passer à l'OCR</li>
-        <li>Objectif : pré-remplir la notice et n'envoyer en revue manuelle que les cas douteux</li>
-        <li>Contrainte : documents privés, entraînement sur GPU en Suisse uniquement, aucun document privé envoyé à un LLM</li>
+        <li>Les éditeurs vaudois déposent leurs publications en PDF (dépôt légal numérique)</li>
+        <li>Chaque document est catalogué à la main : titre, date, auteur</li>
+        <li>~80&nbsp;% de PDF natifs, ~20&nbsp;% de scans à passer à l'OCR</li>
+        <li>Objectif : pré-remplir la notice, n'envoyer en revue que les cas douteux</li>
       </ul>
     </div>
-    <div class="box">
-      <h3>Changement de périmètre : des périodiques aux monographies</h3>
+    <div class="box bad">
+      <h3>Changement de cap</h3>
       <ul>
-        <li>Périodiques (~1 400 notices) écartés du projet</li>
-        <li>Cible : les monographies du DLN, collection DNLBooks de Patrinum</li>
-        <li>7 380 notices bibliographiques MARC, déjà cataloguées : elles servent d'étiquettes</li>
-        <li>Une notice = un livre = un titre, une date, des auteurs</li>
+        <li>Projet enregistré : périodiques, puis recentré sur les monographies (7&nbsp;380 notices)</li>
+        <li>PDF de la BCUL jamais accessibles : NDA non signé, clé API ouvrant ~1&nbsp;% des fichiers</li>
+        <li>Abandon définitif le 15 décembre</li>
       </ul>
     </div>
   </div>
-  <aside class="notes">Expliquer pourquoi les périodiques ont été écartés.</aside>
+  <div class="box good group">
+    <h3>Le projet aujourd'hui : même tâche, même modèle, données publiques</h3>
+    <ul>
+      <li><b>SONAR</b> (archive ouverte suisse) : 14&nbsp;483 thèses, livres et rapports pour entraîner, valider et tester</li>
+      <li><b>DOAB</b> (livres en libre accès) : 581 livres jamais vus, comme test externe</li>
+      <li>But : montrer la démarche (transfer learning, époques, surapprentissage, baseline, suivi des expériences)</li>
+    </ul>
+  </div>
+  <aside class="notes">Les périodiques (~1 400 notices) ont été écartés au profit des monographies : une notice = un livre = un titre, une date, des auteurs. Patrinum : 7 380 notices DNLBooks ; avec la clé API, les fichiers « Limité » répondent 403 et les « restreint » 401, seuls ~100 fichiers publics passent ; l'instance de test n'a pas de fichiers. Reporté le 14 décembre, abandonné pour de bon le 15.</aside>
 </section>
 
 <section>
