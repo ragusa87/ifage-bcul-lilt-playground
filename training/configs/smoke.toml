@@ -1,7 +1,10 @@
 # CPU check that the whole pipeline runs end to end in a few minutes; scores mean nothing.
 source = "sonar"
-export = "smoke"
+export = "s3"
+max_docs = 20
+max_eval_docs = 3
 max_steps = 4
 batch_size = 2
 workers = 0
 freeze_epochs = 0.05
+outside = ["doab:d2"]
