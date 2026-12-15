@@ -14,5 +14,5 @@ def test_raw_dir_reads_entry(tmp_path):
 
 
 def test_repo_config_has_every_source():
-    for name in ("sonar", "doab", "patrinum"):
+    for name in ("sonar", "doab"):
         assert sources.entry(name)["raw_dir"]

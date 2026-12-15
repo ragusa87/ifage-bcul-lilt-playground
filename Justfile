@@ -2,7 +2,6 @@ set dotenv-load
 
 mod sonar 'dataset/sonar.ch/justfile'
 mod ocr 'dataset/ocr/justfile'
-mod patrinum 'dataset/patrinum/justfile'
 mod doab 'dataset/doab/justfile'
 mod export 'dataset/export/justfile'
 mod common 'dataset/common/justfile'
@@ -23,11 +22,6 @@ mount_flags := "--read-only --vfs-cache-mode full --vfs-cache-max-size 1G --dir-
 mount-public *args:
     mkdir -p mnt/public
     rclone mount "ifage_public:$IFAGE_PUBLIC_BUCKET" mnt/public {{mount_flags}} {{args}}
-
-# Mount the decrypted private bucket read-only on mnt/private until Ctrl+C
-mount-private *args:
-    mkdir -p mnt/private
-    rclone mount ifage_private: mnt/private {{mount_flags}} {{args}}
 
 source_config := "python3 -I dataset/ocr/source_config.py"
 

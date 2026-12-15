@@ -62,7 +62,7 @@ def test_load_sources(tmp_path):
 
 
 def test_repo_config_has_the_ocr_sources():
-    assert set(load_sources(CONFIG)) == {"sonar", "patrinum", "doab"}
+    assert set(load_sources(CONFIG)) == {"sonar", "doab"}
 
 
 def test_source_docs_skips_blacklisted(tmp_path):

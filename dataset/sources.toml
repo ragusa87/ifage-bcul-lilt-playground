@@ -5,7 +5,7 @@
 # labels_table: table or view read by `just export locate`, columns id, kind, language, title, subtitle,
 # authors (JSON array) and year, with the same ids as `table`.
 # db_remote: rclone path of the DB snapshot (`just db-push <source>`), pulled by `just training data-pull`.
-# PDFs live at <raw_dir>/<id>.pdf, where id is the record id (Patrinum: <recid>-<n>); `just pdfs-push <source>` copies
+# PDFs live at <raw_dir>/<id>.pdf, where id is the record id; `just pdfs-push <source>` copies
 # them to <remote>/<raw_dir>.
 
 [sonar]
@@ -22,21 +22,6 @@ fetch = true
 remote = "ifage_public:ifage-public"
 labels_table = "label_documents"
 db_remote = "ifage_public:ifage-public/sonar.ch/sonar.db"
-
-[patrinum]
-private = true
-db = "dataset/patrinum/patrinum.db"
-table = "ocr_documents"
-id_column = "id"
-url_column = "pdf_url"
-language_column = "language"
-kind_column = "kind"
-raw_dir = "patrinum/pdf"
-enriched_dir = "patrinum/enriched/pdf"
-fetch = false
-remote = "ifage_private:"
-labels_table = "label_documents"
-db_remote = "ifage_private:patrinum/patrinum.db"
 
 [doab]
 private = false

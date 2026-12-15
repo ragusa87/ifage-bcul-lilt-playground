@@ -47,11 +47,10 @@ def test_unknown_source_exits(config):
         docker_network_flag(config, "nope")
 
 
-def test_repo_sources_keep_patrinum_offline():
+def test_repo_sources_fetch_online():
     from pathlib import Path
 
     config = Path(__file__).resolve().parents[2] / "sources.toml"
-    assert docker_network_flag(config, "patrinum") == "--network none"
     assert docker_network_flag(config, "sonar") == ""
 
 
@@ -61,12 +60,12 @@ def test_remote(config):
         remote(config, "public")
 
 
-def test_repo_sources_push_sonar_public_and_patrinum_private():
+def test_repo_sources_push_to_the_public_remote():
     from pathlib import Path
 
     config = Path(__file__).resolve().parents[2] / "sources.toml"
     assert remote(config, "sonar").startswith("ifage_public:")
-    assert remote(config, "patrinum") == "ifage_private:"
+    assert remote(config, "doab").startswith("ifage_public:")
 
 
 def test_push_target_joins_remote_and_enriched_dir(tmp_path):
