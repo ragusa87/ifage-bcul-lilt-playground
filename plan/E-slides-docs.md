@@ -15,7 +15,12 @@ Owns: `slides/`, `docs/`.
   copies (65% title, 64% author, 78% date) and the fix (numbers after the fix come from epic B).
 - [ ] Slides (`slides/index.html`, French, rules in `slides/README.md`), each mapped to a criterion:
   - scope change: BCUL goal → course project (Patrinum lost, public sources);
-  - data in numbers and why 5 + 3 pages;
+  - data in numbers: documents per source and split, pages and windows, languages, born-digital vs scanned, OCR
+    counts, labels found per field (counts from the source DBs and the journal);
+  - heatmap of label locations: where title, author and date sit on the page (10×10 grid of `label_locations` boxes,
+    0-1000 coordinates, first match per document and field, SONAR model-input layer), one small map per field, drawn
+    as static SVG or PNG from SQL counts (the dashboard `/labels` page has the same view to copy from);
+  - why 5 + 3 pages (coverage table and the first-match-page histogram);
   - training knobs and what each does (from `training/HYPERPARAMETERS.md` once epic C writes it);
   - overfitting: train vs val loss and F1 over epochs 1-5, stop at 3;
   - problems: copied tags, 9 h runs, leakage 92/4/4 → 80/10/10, Patrinum lost, gap on outside documents;
