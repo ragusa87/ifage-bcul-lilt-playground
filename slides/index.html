@@ -385,6 +385,45 @@ flowchart LR
 </section>
 
 <section>
+  <p class="kicker">4 · Les données</p>
+  <h2>Les données en chiffres</h2>
+  <table>
+    <thead><tr><th></th><th>SONAR train</th><th>SONAR val</th><th>SONAR test</th><th>DOAB (test externe)</th></tr></thead>
+    <tbody>
+      <tr><td>Documents</td><td>11&nbsp;655</td><td>1&nbsp;414</td><td>1&nbsp;414</td><td>581</td></tr>
+      <tr><td>Pages lues (5 premières + 3 dernières)</td><td>89&nbsp;468</td><td>10&nbsp;897</td><td>10&nbsp;874</td><td>4&nbsp;645</td></tr>
+      <tr><td>Fenêtres de 512 tokens</td><td>137&nbsp;884</td><td>17&nbsp;150</td><td>17&nbsp;056</td><td>4&nbsp;771</td></tr>
+    </tbody>
+  </table>
+  <div class="cols3 stack">
+    <div class="box">
+      <h3>Langues (SONAR)</h3>
+      <ul>
+        <li>français 8&nbsp;912 · anglais 2&nbsp;910</li>
+        <li>allemand 2&nbsp;118 · italien 430</li>
+        <li>DOAB : surtout anglais (365) et italien (139)</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Natifs et scans (SONAR)</h3>
+      <ul>
+        <li>12&nbsp;729 natifs numériques (87,6&nbsp;%)</li>
+        <li>1&nbsp;754 passés à l'OCR : 1&nbsp;191 mixtes, 563 scans</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Étiquettes retrouvées</h3>
+      <ul>
+        <li>SONAR : titre 97,3&nbsp;%, auteur 97,3&nbsp;%, date 91,9&nbsp;%</li>
+        <li>DOAB : 99,7 / 98,9 / 98,5&nbsp;%</li>
+      </ul>
+    </div>
+  </div>
+  <p class="small muted">Étiquettes = métadonnées du catalogue (titre, auteurs, année) retrouvées dans le PDF. Pas d'augmentation : des documents réels uniquement</p>
+  <aside class="notes">SONAR : 14 527 PDF téléchargés (66 Go, 1,27 million de pages), 14 483 utilisables ; thèses de bachelor 6 046, doctorats 1 493, chapitres 1 299, masters 1 246, articles 1 417, rapports, livres… DOAB : 8 086 notices récoltées, 603 PDF CC BY / BY-SA téléchargés, 581 utilisables, jamais vus à l'entraînement. Les étiquettes ne sont pas dessinées à la main : on cherche dans chaque page le titre, les auteurs et l'année du catalogue (correspondance floue ≥ 90 sur le texte normalisé) et on garde la boîte de chaque correspondance. 11,8 fenêtres par document en train, dont 57,2 % sans aucune étiquette.</aside>
+</section>
+
+<section>
   <p class="kicker">5 · Difficultés techniques</p>
   <h2>Obstacles rencontrés</h2>
   <div class="cols">
