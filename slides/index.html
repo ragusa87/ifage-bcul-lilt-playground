@@ -480,6 +480,42 @@ flowchart LR
 </section>
 
 <section>
+  <p class="kicker">5 · L'entraînement</p>
+  <h2>Combien de temps, et le premier résultat</h2>
+  <div class="cols">
+    <table>
+      <thead><tr><th>Étape (SONAR)</th><th>Durée</th></tr></thead>
+      <tbody>
+        <tr><td>Téléchargement de 14&nbsp;527 PDF</td><td>1&nbsp;h&nbsp;21&nbsp;min</td></tr>
+        <tr><td>OCR de 1&nbsp;754 documents</td><td>~10&nbsp;h</td></tr>
+        <tr><td>Recherche des étiquettes (16&nbsp;232 PDF)</td><td>24,5&nbsp;min</td></tr>
+        <tr><td>Envoi S3 des PDF OCR (22,6&nbsp;Gio)</td><td>~1&nbsp;h</td></tr>
+        <tr><td>Analyse des premières pages, split</td><td>2&nbsp;min</td></tr>
+        <tr><td>Extraction des entrées du modèle</td><td>3&nbsp;min&nbsp;36&nbsp;s</td></tr>
+        <tr><td><b>Entraînement, 5 époques, GPU L4</b></td><td><b>10&nbsp;h&nbsp;25&nbsp;min</b></td></tr>
+        <tr><td>Inférence, portable (CPU · GPU intégré)</td><td>10,5&nbsp;s · 1,75&nbsp;s par doc.</td></tr>
+      </tbody>
+    </table>
+    <div>
+      <table>
+        <thead><tr><th>Par document</th><th>Exactitude val</th><th>Exactitude test</th><th>Précision test</th></tr></thead>
+        <tbody>
+          <tr><td>Titre</td><td>0,852</td><td><b>0,886</b></td><td>0,913</td></tr>
+          <tr><td>Auteur</td><td>0,903</td><td><b>0,907</b></td><td>0,935</td></tr>
+          <tr><td>Année</td><td>0,787</td><td><b>0,807</b></td><td>0,894</td></tr>
+        </tbody>
+      </table>
+      <ul class="small stack">
+        <li>Run <code>stage1</code> : 86&nbsp;180 pas, 2,45 pas/s, lots de 8 fenêtres</li>
+        <li>1&nbsp;414 documents en val et en test</li>
+        <li>Exactitude = juste / étiqueté ; précision = juste / prédit</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">Un run complet prend une nuit : impossible d'itérer souvent avant le jury, d'où les runs plus courts à venir. Titre juste = similarité ≥ 90 sur le texte normalisé (exact : 0,803 en test) ; auteur juste si un nom prédit correspond à un nom du catalogue ; année juste si égale. Inférence sans optimisation : PyTorch 4 threads sur un i7-1360P, 10,5 s par document ; OpenVINO sur le GPU intégré 1,75 s (~2 000 documents par heure). L'époque 1 seule (stage1-e1) donnait déjà en val titre 0,838, auteur 0,881, année 0,833.</aside>
+</section>
+
+<section>
   <p class="kicker">5 · Difficultés techniques</p>
   <h2>Obstacles rencontrés</h2>
   <div class="cols">
