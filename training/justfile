@@ -21,6 +21,10 @@ train run *args:
 eval run *args:
     uv run python main.py eval {{run}} {{args}}
 
+# Time inference per document (model-input file to fields), e.g. `just training bench stage1 --source sonar --export s2 [--limit 100 --threads 8 --device cpu]`
+bench run *args:
+    uv run python main.py bench {{run}} {{args}}
+
 # Upload a run's weights; the remote (public or encrypted private) follows run.json, e.g. `just training weights-push stage1`
 weights-push run:
     uv run python main.py weights-push {{run}}

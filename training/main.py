@@ -1,7 +1,9 @@
 import argparse
+import json
 
 from rich.console import Console
 
+import bench
 import config
 import evaluate
 import fetch
@@ -27,6 +29,15 @@ def parser(sources: list[str]) -> argparse.ArgumentParser:
     e.add_argument("--source", choices=sources, required=True)
     e.add_argument("--export", required=True)
     e.add_argument("--split", choices=("val", "test"), default="test")
+    b = sub.add_parser("bench", help="time inference per document on a split (model-input files to fields)")
+    b.add_argument("run")
+    b.add_argument("--source", choices=sources, required=True)
+    b.add_argument("--export", required=True)
+    b.add_argument("--split", choices=("train", "val", "test"), default="test")
+    b.add_argument("--limit", type=int, default=100)
+    b.add_argument("--batch-size", type=int, default=16)
+    b.add_argument("--device", choices=("cpu", "cuda"))
+    b.add_argument("--threads", type=int)
     w = sub.add_parser("weights-push", help="upload a run (public or private remote from its run.json)")
     w.add_argument("run")
     w = sub.add_parser("weights-pull", help="download a run")
@@ -60,6 +71,12 @@ def cmd_eval(args, sources, root, console: Console) -> int:
     return 0
 
 
+def cmd_bench(args, sources, root, console: Console) -> int:
+    console.print_json(json.dumps(bench.bench(args.run, sources[args.source], args.export, args.split, root,
+                                              args.limit, args.batch_size, args.device, args.threads)))
+    return 0
+
+
 def cmd_weights_push(args, sources, root, console: Console) -> int:
     console.print(f"pushed {args.run} to {weights.push(args.run, root)}")
     return 0
@@ -70,7 +87,7 @@ def cmd_weights_pull(args, sources, root, console: Console) -> int:
     return 0
 
 
-COMMANDS = {"data-pull": cmd_data_pull, "db-local": cmd_db_local, "train": cmd_train, "eval": cmd_eval, "weights-push": cmd_weights_push, "weights-pull": cmd_weights_pull}
+COMMANDS = {"data-pull": cmd_data_pull, "db-local": cmd_db_local, "train": cmd_train, "eval": cmd_eval, "bench": cmd_bench, "weights-push": cmd_weights_push, "weights-pull": cmd_weights_pull}
 
 
 def main(argv: list[str] | None = None) -> int:
