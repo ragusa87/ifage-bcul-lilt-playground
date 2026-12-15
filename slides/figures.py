@@ -66,6 +66,46 @@ def first_page_table(counts: dict[str, dict[int, int]]) -> str:
     return "\n".join(lines)
 
 
+LOSS_CURVES = {
+    "train": ("#1e7b34", "", [(1, 0.023), (2, 0.016), (3, 0.011), (3.8, 0.0087)]),
+    "val": ("#b3261e", "", [(1, 0.0265), (2, 0.0277), (3, 0.0278), (4, 0.0328), (5, 0.0360)]),
+}
+SCORE_CURVES = {
+    "f1": ("#0b5cad", "", [(1, 0.727), (2, 0.746), (3, 0.771), (4, 0.779), (5, 0.787)]),
+    "year": ("#b3261e", "6 4", [(1, 0.833), (5, 0.787)]),
+}
+
+
+def curves_svg(curves: dict, y_min: float, y_max: float, y_ticks: list[float], fmt: str = "{:.3f}",
+               width: int = 480, height: int = 280, stop: float | None = None) -> str:
+    left, right, top, bottom = 62, 16, 12, 36
+    plot_w, plot_h = width - left - right, height - top - bottom
+
+    def x(epoch: float) -> float:
+        return left + (epoch - 1) / 4 * plot_w
+
+    def y(value: float) -> float:
+        return top + (y_max - value) / (y_max - y_min) * plot_h
+
+    parts = [f'<rect width="{width}" height="{height}" fill="#ffffff"/>']
+    for tick in y_ticks:
+        parts.append(f'<line x1="{left}" x2="{width - right}" y1="{y(tick):.1f}" y2="{y(tick):.1f}" stroke="#e3e7ee"/>')
+        parts.append(f'<text x="{left - 8}" y="{y(tick) + 5:.1f}" text-anchor="end">{fmt.format(tick)}</text>')
+    for epoch in range(1, 6):
+        parts.append(f'<text x="{x(epoch):.1f}" y="{height - 12}" text-anchor="middle">{epoch}</text>')
+    if stop is not None:
+        parts.append(f'<line x1="{x(stop):.1f}" x2="{x(stop):.1f}" y1="{top}" y2="{top + plot_h}" stroke="#5f6b7a" '
+                     'stroke-dasharray="3 3"/>')
+    for colour, dash, points in curves.values():
+        path = " ".join(f"{x(e):.1f},{y(v):.1f}" for e, v in points)
+        parts.append(f'<polyline points="{path}" fill="none" stroke="{colour}" stroke-width="3" '
+                     f'stroke-dasharray="{dash}"/>')
+        parts.extend(f'<circle cx="{x(e):.1f}" cy="{y(v):.1f}" r="4.5" fill="{colour}"/>' for e, v in points)
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+            f'font-family="Source Sans Pro, Helvetica, sans-serif" font-size="15" fill="#5f6b7a">'
+            f'{"".join(parts)}</svg>\n')
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Label-location heatmaps and first-page table from a source DB")
     parser.add_argument("--db", default="dataset/sonar.ch/sonar.db")
@@ -79,6 +119,8 @@ def main() -> None:
         (out / f"heatmap-{field}.svg").write_text(heatmap_svg(counts))
         print(f"{field}: {sum(counts.values()):,} documents")
     print(first_page_table(first_page_counts(conn, args.source)))
+    (out / "loss.svg").write_text(curves_svg(LOSS_CURVES, 0.0, 0.04, [0, 0.01, 0.02, 0.03, 0.04], stop=3))
+    (out / "scores.svg").write_text(curves_svg(SCORE_CURVES, 0.70, 0.85, [0.70, 0.75, 0.80, 0.85], "{:.2f}", stop=3))
 
 
 if __name__ == "__main__":

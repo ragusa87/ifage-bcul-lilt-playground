@@ -516,6 +516,31 @@ flowchart LR
 </section>
 
 <section>
+  <p class="kicker">5 · L'entraînement</p>
+  <h2>Surapprentissage après l'époque 3</h2>
+  <div class="chart">
+    <div>
+      <b>Perte par époque</b><br/>
+      <span class="key" style="border-color: var(--good)"></span>train
+      <span class="key" style="border-color: var(--bad)"></span>validation
+      <img src="assets/loss.svg" alt="Perte train et validation par époque">
+    </div>
+    <div>
+      <b>Scores en validation par époque</b><br/>
+      <span class="key" style="border-color: var(--accent)"></span>F1 des étiquettes
+      <span class="key" style="border-color: var(--bad); border-top-style: dashed"></span>exactitude de l'année par document
+      <img src="assets/scores.svg" alt="F1 et exactitude de l'année par époque">
+    </div>
+  </div>
+  <ul class="small">
+    <li>La perte train baisse, la perte val monte dès l'époque 2 (0,0265 → 0,0360) : le modèle mémorise</li>
+    <li>Le F1 des étiquettes monte encore (0,727 → 0,787), mais l'année juste par document baisse (0,833 → 0,787)</li>
+    <li>Décision : arrêter à 3 époques au plus, et choisir le checkpoint sur l'exactitude par document</li>
+  </ul>
+  <aside class="notes">Axe horizontal : époques 1 à 5 ; trait pointillé vertical : époque 3. La perte train (moyenne sur 1 000 pas) vaut ~0,023 / 0,016 / 0,011 en fin d'époques 1 à 3 et 0,0087 à l'époque 3,8, environ 3 fois moins que la val. Elle chute à chaque début d'époque : le modèle revoit des fenêtres déjà vues. Pourquoi le F1 monte alors que l'année se dégrade : les étiquettes contiennent des copies (années de la bibliographie, en-têtes), le modèle apprend à toutes les marquer, puis l'assemblage choisit plus souvent une mauvaise année. Le checkpoint gardé était celui du meilleur F1, donc l'époque 5. Suivi avec TensorBoard en local (W&B écarté : il envoie les journaux aux États-Unis).</aside>
+</section>
+
+<section>
   <p class="kicker">5 · Difficultés techniques</p>
   <h2>Obstacles rencontrés</h2>
   <div class="cols">

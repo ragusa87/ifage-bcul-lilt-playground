@@ -1,6 +1,12 @@
 import sqlite3
 
-from figures import first_match_cells, first_page_table, heatmap_svg
+from figures import curves_svg, first_match_cells, first_page_table, heatmap_svg
+
+
+def test_curves_svg_places_points_on_axes():
+    svg = curves_svg({"a": ("#000", "", [(1, 0.0), (5, 1.0)])}, 0.0, 1.0, [0.0, 1.0], width=100, height=100)
+    assert '<polyline points="62.0,64.0 84.0,12.0"' in svg
+    assert svg.count("<circle") == 2
 
 
 def make_db() -> sqlite3.Connection:
