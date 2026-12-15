@@ -23,7 +23,15 @@ Owns: `slides/`, `docs/`.
   - why 5 + 3 pages (coverage table and the first-match-page histogram);
   - training knobs and what each does (from `training/HYPERPARAMETERS.md` once epic C writes it);
   - overfitting: train vs val loss and F1 over epochs 1-5, stop at 3;
-  - problems: copied tags, 9 h runs, leakage 92/4/4 → 80/10/10, Patrinum lost, gap on outside documents;
+  - timing: how long each step took, from the journal (SONAR download 14,527 PDFs in 1 h 21 min, OCR about 10 h+,
+    relocating labels 24.5 min, S3 upload of OCR PDFs about 1 h, first-page analysis 2 min, model-input extraction
+    3 min 36 s, first GPU training about 10 h for 5 epochs at 2.45 steps/s on the L4, inference speeds), with the
+    first GPU run's accuracy and precision per field (document-level val/test scores from the final `stage1` run, or
+    `stage1-e1` val until those are in the journal);
+  - issues, 1-2 slides from the journal: Patrinum access (NDA, API key, 403/401 file levels), WAF and robots.txt,
+    MuPDF crash killing the OCR run, rotated pages, dates not printed on scans (62.4%), split chained into 92/4/4,
+    identical PDFs across splits, DB migration, copied tags in headers, 57% empty windows and 9 h runs, overfitting
+    after epoch 3, gap on outside documents;
   - experiments table and results vs the regex baseline (placeholders marked "à compléter" until epic D);
   - future work for BCUL: calibration, review app, BCUL documents.
   Fix the 768 → 7 head on the model slide (it is 960 → 7).
