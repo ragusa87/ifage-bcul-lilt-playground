@@ -13,12 +13,12 @@ Owns: `dataset/export`.
 - [x] Add the tagging rule to the `input_version` hash so `build` writes new files beside the old ones.
 - [x] Store the git commit in `exports.params` for new exports.
 - [x] Tests: header copy becomes `O`, first body match kept, a value only in a header stays untagged, overlap order.
-- [ ] On the data drive (`$IFAGE_DATA_DIR`, via `just` so `.env` is loaded): new SONAR export `s3` (same group split
+- [x] On the data drive (`$IFAGE_DATA_DIR`, via `just` so `.env` is loaded): new SONAR export `s3` (same group split
   settings, seed 42) and build; rebuild DOAB `d1` files under the new `input_version` (new export name `d2`, same split
   settings, so `d1` stays). `s2` and its files stay untouched.
-- [ ] Count, reading only label ids: tagged windows per document and share of all-`O` windows on `s3` train, against
+- [x] Count, reading only label ids: tagged windows per document and share of all-`O` windows on `s3` train, against
   `s2` (5.1 tagged windows per document, 57.2% empty). Write the numbers to `JOURNAL.md`.
-- [ ] Update `dataset/export/README.md` (tagging rule, `s3`).
+- [x] Update `dataset/export/README.md` (tagging rule, `s3`).
 
 ## Done when
 

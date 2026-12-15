@@ -72,15 +72,36 @@ Grouping (`split.py`, `--strategy group`), so near-identical documents never sit
 and their groups always land in `test` of later exports (meant for the ~200 hand-checked documents).
 
 Model-input files: `$IFAGE_DATA_DIR/<source dir>/model-input/<input_version>/<id>.parquet`, on the remote under the
-same path. `input_version` (`p5-3-t512-s128-<hash>`) is derived from the page window, tokenizer, max length and stride,
+same path. `input_version` (`p5-3-t512-s128-<hash>`) is derived from the page window, tokenizer, max length, stride and tagging rule,
 so exports with the same parameters (a `group` and a `random` split) share files and `build` reuses them. One row per
 page of the window: `id, layer, page, page_count, width, height`, word level `words`, `bboxes` (0-1000), `tags` (BIO),
 and `windows`, the page tokenized with the LiLT tokenizer (`nielsr/lilt-xlm-roberta-base`, 512 tokens, stride 128):
 `input_ids`, `bbox` per token (sub-tokens inherit the word box, special tokens `[0,0,0,0]`), `labels` (tag id on a
 word's first sub-token, `-100` elsewhere) and `word_ids` (`-1` for special tokens). Tags `O, B-/I-TITLE, B-/I-AUTHOR,
-B-/I-DATE` mark every match of `locate`'s rules, title over author over date on overlaps; a label that is not printed
-leaves its words `O`. The schema metadata (`ifage` key) keeps the window, tokenizer, thresholds, label list and git
-commit.
+B-/I-DATE` follow the export's tagging rule (`tagging` in `exports.params`, `bio.select`), title over author over date
+on overlaps; a label that is not printed leaves its words `O`:
+
+- `first-body` (default since `s3`): per field and target (`title`, `author:1:inverted`, `year`, ...) only the first
+  match in page order whose box is outside the top and bottom 10% of the page (`y1 < 100` or `y0 > 900`) is tagged;
+  running headers, footers, later copies and bibliography years stay `O`. A value printed only in a header stays
+  untagged.
+- `all` (exports without `tagging`, i.e. `s2` and `d1`): every match of `locate` is tagged.
+
+The schema metadata (`ifage` key) keeps the window, tokenizer, thresholds, tagging rule, label list and git commit; new
+exports also store the git commit in `exports.params`.
 
 Tables: `exports` (name, input version, strategy, params, seed, built/uploaded time), `export_documents` (split,
 group, layout cluster, pinned, layer, build status, file, sha256, pages, windows, uploaded time), `test_pins`.
+
+Exports on the data drive (seed 42, group split, ratios 0.8/0.1/0.1, test cap 0.05, pages 5 + 3, 512 tokens, stride 128):
+
+| Export | Source | Tagging | `input_version` | Use |
+| --- | --- | --- | --- | --- |
+| `s2` | SONAR | `all` | `p5-3-t512-s128-f3bf36` | stage 1 runs, kept for re-evaluation |
+| `d1` | DOAB | `all` | `p5-3-t512-s128-f3bf36` | outside test set of stage 1 |
+| `s3` | SONAR | `first-body` | `p5-3-t512-s128-96219f` | training from now on |
+| `d2` | DOAB | `first-body` | `p5-3-t512-s128-96219f` | outside test set |
+
+`first-body` against `all` on the same SONAR documents: 1.33 tagged windows per document instead of 5.08, 88.8% all-`O`
+windows instead of 57.3%. `s3` regrouped the documents (10,084 train groups instead of 10,113), so 4,242 of its 14,483
+documents sit in another split than in `s2`; `d2` has exactly the split of `d1`.
