@@ -12,7 +12,6 @@ from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
-import cli
 import predict
 
 PAGE = Path(__file__).resolve().parent / "static" / "index.html"
@@ -90,13 +89,13 @@ def main(argv: list[str] | None = None) -> int:
     import uvicorn
 
     p = argparse.ArgumentParser(description="HTTP service: POST a PDF to /predict, get the fields as JSON")
-    cli.add_model_options(p)
+    predict.add_model_options(p)
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
     args = p.parse_args(argv)
     try:
-        loaded = cli.load(args.run, args.tokenizer, args.device, args.threads)
-    except cli.SetupError as error:
+        loaded = predict.load(args.run, args.tokenizer, args.device, args.threads)
+    except predict.SetupError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
     uvicorn.run(create_app(loaded, run=args.run), host=args.host, port=args.port)

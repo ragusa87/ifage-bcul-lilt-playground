@@ -26,7 +26,7 @@ Owns: `training/`, `inference/`.
   (PNG); `just training experiments` writes `training/EXPERIMENTS.md` from every local `run.json`.
 - [ ] `training/HYPERPARAMETERS.md`: one row per knob (what it does, default, why, what we tried, what happened),
   using the journal (overfitting after epoch 3, batch 8, bf16, 57% empty windows, head-only phase needs a second Trainer).
-- [ ] Inference uses the shared model loading and prediction (no duplicates); CPU default 4 threads; upload page and
+- [x] Inference uses the shared model loading and prediction (no duplicates); CPU default 4 threads; upload page and
   API unchanged.
 - [ ] Tests: config load and override, head variants (shape, init), empty-window sampling (seeded, keeps all tagged),
   regex baseline, CPU smoke run, inference on a synthetic PDF.

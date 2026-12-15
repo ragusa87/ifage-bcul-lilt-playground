@@ -1,12 +1,13 @@
 import importlib.util
+import json
 
 import pymupdf
-import torch
+import pytest
 from ifage_common.window import PageWindow
-from transformers import LiltForTokenClassification
 
 import predict
-from assemble import Span
+import core
+from core import Span
 
 
 def load(name: str, path):
@@ -48,20 +49,31 @@ def test_fields_json():
 
 def test_predict_returns_fields_and_counts(tmp_path):
     pdf = make_pdf(tmp_path / "d.pdf", ["Les oiseaux du lac", "Marie Curie 2019"])
-    model = LiltForTokenClassification.from_pretrained(training_fixtures.tiny_model(tmp_path / "tiny")).eval()
-    result = predict.predict(pdf, model, OneTokenPerWord(), torch.device("cpu"))
+    model = core.LiltForTokenClassification.from_pretrained(training_fixtures.tiny_model(tmp_path / "tiny")).eval()
+    result = predict.predict(pdf, model, OneTokenPerWord())
     assert set(result) == {"title", "authors", "date", "year", "pages", "pages_read", "windows", "seconds"}
     assert result["pages"] == 2 and result["pages_read"] == [1, 2] and result["windows"] == 2
 
 
-def test_load_explains_missing_setup(tmp_path, monkeypatch):
-    import pytest
-
-    import cli
-
-    monkeypatch.delenv("IFAGE_DATA_DIR", raising=False)
-    with pytest.raises(cli.SetupError, match="just serve"):
-        cli.load("r")
+@pytest.mark.parametrize("head", ["linear", "mlp"])
+def test_load_runs_old_and_new_heads_on_a_synthetic_pdf(tmp_path, monkeypatch, head):
+    run = tmp_path / "weights" / "r"
+    tiny = training_fixtures.tiny_model(tmp_path / "tiny")
+    cfg = training_fixtures.tiny_config(tiny, head=head, head_hidden=8)
+    core.build_tagger(cfg.init, cfg).save_pretrained(run / "model")
+    (run / "run.json").write_text(json.dumps({"head": cfg.head_config()}))
     monkeypatch.setenv("IFAGE_DATA_DIR", str(tmp_path))
-    with pytest.raises(cli.SetupError, match="weights-pull r"):
-        cli.load("r")
+    monkeypatch.setattr(predict, "load_tokenizer", lambda name: OneTokenPerWord())
+    loaded = predict.load("r", device="cpu", threads=2)
+    assert isinstance(loaded.model, core.LiltTagger) and core.torch.get_num_threads() == 2
+    result = loaded(make_pdf(tmp_path / "d.pdf", ["Les oiseaux du lac", "Marie Curie 2019"]))
+    assert result["run"] == "r" and result["device"] == "cpu" and result["windows"] == 2
+
+
+def test_load_explains_missing_setup(tmp_path, monkeypatch):
+    monkeypatch.delenv("IFAGE_DATA_DIR", raising=False)
+    with pytest.raises(predict.SetupError, match="just serve"):
+        predict.load("r")
+    monkeypatch.setenv("IFAGE_DATA_DIR", str(tmp_path))
+    with pytest.raises(predict.SetupError, match="weights-pull r"):
+        predict.load("r")

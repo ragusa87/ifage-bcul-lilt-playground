@@ -63,7 +63,7 @@ fetch source *args:
 stats source *args:
     just {{source}} stats {{args}}
 
-# Title, authors and date of one PDF as JSON on stdout, OCR first when pages lack text, e.g. `just predict doc.pdf [--run stage1-e1 --threads 8]`
+# Title, authors and date of one PDF as JSON on stdout, OCR first when pages lack text, e.g. `just predict doc.pdf [--run stage1-e1 --threads 4]`
 predict pdf *args:
     #!/usr/bin/env bash
     set -euo pipefail
@@ -71,7 +71,7 @@ predict pdf *args:
     trap 'rm -rf "$tmp"' EXIT
     pdf=$(cd {{quote(invocation_directory())}} && realpath {{quote(pdf)}})
     {{just_executable()}} ocr file "$pdf" "$tmp/input.pdf" >&2
-    cd inference && uv run --quiet python cli.py "$tmp/input.pdf" {{args}}
+    cd inference && uv run --quiet python predict.py "$tmp/input.pdf" {{args}}
 
 # HTTP service on 127.0.0.1:8000: POST a PDF to /predict (multipart field `file`), Swagger UI at /docs, e.g. `just serve [--port 8000 --host 0.0.0.0 --run stage1-e1]`
 serve *args:
