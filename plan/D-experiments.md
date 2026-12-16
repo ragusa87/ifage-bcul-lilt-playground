@@ -6,7 +6,7 @@ Runs on the Infomaniak GPU, started by the user, after B and C.
 
 ## Tasks
 
-- [ ] `baseline` on `s3`: stage 1 settings, 3 epochs, 20% of empty windows kept.
+- [x] `baseline` on `s3`: stage 1 settings, 3 epochs, 20% of empty windows kept.
 - [ ] Two or three `fast` variants (subset, 1 epoch, about 20-30 min each), one knob changed each: head first then
   unfreeze, learning rate, empty-window ratio.
 - [ ] Evaluate each on SONAR test and DOAB `d2`; evaluate `stage1` on `s2` test and DOAB for comparison; run the regex
