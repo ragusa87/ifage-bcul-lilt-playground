@@ -142,6 +142,12 @@ def test_experiment_record_splits_own_and_outside_scores(tmp_path):
             {"source": source, "export": export, "split": split, "all": {"title": {"accuracy": title}}}))
     record = tools.experiment_record(run, core.load_config("baseline"))
     assert record["config"] == "fast" and record["train_seconds"] == 600 and not record["curves"]
-    assert tools.field_scores(record["own"]["val"]) == {"title": 0.8, "author": None, "year": None}
+    assert tools.field_scores(record["own"]["val"]) == {"title": 0.8, "author": None, "author_exact": None, "year": None}
     assert [m["source"] for m in record["outside"]] == ["doab"] and record["changes"]["epochs"] == 1
     assert tools.runs(tmp_path) == [run]
+
+
+def test_accuracies_show_the_exact_author_score():
+    m = {"all": {"title": {"accuracy": 0.9}, "author": {"accuracy": 0.8, "exact": 0.6}, "year": {"accuracy": 0.7}}}
+    assert tools.accuracies(m) == "0.900 / 0.800 (0.600) / 0.700"
+    assert tools.accuracies({"all": {"year": {"accuracy": 0.5}}}).split(" / ", 2)[2] == "0.500"
