@@ -94,6 +94,25 @@ def results_provider(root: Path | None) -> tuple[Callable[[], dict], Callable[[s
     return results, curves
 
 
+def run_cards_provider(root: Path | None) -> Callable[[str], dict | None]:
+    import json
+
+    from predict import core
+    import runcards
+    import tools
+
+    def info(run: str) -> dict | None:
+        folder = None if root is None else root / "weights" / run
+        if folder is None or not (folder / "run.json").exists():
+            return None
+        state = folder / "trainer_state.json"
+        history = json.loads(state.read_text()).get("log_history", []) if state.exists() else []
+        record = tools.experiment_record(folder, core.load_config("baseline"))
+        return runcards.card(record, core.read_run(folder), history)
+
+    return info
+
+
 def samples_provider(sources: dict, root: Path | None):
     from samples import SampleSource, SplitSamples
 
@@ -121,7 +140,8 @@ def main(argv: list[str] | None = None) -> int:
     sources = load_sources()
     models = service.make_models(args.run, args.tokenizer, args.device, args.threads)
     dashboard = dashboard_app.create_app(sources, root, window.from_env(), nav=ui.portal_links(), home="/")
-    model_app = service.create_app(models, nav=ui.portal_links(), home="/", samples=samples_provider(sources, root))
+    model_app = service.create_app(models, nav=ui.portal_links(), home="/", samples=samples_provider(sources, root),
+                                   run_info=run_cards_provider(root))
     results, curves = results_provider(root)
 
     def status() -> dict:

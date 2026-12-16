@@ -123,3 +123,16 @@ def test_samples_provider_maps_the_dashboard_sources(tmp_path):
     provider = server.samples_provider({"s": source}, tmp_path)
     assert provider.sources["s"].labels_table == "labels" and provider.data_dir == tmp_path
     assert provider.options() == {"sources": {}, "splits": ["val", "test", "train"]}
+
+
+def test_run_cards_provider_reads_a_run_folder(tmp_path):
+    server.add_paths()
+    run = tmp_path / "weights" / "r"
+    run.mkdir(parents=True)
+    (run / "run.json").write_text(json.dumps({"source": "sonar", "export": "s3", "config": {"config": "fast", "epochs": 1},
+                                              "train": {"documents": 5}}))
+    (run / "trainer_state.json").write_text(json.dumps({"log_history": [{"epoch": 1.0, "loss": 0.2}]}))
+    info = server.run_cards_provider(tmp_path)
+    card = info("r")
+    assert card["documents"] == 5 and card["changes"]["epochs"] == 1 and card["loss"]["train"] == [[1.0, 0.2]]
+    assert info("missing") is None and server.run_cards_provider(None)("r") is None
