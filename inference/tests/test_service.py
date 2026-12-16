@@ -7,7 +7,7 @@ import service
 from models import Models
 
 PDF = b"%PDF-1.7\n..."
-FIELDS = {"title": {"text": "Les oiseaux", "confidence": 0.9, "page": 1}, "authors": [], "date": None, "year": None,
+FIELDS = {"title": {"text": "Les oiseaux", "display": "Les oiseaux", "confidence": 0.9, "page": 1}, "authors": [], "date": None, "year": None,
           "pages": 1, "pages_read": [1], "windows": 1, "seconds": 0.1, "run": "r", "device": "cpu"}
 OCR = {"classification": "born_digital", "ocr": False, "ocr_seconds": 0}
 SKIPPED = {"classification": None, "ocr": False, "ocr_seconds": 0}

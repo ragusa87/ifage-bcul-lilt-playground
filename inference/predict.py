@@ -14,6 +14,7 @@ from ifage_common.window import PageWindow
 
 import build
 import core
+from recase import restore_case
 from windows import load_tokenizer, windows
 
 DEFAULT_RUN = "stage1-e1"
@@ -36,13 +37,17 @@ def document_windows(pdf: Path, tokenizer, settings: build.Settings) -> tuple[li
     return items, words_by_page, count
 
 
-def span_json(span: core.Span | None) -> dict | None:
-    return None if span is None else {"text": span.text, "confidence": round(span.confidence, 4), "page": span.page}
+def span_json(span: core.Span | None, words_by_page: dict[int, list[str]]) -> dict | None:
+    if span is None:
+        return None
+    return {"text": span.text, "display": restore_case(span.text, words_by_page),
+            "confidence": round(span.confidence, 4), "page": span.page}
 
 
-def fields_json(fields: dict) -> dict:
-    return {"title": span_json(fields["title"]), "authors": [span_json(a) for a in fields["authors"]],
-            "date": span_json(fields["date"]), "year": fields["year"]}
+def fields_json(fields: dict, words_by_page: dict[int, list[str]]) -> dict:
+    return {"title": span_json(fields["title"], words_by_page),
+            "authors": [span_json(a, words_by_page) for a in fields["authors"]],
+            "date": span_json(fields["date"], words_by_page), "year": fields["year"]}
 
 
 def predict(pdf: Path, model, tokenizer, settings: build.Settings | None = None) -> dict:
@@ -50,7 +55,7 @@ def predict(pdf: Path, model, tokenizer, settings: build.Settings | None = None)
     start = time.perf_counter()
     items, words_by_page, count = document_windows(pdf, tokenizer, settings)
     fields = core.predict_pages(model, items, words_by_page)
-    return {**fields_json(fields), "pages": count, "pages_read": sorted(words_by_page), "windows": len(items),
+    return {**fields_json(fields, words_by_page), "pages": count, "pages_read": sorted(words_by_page), "windows": len(items),
             "seconds": round(time.perf_counter() - start, 3)}
 
 

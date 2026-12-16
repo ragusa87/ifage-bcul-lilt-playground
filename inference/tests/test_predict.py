@@ -43,8 +43,17 @@ def test_document_windows_reads_the_page_window(tmp_path):
 
 def test_fields_json():
     fields = {"title": Span("title", 1, 0, 2, "Les oiseaux", 0.912345), "authors": [], "date": None, "year": None}
-    assert predict.fields_json(fields) == {"title": {"text": "Les oiseaux", "confidence": 0.9123, "page": 1},
-                                           "authors": [], "date": None, "year": None}
+    assert predict.fields_json(fields, {1: ["Les", "oiseaux"]}) == {
+        "title": {"text": "Les oiseaux", "display": "Les oiseaux", "confidence": 0.9123, "page": 1},
+        "authors": [], "date": None, "year": None}
+
+
+def test_fields_json_restores_case_in_display_only():
+    fields = {"title": Span("title", 1, 0, 2, "LES OISEAUX", 0.9), "authors": [Span("author", 1, 2, 4, "ANNE DUPUIS", 0.8)],
+              "date": None, "year": None}
+    out = predict.fields_json(fields, {1: ["LES", "OISEAUX", "ANNE", "DUPUIS"], 2: ["Les", "oiseaux", "Anne", "Dupuis"]})
+    assert out["title"]["text"] == "LES OISEAUX" and out["title"]["display"] == "Les oiseaux"
+    assert out["authors"][0]["display"] == "Anne Dupuis"
 
 
 def test_predict_returns_fields_and_counts(tmp_path):

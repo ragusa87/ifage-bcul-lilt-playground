@@ -32,6 +32,7 @@ class Samples(Protocol):
 
 class Field(BaseModel):
     text: str
+    display: str
     confidence: float
     page: int
 

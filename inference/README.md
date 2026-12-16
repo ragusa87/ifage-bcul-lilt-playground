@@ -11,8 +11,10 @@ just predict doc.pdf [--run stage1-e1 --threads 4 --device cpu]
 2. `predict.py`: words and boxes of the first 5 and last 3 pages (`ifage_common.pages`), 512-token windows with a
    128 stride (`dataset/export/windows.py`, same settings as the exports), then the model and field assembly
    (`training/core.py`: `load_model`, `predict_pages`, the same code that scores the runs).
-3. Output: `title`, `authors`, `date` (text, confidence, page), `year`, `pages`, `pages_read`, `windows`, `seconds`
-   (extraction and model), `load_seconds`.
+3. Output: `title`, `authors`, `date` (text, display, confidence, page), `year`, `pages`, `pages_read`, `windows`,
+   `seconds` (extraction and model), `load_seconds`. `text` is the span as on the page; `display` (`recase.py`) takes
+   the case of a mixed-case copy of the same words elsewhere in the pages read when `text` is mostly capitals, and is
+   `text` unchanged when there is no such copy. Scoring ignores case, so it uses `text`.
 
 Weights come from `$IFAGE_DATA_DIR/weights/<run>` (`just training weights-pull <run>`); the tokenizer is
 `nielsr/lilt-xlm-roberta-base` from the Hugging Face cache. `core.load_model` reads older runs (`stage1`, `stage1-e1`,

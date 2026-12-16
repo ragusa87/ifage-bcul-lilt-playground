@@ -170,7 +170,8 @@ function expectedLine(predicted, wanted) {
 function fieldRow(label, span, extra, expected) {
   const row = el("div", {className: "field"},
     el("div", {className: "label", textContent: label}),
-    el("div", {className: span ? "value" : "value none", textContent: span ? span.text + (extra || "") : "not found"}));
+    el("div", {className: span ? "value" : "value none", textContent: span ? (span.display ?? span.text) + (extra || "") : "not found",
+      title: span && span.display && span.display !== span.text ? `on the page: ${span.text}` : ""}));
   if (expected) row.append(expectedLine(expected.predicted, expected.wanted));
   if (span && span.confidence !== null) {
     const fill = el("span");
