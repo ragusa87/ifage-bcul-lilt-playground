@@ -151,3 +151,47 @@ def test_portal_nav_replaces_the_standalone_links(sources, tmp_path):
 def test_overview_without_browse_view_asks_for_db_pull(client):
     html = client.get("/").get_data(as_text=True)
     assert "No DB yet: run <code>just db-pull absent</code>" in html and "No browse view" in html
+
+
+@pytest.fixture
+def review_client(tmp_path):
+    from tests.fixtures import add_exports
+    add_exports(make_db(tmp_path / "sonar.db", "sonar")).close()
+    config = write_config(tmp_path / "sources.toml", {"sonar": "sonar.db"})
+    (tmp_path / "data/sonar/pdf").mkdir(parents=True)
+    (tmp_path / "data/sonar/pdf/1.pdf").write_bytes(b"%PDF-1.4 synthetic")
+    return create_app(load_sources(config, tmp_path), tmp_path / "data").test_client(), tmp_path / "sonar.db"
+
+
+def test_review_lists_the_chosen_split_with_filters(review_client):
+    client, _ = review_client
+    page = client.get("/review").get_data(as_text=True)
+    assert "e2" in page and "0 / 3" in page and "/review/sonar/e2/test/1" in page and "/review/sonar/e2/test/4" not in page
+    page = client.get("/review?source=sonar&export=e2&split=test&language=fr").get_data(as_text=True)
+    assert "/review/sonar/e2/test/1" in page and "/review/sonar/e2/test/2" not in page
+    assert "/review/sonar/e2/val/4" in client.get("/review?export=e2&split=val").get_data(as_text=True)
+    assert client.get("/review/sonar/e9/test/1").status_code == 404
+    assert client.get("/review/sonar/e2/test/4").status_code == 404
+
+
+def test_review_page_embeds_the_pdf_and_prefills_the_catalogue(review_client):
+    client, _ = review_client
+    page = client.get("/review/sonar/e2/test/1").get_data(as_text=True)
+    assert '<iframe id="pdf"' in page and "/pdf/sonar/raw/1#page=1" in page
+    assert 'value="Title 1"' in page and "Author 1</textarea>" in page
+    assert "No local OCR PDF" in client.get("/review/sonar/e2/test/2").get_data(as_text=True)
+
+
+def test_review_save_next_and_delete(review_client):
+    client, db = review_client
+    form = {"title": "Real title", "subtitle": "Sub", "authors": "Author 1", "year": "", "absent_year": "1",
+            "note": "", "action": "next"}
+    response = client.post("/review/sonar/e2/test/1?language=fr", data=form)
+    assert response.status_code == 302 and response.headers["Location"].endswith("/review/sonar/e2/test/3?language=fr")
+    row = sqlite3.connect(db).execute(
+        "SELECT title, title_status, author_status, year_status, export, split FROM review_labels").fetchone()
+    assert row == ("Real title", "corrected", "same", "absent", "e2", "test")
+    assert "1 / 3" in client.get("/review?export=e2&split=test").get_data(as_text=True)
+    assert "/review/sonar/e2/test/1" not in client.get("/review?export=e2&split=test&reviewed=0").get_data(as_text=True)
+    client.post("/review/sonar/e2/test/1", data={**form, "action": "delete"})
+    assert sqlite3.connect(db).execute("SELECT count(*) FROM review_labels").fetchone()[0] == 0

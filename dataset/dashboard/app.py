@@ -1,6 +1,8 @@
 import argparse
+import dataclasses
 import os
 import re
+import sqlite3
 import urllib.error
 from collections import Counter
 from pathlib import Path
@@ -15,6 +17,7 @@ from ifage_common.http import Fetcher
 import browser
 import labelcache
 import queries
+import review
 from sources import Source, connect, load_sources
 
 SAFE_ID = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -145,6 +148,15 @@ def pdf_url(source: Source, doc_id: str) -> str | None:
     return row[0] if row else None
 
 
+def review_ids(conn, source: str, export: str, split: str, args) -> list[str]:
+    ids = set(review.split_ids(conn, source, export, split))
+    done = review.reviewed_ids(conn, source)
+    state = args.get("reviewed")
+    ids = ids & done if state == "1" else ids - done if state == "0" else ids
+    filters = dataclasses.replace(browser.parse_filters(args), ids=ids)
+    return [r["id"] for r in browse.list_documents(conn, filters, 1, max(1, len(ids)))]
+
+
 def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: window.PageWindow = window.PageWindow(),
                fetch_pdf=download_pdf, nav: Sequence[ui.Link] | None = None, home: str | None = None) -> Flask:
     app = Flask(__name__)
@@ -266,6 +278,89 @@ def create_app(sources: dict[str, Source], data_dir: Path | None, page_window: w
             abort(404)
         download = request.args.get("download") == "1"
         return send_file(path, mimetype="application/pdf", as_attachment=download, download_name=f"{doc_id}.pdf")
+
+    def review_target(name: str, export: str, split: str):
+        source, conn = source_db(name)
+        if split not in review.SPLITS or export not in review.exports(conn, name):
+            conn.close()
+            abort(404)
+        return source, conn
+
+    @app.route("/review")
+    def review_pick():
+        name = request.args.get("source")
+        name = name if name in sources else next(iter(sources))
+        source, conn = source_db(name)
+        try:
+            exports = review.exports(conn, name)
+            export = request.args.get("export")
+            export = export if export in exports else (exports[0] if exports else None)
+            split = request.args.get("split")
+            split = split if split in review.SPLITS else "test"
+            if export is None:
+                return render_template("review_pick.html", rsource=source, exports=[], export=None, split=split)
+            ids = review_ids(conn, name, export, split, request.args)
+            page_count = max(1, -(-len(ids) // browser.PER_PAGE))
+            page = min(max(1, request.args.get("page", 1, type=int)), page_count)
+            shown = ids[(page - 1) * browser.PER_PAGE:page * browser.PER_PAGE]
+            rows = browse.list_documents(conn, dataclasses.replace(browser.parse_filters({}), ids=shown), 1,
+                                         browser.PER_PAGE)
+            rows.sort(key=lambda r: shown.index(r["id"]))
+            return render_template(
+                "review_pick.html", rsource=source, exports=exports, export=export, split=split, rows=rows,
+                total=len(ids), page=page, pages=page_count, page_links=browser.page_links(page, page_count),
+                summary=review.summary(conn, name, export, split), done=review.reviewed_ids(conn, name),
+                options=browse.filter_options(conn), args=request.args, features=browse.features(conn))
+        finally:
+            conn.close()
+
+    @app.route("/review/<name>/<export>/<split>/<doc_id>", methods=["GET", "POST"])
+    def review_document(name, export, split, doc_id):
+        source, conn = review_target(name, export, split)
+        try:
+            doc = browse.get_document(conn, doc_id)
+            catalogue = review.catalogue(conn, source.labels_table, doc_id)
+            if doc is None or catalogue is None or doc_id not in review.split_ids(conn, name, export, split):
+                abort(404)
+            back = {k: v for k, v in request.args.items() if k not in ("layer", "source", "export", "split", "page")}
+            if request.method == "POST":
+                form = request.form
+                values = review.clean(form.get("title", ""), form.get("subtitle", ""), form.get("authors", ""),
+                                      form.get("year", ""))
+                absent = {f for f in review.FIELDS if form.get(f"absent_{f}")}
+                writer = sqlite3.connect(source.db, timeout=30)
+                try:
+                    if form.get("action") == "delete":
+                        review.delete(writer, name, doc_id)
+                    else:
+                        review.save(writer, name, doc_id, values, review.statuses(catalogue, values, absent),
+                                    form.get("note", "").strip(), export, split)
+                    writer.commit()
+                finally:
+                    writer.close()
+                if form.get("action") == "next":
+                    following = review.next_unreviewed(review_ids(conn, name, export, split, {**back, "reviewed": ""}),
+                                                       doc_id, review.reviewed_ids(conn, name))
+                    if following:
+                        return redirect(url_for("review_document", name=name, export=export, split=split,
+                                                doc_id=following, **back))
+                    return redirect(url_for("review_pick", source=name, export=export, split=split, **back))
+                return redirect(url_for("review_document", name=name, export=export, split=split, doc_id=doc_id,
+                                        **back))
+            saved = review.get(conn, name, doc_id)
+            model_layer = review.layer(conn, name, export, doc_id) or "raw"
+            shown_layer = request.args.get("layer") if request.args.get("layer") in ("raw", "enriched") else model_layer
+            on_disk = data_dir is not None and SAFE_ID.match(doc_id) and (
+                data_dir / (source.raw_dir if shown_layer == "raw" else source.enriched_dir) / f"{doc_id}.pdf").exists()
+            can_fetch = shown_layer == "raw" and source.fetch and data_dir is not None
+            return render_template(
+                "review_document.html", rsource=source, export=export, split=split, doc=doc, catalogue=catalogue,
+                form=saved or {**catalogue, "note": None}, saved=saved, model_layer=model_layer,
+                shown_layer=shown_layer, pdf_available=on_disk or can_fetch,
+                read_pages=page_window.pages(doc["pages"]) if doc["pages"] else list(range(1, page_window.first + 1)),
+                back=back, fields=review.FIELDS)
+        finally:
+            conn.close()
 
     return app
 

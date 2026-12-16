@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Review {{ doc.id }} · {{ rsource.name }}{% endblock %}
+{% block head %}
+<style>
+main { max-width: none; }
+.review { display: grid; grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr); gap: 16px; align-items: start; }
+.viewer { position: sticky; top: 8px; }
+.viewer iframe { width: 100%; height: calc(100vh - 150px); min-height: 480px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+.review form label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 10px; }
+.review input[type=text], .review input[type=number], .review textarea { display: block; width: 100%; margin-top: 2px; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; }
+.review label.check { display: inline-flex; gap: 6px; align-items: center; margin: 0 0 12px; }
+.review dl { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0; }
+.review dt { color: var(--muted); font-size: 12px; }
+.review dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .review { grid-template-columns: 1fr; }
+  .viewer { position: static; }
+  .viewer iframe { height: 70vh; }
+}
+</style>
+{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('review_pick', source=rsource.name, export=export, split=split, **back) }}">&larr; {{ rsource.name }} · {{ export }} · {{ split }}</a> · document {{ doc.id }}{% if saved %} · <span class="good">reviewed {{ saved.reviewed_at }}</span>{% endif %}</p>
+<div class="review">
+  <div class="viewer">
+    <div class="toggle" style="margin-bottom:8px">
+      {% for layer in ['raw', 'enriched'] %}<a class="{{ 'on' if shown_layer == layer }}" href="{{ url_for('review_document', name=rsource.name, export=export, split=split, doc_id=doc.id, layer=layer, **back) }}">{{ 'original' if layer == 'raw' else 'OCR' }}{{ ' (model input)' if layer == model_layer }}</a>{% endfor %}
+      <span class="muted">pages the model reads:</span>
+      {% for n in read_pages %}<a href="#" onclick="document.getElementById('pdf').src = '{{ url_for('pdf', source=rsource.name, layer=shown_layer, doc_id=doc.id) }}#page={{ n }}'; return false">{{ n }}</a>{% endfor %}
+    </div>
+    {% if pdf_available %}
+    <iframe id="pdf" title="PDF of document {{ doc.id }}" src="{{ url_for('pdf', source=rsource.name, layer=shown_layer, doc_id=doc.id) }}#page=1"></iframe>
+    {% else %}
+    <p class="notice">No local {{ 'OCR' if shown_layer == 'enriched' else 'original' }} PDF for this document{{ ' ($IFAGE_DATA_DIR is not set)' if data_dir is none }}.</p>
+    {% endif %}
+  </div>
+  <div>
+    <div class="card">
+      <h2>Catalogue</h2>
+      <dl>
+        <dt>title</dt><dd>{{ catalogue.title or '' }}</dd>
+        <dt>subtitle</dt><dd>{{ catalogue.subtitle or '' }}</dd>
+        <dt>authors</dt><dd>{{ catalogue.authors | join(' ; ') }}</dd>
+        <dt>year</dt><dd>{{ catalogue.year or '' }}</dd>
+      </dl>
+    </div>
+    <form class="card" method="post">
+      <h2>As printed in the PDF</h2>
+      <label>Title <input type="text" name="title" value="{{ form.title or '' }}"></label>
+      <label>Subtitle <input type="text" name="subtitle" value="{{ form.subtitle or '' }}"></label>
+      <label class="check"><input type="checkbox" name="absent_title" value="1" {{ 'checked' if saved and saved.title_status == 'absent' }}> title not printed</label>
+      <label>Authors, one per line <textarea name="authors" rows="3">{{ form.authors | join('\n') }}</textarea></label>
+      <label class="check"><input type="checkbox" name="absent_author" value="1" {{ 'checked' if saved and saved.author_status == 'absent' }}> no author printed</label>
+      <label>Year <input type="number" name="year" value="{{ form.year or '' }}" style="width:120px"></label>
+      <label class="check"><input type="checkbox" name="absent_year" value="1" {{ 'checked' if saved and saved.year_status == 'absent' }}> no year printed</label>
+      <label>Note <input type="text" name="note" value="{{ form.note or '' }}"></label>
+      <button class="button primary" name="action" value="next">Save &amp; next</button>
+      <button class="button" name="action" value="save">Save</button>
+      {% if saved %}<button class="button" name="action" value="delete" onclick="return confirm('Delete this review?')">Delete review</button>{% endif %}
+      {% if saved %}<p class="muted" style="margin:10px 0 0">title {{ saved.title_status }} · author {{ saved.author_status }} · year {{ saved.year_status }}</p>{% endif %}
+    </form>
+  </div>
+</div>
+{% endblock %}

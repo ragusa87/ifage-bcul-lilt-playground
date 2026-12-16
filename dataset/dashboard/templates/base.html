@@ -22,13 +22,14 @@ canvas.chart { height: 300px !important; }
   <a href="{{ url_for('browse_source', source=current) }}" class="{{ 'active' if source is defined }}">Browse</a>
   <a href="{{ url_for('labels', source=current) }}" class="{{ 'active' if request.endpoint == 'labels' }}">Label locations</a>
   <a href="{{ url_for('pipeline', source=current) }}" class="{{ 'active' if request.endpoint in ('pipeline', 'rotated') }}">OCR pipeline</a>
+  <a href="{{ url_for('review_pick', source=current) }}" class="{{ 'active' if request.endpoint in ('review_pick', 'review_document') }}">Review</a>
   {% if source is defined %}
   <label class="muted">Source
     <select onchange="location = this.value">
       {% for name in sources %}<option value="{{ url_for('source_overview', name=name) }}" {{ 'selected' if source.name == name }}>{{ name }}</option>{% endfor %}
     </select>
   </label>
-  {% else %}
+  {% elif request.endpoint not in ('review_pick', 'review_document') %}
   <form method="get">
     {% if request.args.get('view') %}<input type="hidden" name="view" value="{{ request.args.get('view') }}">{% endif %}
     <label class="muted">Source

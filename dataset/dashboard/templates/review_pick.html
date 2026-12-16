@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block title %}Review · {{ rsource.name }}{% endblock %}
+{% block content %}
+<form class="card filters" method="get">
+  <label>Source
+    <select name="source" onchange="this.form.export.value = ''; this.form.submit()">
+      {% for name in sources %}<option {{ 'selected' if rsource.name == name }}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Export
+    <select name="export" onchange="this.form.submit()">
+      {% for name in exports %}<option {{ 'selected' if export == name }}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Split
+    <select name="split" onchange="this.form.submit()">
+      {% for name in ['test', 'val', 'train'] %}<option {{ 'selected' if split == name }}>{{ name }}</option>{% endfor %}
+    </select>
+  </label>
+  {% if export %}
+  <label>Kind
+    <select name="kind">
+      <option value="">all</option>
+      {% for code, label in options.kinds %}<option value="{{ code }}" {{ 'selected' if args.get('kind') == code }}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Language
+    <select name="language">
+      <option value="">all</option>
+      {% for lang in options.languages %}<option {{ 'selected' if args.get('language') == lang }}>{{ lang }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Year from <input type="number" name="year_from" value="{{ args.get('year_from', '') }}" style="width:90px"></label>
+  <label>Year to <input type="number" name="year_to" value="{{ args.get('year_to', '') }}" style="width:90px"></label>
+  <label>Reviewed
+    <select name="reviewed">
+      <option value="">any</option>
+      <option value="0" {{ 'selected' if args.get('reviewed') == '0' }}>not yet</option>
+      <option value="1" {{ 'selected' if args.get('reviewed') == '1' }}>done</option>
+    </select>
+  </label>
+  <label>Search <input type="search" name="q" value="{{ args.get('q', '') }}" placeholder="title, author or id"></label>
+  <button type="submit">Apply</button>
+  <a href="{{ url_for('review_pick', source=rsource.name, export=export, split=split) }}">reset</a>
+  {% endif %}
+</form>
+{% if not export %}
+<p class="notice">{{ rsource.name }} has no export yet.</p>
+{% else %}
+<div class="tiles card">
+  <div><div class="muted">Reviewed in {{ export }} {{ split }}</div><div class="big">{{ summary.reviewed }} / {{ "{:,}".format(summary.total) }}</div></div>
+  {% for field in ['title', 'author', 'year'] %}{% set c = summary.fields[field] %}
+  <div><div class="muted">{{ field }}</div><div><span class="good">{{ c['same'] }} same</span> · <span class="warn">{{ c['corrected'] }} corrected</span> · <span class="muted">{{ c['absent'] }} absent</span></div></div>
+  {% endfor %}
+</div>
+{% set filters = {} %}{% for k in ['kind', 'language', 'year_from', 'year_to', 'reviewed', 'q'] %}{% if args.get(k) %}{% set _ = filters.update({k: args.get(k)}) %}{% endif %}{% endfor %}
+<div class="pager">
+  <span>{{ "{:,}".format(total) }} documents · page {{ page }} / {{ pages }}</span>
+  <nav class="pages">
+    {% if page > 1 %}<a href="{{ query_with(page=page - 1) }}" title="previous">&lsaquo;</a>{% else %}<span class="off">&lsaquo;</span>{% endif %}
+    {% for n in page_links %}{% if n is none %}<span class="gap">&hellip;</span>{% elif n == page %}<span class="current">{{ n }}</span>{% else %}<a href="{{ query_with(page=n) }}">{{ n }}</a>{% endif %}{% endfor %}
+    {% if page < pages %}<a href="{{ query_with(page=page + 1) }}" title="next">&rsaquo;</a>{% else %}<span class="off">&rsaquo;</span>{% endif %}
+  </nav>
+</div>
+<table class="card">
+  <tr><th>id</th><th>Kind</th><th>Catalogue title</th><th>Lang</th><th class="num">Year</th><th class="num">Pages</th><th>Reviewed</th><th></th></tr>
+  {% for row in rows %}
+  <tr>
+    <td>{{ row.id }}</td>
+    <td>{{ row.kind_label or '' }}</td>
+    <td>{{ row.title or '' }}</td>
+    <td>{{ row.language or '' }}</td>
+    <td class="num">{{ row.year or '' }}</td>
+    <td class="num">{{ row.pages or '' }}</td>
+    <td>{% if row.id in done %}<span class="good">done</span>{% endif %}</td>
+    <td><a class="button small" href="{{ url_for('review_document', name=rsource.name, export=export, split=split, doc_id=row.id, **filters) }}">Review</a></td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+{% endblock %}
