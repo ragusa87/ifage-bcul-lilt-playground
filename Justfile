@@ -120,6 +120,12 @@ gpu-down host name="ifage-gpu":
     #!/usr/bin/env bash
     set -euo pipefail
     export OS_CLOUD={{quote(os_cloud)}}
-    ssh {{quote(host)}} 'tmux kill-server 2>/dev/null; pkill -f "[t]ensorboard"; [ -f ~/bcul-ifage/.env ] && shred -u ~/bcul-ifage/.env; sync; sudo umount /mnt/data'
+    ssh {{quote(host)}} 'tmux kill-server 2>/dev/null; pkill -f "[t]ensorboard"; [ -f ~/bcul-ifage/.env ] && shred -u ~/bcul-ifage/.env; cd /; sync
+        for i in 1 2 3 4 5 6; do mountpoint -q /mnt/data && ! sudo umount /mnt/data && sleep 5; done
+        if mountpoint -q /mnt/data; then echo "/mnt/data is busy:" >&2; sudo fuser -vm /mnt/data; exit 1; fi
+        echo "/mnt/data unmounted"'
+    openstack server remove volume {{quote(name)}} ifage-data
+    until [ "$(openstack volume show ifage-data -f value -c status)" = available ]; do sleep 5; done
+    echo "ifage-data detached"
     openstack server delete --wait {{quote(name)}}
     openstack volume list -f value -c Name -c Size -c Status

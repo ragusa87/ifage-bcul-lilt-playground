@@ -59,7 +59,7 @@ just training run baseline 2>&1 | tee ~/baseline.log
 just gpu-down ubuntu@<ip>
 ```
 
-Stops tmux and TensorBoard, shreds the `.env` on the VM, unmounts the volume and deletes the VM. `ifage-data` stays
+Stops tmux and TensorBoard, shreds the `.env` on the VM, unmounts the volume (retries for 30 s, then lists what holds it and stops), detaches it, waits until it is `available` and deletes the VM. `ifage-data` stays
 `available` for the next `just gpu-up`. Run it only once `run` has uploaded the weights (or after
 `just training weights-push <run>`); anything else on the VM's own disk is lost.
 
