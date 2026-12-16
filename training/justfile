@@ -48,6 +48,31 @@ eval-checkpoint run step name *args:
     uv run python cli.py eval {{name}} --split val {{args}}
     uv run python cli.py weights-push {{name}}
 
+# Epic D follow-ups in a row (DOAB data efficiency, fast seeds, SONAR train size): waits for a running job, skips runs with run.json, logs ~/<run>.log, e.g. `just training followups` in tmux
+followups:
+    #!/usr/bin/env bash
+    set -uo pipefail
+    runs=(
+        "doab-ft-50 doab-ft --max-docs 50"
+        "doab-scratch-50 doab-scratch --max-docs 50"
+        "doab-ft-100 doab-ft --max-docs 100"
+        "doab-scratch-100 doab-scratch --max-docs 100"
+        "doab-ft-200 doab-ft --max-docs 200"
+        "doab-scratch-200 doab-scratch --max-docs 200"
+        "fast-seed7 fast --seed 7"
+        "fast-seed123 fast --seed 123"
+        "fast-1k fast --max-docs 1000"
+        "fast-6k fast --max-docs 6000"
+    )
+    while pgrep -f "cli.py (run|eval|train) " >/dev/null; do echo "$(date -u +%H:%M) waiting for the running job"; sleep 60; done
+    for entry in "${runs[@]}"; do
+        read -r name config args <<< "$entry"
+        if [ -f "$IFAGE_DATA_DIR/weights/$name/run.json" ]; then echo "skip $name, already done"; continue; fi
+        echo "== $(date -u +%H:%M) $name: $config $args"
+        uv run python cli.py run "$config" --run "$name" $args 2>&1 | tee "$HOME/$name.log" || echo "!! $name failed, see ~/$name.log"
+    done
+    echo "== $(date -u +%H:%M) all follow-ups done"
+
 # Train/val loss and span F1 curves of a run, saved as weights/<run>/curves.png, e.g. `just training plot stage1`
 plot run:
     uv run python cli.py plot {{run}}
