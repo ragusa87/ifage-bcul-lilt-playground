@@ -94,6 +94,13 @@ def results_provider(root: Path | None) -> tuple[Callable[[], dict], Callable[[s
     return results, curves
 
 
+def samples_provider(sources: dict, root: Path | None):
+    from samples import SampleSource, SplitSamples
+
+    return SplitSamples({name: SampleSource(name, s.db, s.raw_dir, s.enriched_dir, s.labels_table)
+                         for name, s in sources.items()}, root)
+
+
 def main(argv: list[str] | None = None) -> int:
     add_paths()
     import app as dashboard_app
@@ -114,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     sources = load_sources()
     models = service.make_models(args.run, args.tokenizer, args.device, args.threads)
     dashboard = dashboard_app.create_app(sources, root, window.from_env(), nav=ui.portal_links(), home="/")
-    model_app = service.create_app(models, nav=ui.portal_links(), home="/")
+    model_app = service.create_app(models, nav=ui.portal_links(), home="/", samples=samples_provider(sources, root))
     results, curves = results_provider(root)
 
     def status() -> dict:

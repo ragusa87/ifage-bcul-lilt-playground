@@ -113,3 +113,13 @@ def test_results_provider_reads_runs(tmp_path, monkeypatch):
     results, curves = server.results_provider(tmp_path)
     assert [r["run"] for r in results()["records"]] == ["r"] and curves("r") == run / "curves.png"
     assert curves("missing") is None and server.results_provider(None)[0]()["error"]
+
+
+def test_samples_provider_maps_the_dashboard_sources(tmp_path):
+    server.add_paths()
+    from sources import Source
+
+    source = Source("s", tmp_path / "s.db", "ocr_documents", "raw", "enriched", labels_table="labels")
+    provider = server.samples_provider({"s": source}, tmp_path)
+    assert provider.sources["s"].labels_table == "labels" and provider.data_dir == tmp_path
+    assert provider.options() == {"sources": {}, "splits": ["val", "test", "train"]}
