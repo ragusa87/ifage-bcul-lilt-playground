@@ -24,8 +24,34 @@ main.with-pdf { max-width: 1400px; }
 #drop.over, #drop:hover { border-color: var(--accent); }
 #drop input { display: none; }
 #drop strong { color: var(--accent); }
-#status { margin: 16px 0; color: var(--muted); min-height: 1.5em; }
+#status { margin: 16px 0; color: var(--muted); min-height: 1.5em; display: flex; align-items: center; gap: 10px; }
 #status.error { color: var(--bad); }
+#status .elapsed { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.spinner { display: inline-block; width: 18px; height: 18px; flex: none; border: 2px solid var(--track); border-top-color: var(--accent); border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.busy #drop, .busy #s-list { opacity: .5; pointer-events: none; }
+#skeleton { padding: 4px 20px; }
+#skeleton .line { height: 14px; margin: 18px 0; border-radius: 4px; background: linear-gradient(90deg, var(--track) 25%, var(--line) 50%, var(--track) 75%); background-size: 200% 100%; animation: shimmer 1.2s linear infinite; }
+#skeleton .line.short { width: 40%; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+#samples { margin-top: 20px; padding: 14px 16px; }
+#samples h2 { font-size: 15px; margin: 0 0 4px; }
+#samples .hint { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.picks { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; font-size: 13px; color: var(--muted); }
+.picks input[type=search] { flex: 1; min-width: 160px; }
+.list { max-height: 340px; overflow-y: auto; border-top: 1px solid var(--line); }
+.doc { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 8px 4px; color: var(--fg); cursor: pointer; font: inherit; }
+.doc:hover:not(:disabled) { background: var(--code); }
+.doc.active { background: var(--code); box-shadow: inset 3px 0 0 var(--accent); }
+.doc:disabled { cursor: default; opacity: .45; }
+.doc .t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.doc .s { display: block; font-size: 12px; color: var(--muted); }
+.tag { font-size: 11px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line); margin-left: 6px; }
+.tag.ok { color: var(--good); border-color: var(--good); }
+.more { padding: 8px 4px; color: var(--muted); font-size: 13px; }
+.expected { font-size: 13px; color: var(--muted); margin: 0 0 6px; overflow-wrap: anywhere; }
+.expected .match { color: var(--good); font-weight: 600; }
+.expected .differs { color: var(--bad); font-weight: 600; }
 #fields.card { padding: 4px 20px; }
 .field { padding: 14px 0; border-bottom: 1px solid var(--line); }
 .field:last-child { border-bottom: 0; }
@@ -54,7 +80,21 @@ summary { cursor: pointer; color: var(--muted); }
     <input id="file" type="file" accept="application/pdf,.pdf">
     <div><strong>Choose a PDF</strong> or drop it here</div>
   </label>
+  <section class="card" id="samples" hidden>
+    <h2>Or pick a document from a split</h2>
+    <p class="hint">Documents kept aside by the export. Expected labels come from the catalogue, or from the hand check when reviewed.</p>
+    <div class="picks">
+      <label>Source <select id="s-source"></select></label>
+      <label>Export <select id="s-export"></select></label>
+      <label>Split <select id="s-split"></select></label>
+      <label><input type="checkbox" id="s-local" checked> local PDF only</label>
+      <input type="search" id="s-query" placeholder="Filter by title, author or id">
+    </div>
+    <div class="hint" id="s-count"></div>
+    <div class="list" id="s-list"></div>
+  </section>
   <div id="status"></div>
+  <div class="card" id="skeleton" hidden><div class="line short"></div><div class="line"></div><div class="line"></div><div class="line short"></div></div>
   <section id="result" hidden>
     <div class="card" id="fields"></div>
     <div class="meta" id="meta"></div>
@@ -66,18 +106,30 @@ summary { cursor: pointer; color: var(--muted); }
 </main>
 <script>
 const REVIEW_BELOW = 0.5;
-const drop = document.getElementById("drop");
-const input = document.getElementById("file");
-const statusEl = document.getElementById("status");
-const result = document.getElementById("result");
-const viewer = document.getElementById("viewer");
+const SHOWN = 200;
+const $ = id => document.getElementById(id);
+const drop = $("drop");
+const input = $("file");
+const statusEl = $("status");
+const result = $("result");
+const viewer = $("viewer");
+const runSelect = $("run");
 let pdfUrl = null;
+let loadedRun = null;
+let busy = false;
+let timer = null;
 
-function showPdf(file) {
-  if (pdfUrl) URL.revokeObjectURL(pdfUrl);
-  pdfUrl = URL.createObjectURL(file);
-  viewer.src = pdfUrl;
-  document.getElementById("pdf").hidden = false;
+function el(tag, props, ...children) {
+  const node = Object.assign(document.createElement(tag), props || {});
+  node.append(...children);
+  return node;
+}
+
+function showPdf(url) {
+  if (pdfUrl && pdfUrl.startsWith("blob:")) URL.revokeObjectURL(pdfUrl);
+  pdfUrl = url;
+  viewer.src = url;
+  $("pdf").hidden = false;
   document.querySelector("main").classList.add("with-pdf");
 }
 
@@ -89,103 +141,217 @@ function goToPage(page) {
 
 function color(c) { return c >= 0.8 ? "var(--good)" : c >= REVIEW_BELOW ? "var(--warn)" : "var(--bad)"; }
 
-function fieldRow(label, span, extra) {
-  const row = document.createElement("div");
-  row.className = "field";
-  const name = document.createElement("div");
-  name.className = "label";
-  name.textContent = label;
-  const value = document.createElement("div");
-  value.className = span ? "value" : "value none";
-  value.textContent = span ? span.text + (extra || "") : "not found";
-  row.append(name, value);
+function norm(text) {
+  return String(text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+}
+
+function expectedLine(predicted, wanted) {
+  const line = el("div", {className: "expected"}, "expected: ");
+  if (wanted === null || wanted === undefined || wanted === "") {
+    line.append(el("i", {textContent: "none in the labels"}));
+    return line;
+  }
+  line.append(String(wanted), " ");
+  const same = predicted !== null && predicted !== undefined && norm(predicted) === norm(wanted);
+  line.append(el("span", {className: same ? "match" : "differs", textContent: same ? "✓ match" : "✗ differs"}));
+  return line;
+}
+
+function fieldRow(label, span, extra, expected) {
+  const row = el("div", {className: "field"},
+    el("div", {className: "label", textContent: label}),
+    el("div", {className: span ? "value" : "value none", textContent: span ? span.text + (extra || "") : "not found"}));
+  if (expected) row.append(expectedLine(expected.predicted, expected.wanted));
   if (span && span.confidence !== null) {
-    const conf = document.createElement("div");
-    conf.className = "conf";
-    const bar = document.createElement("div");
-    bar.className = "bar";
-    const fill = document.createElement("span");
+    const fill = el("span");
     fill.style.width = (span.confidence * 100).toFixed(0) + "%";
     fill.style.background = color(span.confidence);
-    bar.append(fill);
-    const text = document.createElement("span");
-    text.textContent = `confidence ${(span.confidence * 100).toFixed(1)}% ·`;
-    const link = document.createElement("button");
-    link.type = "button";
-    link.className = "page-link";
-    link.textContent = `page ${span.page}`;
+    const link = el("button", {type: "button", className: "page-link", textContent: `page ${span.page}`});
     link.addEventListener("click", () => goToPage(span.page));
-    conf.append(bar, text, link);
-    if (span.confidence < REVIEW_BELOW) {
-      const flag = document.createElement("span");
-      flag.className = "review";
-      flag.textContent = "check";
-      conf.append(flag);
-    }
+    const conf = el("div", {className: "conf"}, el("div", {className: "bar"}, fill),
+      el("span", {textContent: `confidence ${(span.confidence * 100).toFixed(1)}% ·`}), link);
+    if (span.confidence < REVIEW_BELOW) conf.append(el("span", {className: "review", textContent: "check"}));
     row.append(conf);
   }
   return row;
 }
 
-function render(data, elapsed) {
-  const fields = document.getElementById("fields");
-  fields.replaceChildren(fieldRow("Model", {text: `${data.run} · ${data.device}`, confidence: null}), fieldRow("Title", data.title));
-  if (data.authors.length) data.authors.forEach((a, i) => fields.append(fieldRow(i ? "Author " + (i + 1) : "Author", a)));
-  else fields.append(fieldRow("Author", null));
-  fields.append(fieldRow("Date", data.date, data.year && data.date && data.date.text !== String(data.year) ? ` → ${data.year}` : ""));
+function render(data, elapsed, expected) {
+  const fields = $("fields");
+  const exp = (predicted, wanted) => expected ? {predicted, wanted} : null;
+  fields.replaceChildren(fieldRow("Model", {text: `${data.run} · ${data.device}`, confidence: null}),
+    fieldRow("Title", data.title, "", exp(data.title && data.title.text, expected && expected.title)));
+  if (data.authors.length) data.authors.forEach((a, i) => fields.append(fieldRow(i ? "Author " + (i + 1) : "Author", a, "",
+    exp(a.text, expected && expected.authors[i]))));
+  else fields.append(fieldRow("Author", null, "", exp(null, expected && expected.authors.join("; "))));
+  fields.append(fieldRow("Date", data.date, data.year && data.date && data.date.text !== String(data.year) ? ` → ${data.year}` : "",
+    exp(data.year, expected && expected.year)));
   const ocr = data.ocr.ocr ? `OCR ${data.ocr.ocr_seconds} s` : "no OCR";
   const items = [`${data.ocr.classification.replace("_", " ")}, ${ocr}`, `model ${data.seconds} s`,
     `pages read ${data.pages_read.join(", ")} of ${data.pages}`, `${data.windows} window${data.windows > 1 ? "s" : ""}`,
     `total ${elapsed.toFixed(1)} s`];
-  document.getElementById("meta").replaceChildren(...items.map(t => Object.assign(document.createElement("span"), {textContent: t})));
-  document.getElementById("raw").textContent = JSON.stringify(data, null, 2);
+  $("meta").replaceChildren(...items.map(t => el("span", {textContent: t})));
+  $("raw").textContent = JSON.stringify(data, null, 2);
   result.hidden = false;
 }
 
-async function send(file) {
-  if (!file) return;
-  showPdf(file);
-  result.hidden = true;
+function setBusy(on, label) {
+  busy = on;
+  document.querySelector("main").classList.toggle("busy", on);
+  input.disabled = on;
+  $("skeleton").hidden = !on;
+  clearInterval(timer);
   statusEl.className = "";
+  if (!on) return;
+  const start = performance.now();
+  const elapsed = el("span", {className: "elapsed"});
+  const tick = () => { elapsed.textContent = `${((performance.now() - start) / 1000).toFixed(1)} s`; };
+  tick();
+  timer = setInterval(tick, 100);
+  statusEl.replaceChildren(el("span", {className: "spinner"}), el("span", {textContent: label}), elapsed);
+}
+
+function loadingLabel(name) {
   const run = runSelect.value;
-  statusEl.textContent = run && run !== loadedRun ? `Loading ${run} and reading ${file.name}…` : `Reading ${file.name}…`;
-  const body = new FormData();
-  body.append("file", file);
-  if (run) body.append("run", run);
+  return run && run !== loadedRun ? `Loading ${run}, then OCR and model on ${name}…` : `OCR and model on ${name}…`;
+}
+
+async function predict(url, body, name, expected) {
+  if (busy) return;
+  result.hidden = true;
+  if (runSelect.value) body.append("run", runSelect.value);
+  setBusy(true, loadingLabel(name));
   const start = performance.now();
   try {
-    const response = await fetch("predict", {method: "POST", body});
+    const response = await fetch(url, {method: "POST", body});
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail || response.statusText);
-    statusEl.textContent = file.name;
+    setBusy(false);
+    statusEl.textContent = name;
     showLoaded(data.run);
-    render(data, (performance.now() - start) / 1000);
+    render(data, (performance.now() - start) / 1000, expected);
   } catch (error) {
+    setBusy(false);
     statusEl.className = "error";
     statusEl.textContent = "Error: " + error.message;
   }
 }
 
-const runSelect = document.getElementById("run");
-let loadedRun = null;
+function send(file) {
+  if (!file || busy) return;
+  selectDoc(null);
+  showPdf(URL.createObjectURL(file));
+  const body = new FormData();
+  body.append("file", file);
+  predict("predict", body, file.name, null);
+}
 
 function showLoaded(run) {
   loadedRun = run;
-  document.getElementById("loaded").textContent = run ? `${run} loaded` : "loads on the first upload";
+  $("loaded").textContent = run ? `${run} loaded` : "loads on the first upload";
 }
 
 fetch("runs").then(r => r.json()).then(info => {
   const runs = info.runs.length ? info.runs : [info.default];
-  runSelect.replaceChildren(...runs.map(name => Object.assign(document.createElement("option"), {value: name, textContent: name})));
+  runSelect.replaceChildren(...runs.map(name => el("option", {value: name, textContent: name})));
   runSelect.value = runs.includes(info.default) ? info.default : runs[0];
   showLoaded(info.loaded);
-  if (!info.runs.length) document.getElementById("loaded").textContent = "no weights found under $IFAGE_DATA_DIR/weights";
+  if (!info.runs.length) $("loaded").textContent = "no weights found under $IFAGE_DATA_DIR/weights";
 }).catch(() => showLoaded(null));
 
 input.addEventListener("change", () => send(input.files[0]));
 ["dragenter", "dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
 ["dragleave", "drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));
 drop.addEventListener("drop", ev => send(ev.dataTransfer.files[0]));
+
+const sSource = $("s-source"), sExport = $("s-export"), sSplit = $("s-split"), sQuery = $("s-query"), sLocal = $("s-local");
+let options = {sources: {}, splits: []};
+let docs = [];
+let activeId = null;
+
+function fill(select, values, keep) {
+  select.replaceChildren(...values.map(v => el("option", {value: v, textContent: v})));
+  if (values.includes(keep)) select.value = keep;
+}
+
+function selectDoc(id) {
+  activeId = id;
+  document.querySelectorAll(".doc").forEach(b => b.classList.toggle("active", b.dataset.id === id));
+}
+
+function sampleBase() {
+  return `samples/${encodeURIComponent(sSource.value)}/${encodeURIComponent(sExport.value)}`;
+}
+
+function trySample(doc) {
+  if (busy) return;
+  selectDoc(doc.id);
+  showPdf(`${sampleBase()}/pdf/${encodeURIComponent(doc.id)}`);
+  predict(`${sampleBase()}/predict/${encodeURIComponent(doc.id)}`, new FormData(),
+    `${sSplit.value} document ${doc.id}`, doc.expected);
+}
+
+function docButton(doc) {
+  const e = doc.expected;
+  const sub = [doc.id, e.year, e.authors.slice(0, 2).join("; ")].filter(Boolean).join(" · ");
+  const title = el("span", {className: "t", textContent: e.title || "(no title in the labels)"});
+  if (doc.reviewed) title.append(el("span", {className: "tag ok", textContent: "reviewed"}));
+  if (!doc.available) title.append(el("span", {className: "tag", textContent: "no local PDF"}));
+  const button = el("button", {type: "button", className: "doc", disabled: !doc.available}, title, el("span", {className: "s", textContent: sub}));
+  button.dataset.id = doc.id;
+  button.classList.toggle("active", doc.id === activeId);
+  button.addEventListener("click", () => trySample(doc));
+  return button;
+}
+
+function renderDocs() {
+  const q = norm(sQuery.value);
+  const local = docs.filter(d => d.available).length;
+  const matches = docs.filter(d => (!sLocal.checked || d.available) &&
+    (!q || norm([d.id, d.expected.title, ...d.expected.authors].join(" ")).includes(q)));
+  $("s-count").textContent = `${docs.length.toLocaleString()} documents in ${sExport.value} ${sSplit.value}, ${local.toLocaleString()} with a local PDF` +
+    (q || sLocal.checked ? ` · ${matches.length.toLocaleString()} shown` : "");
+  const list = $("s-list");
+  list.replaceChildren(...matches.slice(0, SHOWN).map(docButton));
+  if (matches.length > SHOWN) list.append(el("div", {className: "more", textContent: `first ${SHOWN} of ${matches.length.toLocaleString()}; filter to narrow down`}));
+  if (!matches.length) list.append(el("div", {className: "more", textContent: docs.length ? "no document matches" : "no document in this split"}));
+}
+
+async function loadDocs() {
+  docs = [];
+  $("s-count").textContent = "";
+  $("s-list").replaceChildren(el("div", {className: "more"}, el("span", {className: "spinner"})));
+  try {
+    const response = await fetch(`samples/${encodeURIComponent(sSource.value)}/${encodeURIComponent(sExport.value)}/${encodeURIComponent(sSplit.value)}`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail || response.statusText);
+    docs = data.documents;
+    renderDocs();
+  } catch (error) {
+    $("s-list").replaceChildren(el("div", {className: "more", textContent: "Error: " + error.message}));
+  }
+}
+
+function onSource() {
+  fill(sExport, options.sources[sSource.value] || [], sExport.value);
+  loadDocs();
+}
+
+fetch("samples").then(r => r.json()).then(data => {
+  options = data;
+  const names = Object.keys(data.sources);
+  if (!names.length) return;
+  fill(sSource, names, names[0]);
+  fill(sSplit, data.splits, "val");
+  $("samples").hidden = false;
+  onSource();
+}).catch(() => {});
+
+sSource.addEventListener("change", onSource);
+sExport.addEventListener("change", loadDocs);
+sSplit.addEventListener("change", loadDocs);
+sQuery.addEventListener("input", renderDocs);
+sLocal.addEventListener("change", renderDocs);
 </script>
 </body>
 </html>

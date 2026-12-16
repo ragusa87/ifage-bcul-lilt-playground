@@ -26,17 +26,31 @@ def weights(tmp_path, *runs):
     return tmp_path
 
 
-def client(predictor=lambda pdf: FIELDS, ocr=None, models=None):
+class FakeSamples:
+    def __init__(self, pdf):
+        self.path = pdf
+
+    def options(self):
+        return {"sources": {"s": ["e1"]}, "splits": ["val", "test"]}
+
+    def documents(self, source, export, split):
+        return [{"id": "a", "available": True}] if (source, export, split) == ("s", "e1", "val") else None
+
+    def pdf(self, source, export, doc_id):
+        return self.path if (source, export, doc_id) == ("s", "e1", "a") else None
+
+
+def client(predictor=lambda pdf: FIELDS, ocr=None, models=None, samples=None):
     def copy(src, dst):
         dst.write_bytes(src.read_bytes())
         return OCR
-    return TestClient(service.create_app(models or OneRun(predictor), ocr or copy))
+    return TestClient(service.create_app(models or OneRun(predictor), ocr or copy, samples=samples))
 
 
 def test_page_posts_to_predict():
     response = client().get("/")
     assert response.status_code == 200 and response.headers["content-type"].startswith("text/html")
-    assert 'fetch("predict"' in response.text and 'fetch("runs")' in response.text
+    assert 'predict("predict"' in response.text and 'fetch("runs")' in response.text and 'fetch("samples")' in response.text
     assert 'class="site"' in response.text and 'href="theme.css"' in response.text
     assert client().get("/theme.css").headers["content-type"].startswith("text/css")
 
@@ -102,3 +116,24 @@ def test_portal_nav_marks_the_model_page():
 
     app = service.create_app(Models(None, "r", lambda run: None), nav=ui.portal_links(), home="/")
     assert 'href="/model/" class="active"' in TestClient(app).get("/").text
+
+
+def test_samples_are_empty_without_a_provider():
+    c = client()
+    assert c.get("/samples").json() == {"sources": {}, "splits": []}
+    assert c.get("/samples/s/e1/val").status_code == 404
+    assert c.post("/samples/s/e1/predict/a").status_code == 404
+
+
+def test_samples_list_serve_and_predict(tmp_path):
+    (tmp_path / "a.pdf").write_bytes(PDF)
+    seen = []
+    c = client(lambda pdf: seen.append(pdf.read_bytes()) or FIELDS, samples=FakeSamples(tmp_path / "a.pdf"))
+    assert c.get("/samples").json()["sources"] == {"s": ["e1"]}
+    assert c.get("/samples/s/e1/val").json() == {"documents": [{"id": "a", "available": True}]}
+    assert c.get("/samples/s/e1/test").status_code == 404
+    pdf = c.get("/samples/s/e1/pdf/a")
+    assert pdf.content == PDF and pdf.headers["content-type"] == "application/pdf"
+    assert c.get("/samples/s/e1/pdf/b").status_code == 404
+    response = c.post("/samples/s/e1/predict/a", data={"run": "r"})
+    assert response.status_code == 200 and response.json()["ocr"] == OCR and seen == [PDF]

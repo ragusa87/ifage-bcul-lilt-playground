@@ -6,9 +6,10 @@ import tempfile
 import threading
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Protocol
 
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
 from ifage_common import ui
 from pydantic import BaseModel
@@ -19,6 +20,14 @@ TEMPLATES = Jinja2Templates(Path(__file__).resolve().parent / "templates")
 ROOT = Path(__file__).resolve().parent.parent
 Ocr = Callable[[Path, Path], dict]
 STANDALONE = (ui.Link("model", "Try the model", "./"), ui.Link("docs", "API docs", "docs"))
+
+
+class Samples(Protocol):
+    def options(self) -> dict: ...
+
+    def documents(self, source: str, export: str, split: str) -> list[dict] | None: ...
+
+    def pdf(self, source: str, export: str, doc_id: str) -> Path | None: ...
 
 
 class Field(BaseModel):
@@ -55,7 +64,8 @@ def just_ocr(src: Path, dst: Path) -> dict:
     return json.loads(done.stdout.strip().splitlines()[-1])
 
 
-def create_app(models: Models, ocr: Ocr = just_ocr, nav: Sequence[ui.Link] = STANDALONE, home: str = "./") -> FastAPI:
+def create_app(models: Models, ocr: Ocr = just_ocr, nav: Sequence[ui.Link] = STANDALONE, home: str = "./",
+               samples: Samples | None = None) -> FastAPI:
     app = FastAPI(title="IFAGE metadata extraction", version="0.2.0",
                   description="Title, authors and publication date of a PDF, each with a confidence score")
     lock = threading.Lock()
@@ -78,25 +88,56 @@ def create_app(models: Models, ocr: Ocr = just_ocr, nav: Sequence[ui.Link] = STA
     def runs() -> dict:
         return {"runs": models.available(), "default": models.default, "loaded": models.loaded}
 
+    def run_model(src: Path, workdir: Path, run: str | None) -> dict:
+        dst = workdir / "input.pdf"
+        try:
+            info = ocr(src, dst)
+        except Exception as error:
+            raise HTTPException(422, f"OCR failed: {error}") from error
+        with lock:
+            try:
+                predictor = models.get(run)
+            except MissingWeights as error:
+                raise HTTPException(409, str(error)) from error
+            result = predictor(dst)
+        return {**result, "ocr": info}
+
     @app.post("/predict", response_model=Prediction)
     def predict_pdf(file: UploadFile, run: str | None = Form(None)) -> dict:
         with tempfile.TemporaryDirectory() as tmp:
-            src, dst = Path(tmp) / "upload.pdf", Path(tmp) / "input.pdf"
+            src = Path(tmp) / "upload.pdf"
             with src.open("wb") as out:
                 shutil.copyfileobj(file.file, out)
             if not src.read_bytes()[:1024].lstrip().startswith(b"%PDF"):
                 raise HTTPException(415, "not a PDF")
-            try:
-                info = ocr(src, dst)
-            except Exception as error:
-                raise HTTPException(422, f"OCR failed: {error}") from error
-            with lock:
-                try:
-                    predictor = models.get(run)
-                except MissingWeights as error:
-                    raise HTTPException(409, str(error)) from error
-                result = predictor(dst)
-        return {**result, "ocr": info}
+            return run_model(src, Path(tmp), run)
+
+    def sample_pdf(source: str, export: str, doc_id: str) -> Path:
+        path = samples.pdf(source, export, doc_id) if samples else None
+        if path is None:
+            raise HTTPException(404, "no local PDF for this document")
+        return path
+
+    @app.get("/samples")
+    def sample_options() -> dict:
+        return samples.options() if samples else {"sources": {}, "splits": []}
+
+    @app.get("/samples/{source}/{export}/{split}")
+    def sample_documents(source: str, export: str, split: str) -> dict:
+        found = samples.documents(source, export, split) if samples else None
+        if found is None:
+            raise HTTPException(404, "unknown source, export or split")
+        return {"documents": found}
+
+    @app.get("/samples/{source}/{export}/pdf/{doc_id}", include_in_schema=False)
+    def sample_file(source: str, export: str, doc_id: str) -> FileResponse:
+        return FileResponse(sample_pdf(source, export, doc_id), media_type="application/pdf")
+
+    @app.post("/samples/{source}/{export}/predict/{doc_id}", response_model=Prediction)
+    def predict_sample(source: str, export: str, doc_id: str, run: str | None = Form(None)) -> dict:
+        src = sample_pdf(source, export, doc_id)
+        with tempfile.TemporaryDirectory() as tmp:
+            return run_model(src, Path(tmp), run)
 
     return app
 
