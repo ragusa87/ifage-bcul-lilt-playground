@@ -82,11 +82,13 @@ class SplitSamples:
         found = {name: self._with_db(name, lambda conn: exports(conn, name)) for name in self.sources}
         return {"sources": {name: e for name, e in found.items() if e}, "splits": list(SPLITS)}
 
-    def _path(self, source: SampleSource, doc_id: str, layer: str) -> Path | None:
+    def _path(self, source: SampleSource, doc_id: str, layer: str) -> tuple[Path, str] | None:
         if self.data_dir is None or not SAFE_ID.match(doc_id):
             return None
-        folders = (source.enriched_dir, source.raw_dir) if layer == "enriched" else (source.raw_dir,)
-        return next((p for p in (self.data_dir / f / f"{doc_id}.pdf" for f in folders) if p.exists()), None)
+        layers = (("enriched", source.enriched_dir), ("raw", source.raw_dir)) if layer == "enriched" else (
+            ("raw", source.raw_dir),)
+        return next(((p, name) for name, folder in layers if (p := self.data_dir / folder / f"{doc_id}.pdf").exists()),
+                    None)
 
     def documents(self, name: str, export: str, split: str) -> list[dict] | None:
         if split not in SPLITS:
@@ -96,7 +98,7 @@ class SplitSamples:
             return None
         return [{**d, "available": self._path(self.sources[name], d["id"], d["layer"]) is not None} for d in found]
 
-    def pdf(self, name: str, export: str, doc_id: str) -> Path | None:
+    def pdf(self, name: str, export: str, doc_id: str) -> tuple[Path, str] | None:
         if name not in self.sources or not SAFE_ID.match(doc_id):
             return None
         row = self._with_db(name, lambda conn: conn.execute(

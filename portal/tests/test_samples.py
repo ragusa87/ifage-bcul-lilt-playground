@@ -68,9 +68,11 @@ def test_pdf_prefers_the_export_layer_then_raw(tmp_path):
     p = provider(tmp_path)
     assert p.pdf("s", "e1", "b") is None
     raw = pdf(tmp_path, "raw", "b")
-    assert p.pdf("s", "e1", "b") == raw and p.pdf("s", "e1", "a") is None
+    assert p.pdf("s", "e1", "b") == (raw, "raw") and p.pdf("s", "e1", "a") is None
     enriched = pdf(tmp_path, "enriched", "b")
-    assert p.pdf("s", "e1", "b") == enriched
+    assert p.pdf("s", "e1", "b") == (enriched, "enriched")
+    pdf(tmp_path, "enriched", "a")
+    assert p.pdf("s", "e1", "a") is None
 
 
 def test_pdf_rejects_unsafe_ids_and_unknown_documents(tmp_path):
