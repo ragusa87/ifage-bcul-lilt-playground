@@ -147,15 +147,23 @@ function norm(text) {
   return String(text ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
+const VERDICT_COLOR = {match: "var(--good)", differs: "var(--bad)", unlabelled: "var(--warn)"};
+
+function verdict(predicted, wanted) {
+  const empty = v => v === null || v === undefined || v === "";
+  if (empty(wanted)) return "unlabelled";
+  return !empty(predicted) && norm(predicted) === norm(wanted) ? "match" : "differs";
+}
+
 function expectedLine(predicted, wanted) {
   const line = el("div", {className: "expected"}, "expected: ");
-  if (wanted === null || wanted === undefined || wanted === "") {
+  const v = verdict(predicted, wanted);
+  if (v === "unlabelled") {
     line.append(el("i", {textContent: "none in the labels"}));
     return line;
   }
   line.append(String(wanted), " ");
-  const same = predicted !== null && predicted !== undefined && norm(predicted) === norm(wanted);
-  line.append(el("span", {className: same ? "match" : "differs", textContent: same ? "✓ match" : "✗ differs"}));
+  line.append(el("span", {className: v, textContent: v === "match" ? "✓ match" : "✗ differs"}));
   return line;
 }
 
@@ -167,7 +175,7 @@ function fieldRow(label, span, extra, expected) {
   if (span && span.confidence !== null) {
     const fill = el("span");
     fill.style.width = (span.confidence * 100).toFixed(0) + "%";
-    fill.style.background = color(span.confidence);
+    fill.style.background = expected ? VERDICT_COLOR[verdict(expected.predicted, expected.wanted)] : color(span.confidence);
     const link = el("button", {type: "button", className: "page-link", textContent: `page ${span.page}`});
     link.addEventListener("click", () => goToPage(span.page));
     const conf = el("div", {className: "conf"}, el("div", {className: "bar"}, fill),
