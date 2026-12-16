@@ -51,7 +51,10 @@ Per document: the best title span, every author span with confidence ≥ 0.5 (at
 that yields a year by rule (four-digit year, else a valid `dd/mm/yy`). A field's confidence is taken from the softmax.
 Scoring: title correct at `fuzz.ratio` ≥ 90 on normalised text (exact match reported too), author when a predicted
 name matches a labelled one in either order, year when equal. Accuracy = correct / labelled, precision = correct /
-predicted.
+predicted. The author score ignores extra names (an edited volume answered with its chapter authors plus the editor
+still counts), so a strict one is reported beside it: names are matched one to one, `exact` needs every labelled name
+and no extra one, and `name_precision` / `name_recall` count matched names over predicted / labelled names.
+`just training rescore` recomputes eval files from their per-document CSV, so older runs get it without the GPU.
 
 ## Training (`stage1`)
 
