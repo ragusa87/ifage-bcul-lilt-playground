@@ -38,6 +38,9 @@ def test_filters(conn):
     assert browse.count(conn, Filters(kind="t")) == 2
     assert browse.count(conn, Filters(group="hevs")) == 1
     assert browse.count(conn, Filters(year_from=2000)) == 2
+    assert browse.count(conn, Filters(ids={"1", "3", "9"})) == 2
+    assert browse.count(conn, Filters(ids=set())) == 0
+    assert [r["id"] for r in browse.list_documents(conn, Filters(ids=["2", "3"], language="fre"), 1, 10)] == ["3"]
     assert browse.count(conn, Filters(year_to=2000)) == 1
     assert browse.count(conn, Filters(has_marc=True)) == 1
     assert browse.count(conn, Filters(article=True)) == 1

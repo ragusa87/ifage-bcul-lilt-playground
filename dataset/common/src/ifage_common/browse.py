@@ -1,4 +1,6 @@
+import json
 import sqlite3
+from collections.abc import Collection
 from dataclasses import dataclass
 
 VIEW = "browse_documents"
@@ -16,6 +18,7 @@ class Filters:
     has_marc: bool | None = None
     article: bool | None = None
     q: str | None = None
+    ids: Collection[str] | None = None
 
     def where(self) -> tuple[str, list]:
         clauses, params = [], []
@@ -45,6 +48,9 @@ class Filters:
             like = f"%{self.q}%"
             clauses.append("(title LIKE ? OR subtitle LIKE ? OR authors LIKE ? OR id = ?)")
             params.extend([like, like, like, self.q])
+        if self.ids is not None:
+            clauses.append("id IN (SELECT value FROM json_each(?))")
+            params.append(json.dumps(sorted(self.ids)))
         return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
 
 
