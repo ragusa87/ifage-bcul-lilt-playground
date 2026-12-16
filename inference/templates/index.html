@@ -74,6 +74,7 @@ summary { cursor: pointer; color: var(--muted); }
   <h1>Try the model</h1>
   <p class="lead">Title, authors and publication date of a PDF, each with a confidence score. The PDF stays on this machine.</p>
   <p class="model"><label for="run">Model</label> <select id="run"></select> <span id="loaded"></span></p>
+  <p class="model"><label><input type="checkbox" id="ocr"> Run OCR first</label> <span>slow; only needed for an uploaded scan without text. Split documents already use the OCR'd copy when the dataset has one</span></p>
   <div class="layout">
   <div>
   <label id="drop">
@@ -90,6 +91,7 @@ summary { cursor: pointer; color: var(--muted); }
       <label><input type="checkbox" id="s-local" checked> local PDF only</label>
       <input type="search" id="s-query" placeholder="Filter by title, author or id">
     </div>
+    <p class="hint" id="s-about"></p>
     <div class="hint" id="s-count"></div>
     <div class="list" id="s-list"></div>
   </section>
@@ -186,11 +188,11 @@ function render(data, elapsed, expected) {
   else fields.append(fieldRow("Author", null, "", exp(null, expected && expected.authors.join("; "))));
   fields.append(fieldRow("Date", data.date, data.year && data.date && data.date.text !== String(data.year) ? ` → ${data.year}` : "",
     exp(data.year, expected && expected.year)));
-  const ocr = data.ocr.ocr ? `OCR ${data.ocr.ocr_seconds} s` : "no OCR";
-  const items = [`${data.ocr.classification.replace("_", " ")}, ${ocr}`, `model ${data.seconds} s`,
+  const items = [readLabel(data.ocr), `model ${data.seconds} s`,
     `pages read ${data.pages_read.join(", ")} of ${data.pages}`, `${data.windows} window${data.windows > 1 ? "s" : ""}`,
     `total ${elapsed.toFixed(1)} s`];
   $("meta").replaceChildren(...items.map(t => el("span", {textContent: t})));
+  if (!data.windows && !data.ocr.ocr) $("meta").append(el("span", {className: "review", textContent: "no text found: tick \"Run OCR first\" for a scan"}));
   $("raw").textContent = JSON.stringify(data, null, 2);
   result.hidden = false;
 }
@@ -211,15 +213,23 @@ function setBusy(on, label) {
   statusEl.replaceChildren(el("span", {className: "spinner"}), el("span", {textContent: label}), elapsed);
 }
 
+function readLabel(info) {
+  if (info.read === "ocr") return `${info.classification.replace("_", " ")}, ${info.ocr ? `OCR ${info.ocr_seconds} s` : "no OCR needed"}`;
+  return {upload: "read as uploaded, no OCR", enriched: "dataset copy, already OCR'd",
+    raw: "dataset copy, text layer of the original PDF"}[info.read] || info.read;
+}
+
 function loadingLabel(name) {
   const run = runSelect.value;
-  return run && run !== loadedRun ? `Loading ${run}, then OCR and model on ${name}…` : `OCR and model on ${name}…`;
+  const steps = $("ocr").checked ? "OCR and model" : "model";
+  return run && run !== loadedRun ? `Loading ${run}, then ${steps} on ${name}…` : `Running the ${steps} on ${name}…`;
 }
 
 async function predict(url, body, name, expected) {
   if (busy) return;
   result.hidden = true;
   if (runSelect.value) body.append("run", runSelect.value);
+  if ($("ocr").checked) body.append("ocr", "true");
   setBusy(true, loadingLabel(name));
   const start = performance.now();
   try {
@@ -304,7 +314,14 @@ function docButton(doc) {
   return button;
 }
 
+const SPLIT_ABOUT = {
+  train: "Train: the documents the model learned from. Expect near-perfect answers; they say nothing about new documents.",
+  val: "Validation: never trained on, but used during training to keep the best epoch and to compare configs, so its scores are slightly optimistic.",
+  test: "Test: never trained on and never used for any choice. This is the honest score reported in the results.",
+};
+
 function renderDocs() {
+  $("s-about").textContent = (SPLIT_ABOUT[sSplit.value] || "") + " Splits are made by group (same work, institution, series, layout), so near-identical documents never sit on two sides.";
   const q = norm(sQuery.value);
   const local = docs.filter(d => d.available).length;
   const matches = docs.filter(d => (!sLocal.checked || d.available) &&

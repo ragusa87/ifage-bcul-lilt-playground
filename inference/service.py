@@ -27,7 +27,7 @@ class Samples(Protocol):
 
     def documents(self, source: str, export: str, split: str) -> list[dict] | None: ...
 
-    def pdf(self, source: str, export: str, doc_id: str) -> Path | None: ...
+    def pdf(self, source: str, export: str, doc_id: str) -> tuple[Path, str] | None: ...
 
 
 class Field(BaseModel):
@@ -37,9 +37,10 @@ class Field(BaseModel):
 
 
 class OcrInfo(BaseModel):
-    classification: str
+    classification: str | None
     ocr: bool
     ocr_seconds: float
+    read: str
 
 
 class Prediction(BaseModel):
@@ -88,12 +89,14 @@ def create_app(models: Models, ocr: Ocr = just_ocr, nav: Sequence[ui.Link] = STA
     def runs() -> dict:
         return {"runs": models.available(), "default": models.default, "loaded": models.loaded}
 
-    def run_model(src: Path, workdir: Path, run: str | None) -> dict:
-        dst = workdir / "input.pdf"
-        try:
-            info = ocr(src, dst)
-        except Exception as error:
-            raise HTTPException(422, f"OCR failed: {error}") from error
+    def run_model(src: Path, workdir: Path, run: str | None, with_ocr: bool, read: str) -> dict:
+        dst = workdir / "input.pdf" if with_ocr else src
+        info = {"classification": None, "ocr": False, "ocr_seconds": 0, "read": read}
+        if with_ocr:
+            try:
+                info = {**ocr(src, dst), "read": "ocr"}
+            except Exception as error:
+                raise HTTPException(422, f"OCR failed: {error}") from error
         with lock:
             try:
                 predictor = models.get(run)
@@ -103,20 +106,21 @@ def create_app(models: Models, ocr: Ocr = just_ocr, nav: Sequence[ui.Link] = STA
         return {**result, "ocr": info}
 
     @app.post("/predict", response_model=Prediction)
-    def predict_pdf(file: UploadFile, run: str | None = Form(None)) -> dict:
+    def predict_pdf(file: UploadFile, run: str | None = Form(None),
+                    with_ocr: bool = Form(False, alias="ocr")) -> dict:
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "upload.pdf"
             with src.open("wb") as out:
                 shutil.copyfileobj(file.file, out)
             if not src.read_bytes()[:1024].lstrip().startswith(b"%PDF"):
                 raise HTTPException(415, "not a PDF")
-            return run_model(src, Path(tmp), run)
+            return run_model(src, Path(tmp), run, with_ocr, "upload")
 
-    def sample_pdf(source: str, export: str, doc_id: str) -> Path:
-        path = samples.pdf(source, export, doc_id) if samples else None
-        if path is None:
+    def sample_pdf(source: str, export: str, doc_id: str) -> tuple[Path, str]:
+        found = samples.pdf(source, export, doc_id) if samples else None
+        if found is None:
             raise HTTPException(404, "no local PDF for this document")
-        return path
+        return found
 
     @app.get("/samples")
     def sample_options() -> dict:
@@ -131,13 +135,14 @@ def create_app(models: Models, ocr: Ocr = just_ocr, nav: Sequence[ui.Link] = STA
 
     @app.get("/samples/{source}/{export}/pdf/{doc_id}", include_in_schema=False)
     def sample_file(source: str, export: str, doc_id: str) -> FileResponse:
-        return FileResponse(sample_pdf(source, export, doc_id), media_type="application/pdf")
+        return FileResponse(sample_pdf(source, export, doc_id)[0], media_type="application/pdf")
 
     @app.post("/samples/{source}/{export}/predict/{doc_id}", response_model=Prediction)
-    def predict_sample(source: str, export: str, doc_id: str, run: str | None = Form(None)) -> dict:
-        src = sample_pdf(source, export, doc_id)
+    def predict_sample(source: str, export: str, doc_id: str, run: str | None = Form(None),
+                       with_ocr: bool = Form(False, alias="ocr")) -> dict:
+        src, layer = sample_pdf(source, export, doc_id)
         with tempfile.TemporaryDirectory() as tmp:
-            return run_model(src, Path(tmp), run)
+            return run_model(src, Path(tmp), run, with_ocr, layer)
 
     return app
 

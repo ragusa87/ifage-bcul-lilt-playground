@@ -10,6 +10,7 @@ PDF = b"%PDF-1.7\n..."
 FIELDS = {"title": {"text": "Les oiseaux", "confidence": 0.9, "page": 1}, "authors": [], "date": None, "year": None,
           "pages": 1, "pages_read": [1], "windows": 1, "seconds": 0.1, "run": "r", "device": "cpu"}
 OCR = {"classification": "born_digital", "ocr": False, "ocr_seconds": 0}
+SKIPPED = {"classification": None, "ocr": False, "ocr_seconds": 0}
 
 
 class OneRun(Models):
@@ -37,12 +38,12 @@ class FakeSamples:
         return [{"id": "a", "available": True}] if (source, export, split) == ("s", "e1", "val") else None
 
     def pdf(self, source, export, doc_id):
-        return self.path if (source, export, doc_id) == ("s", "e1", "a") else None
+        return (self.path, "enriched") if (source, export, doc_id) == ("s", "e1", "a") else None
 
 
 def client(predictor=lambda pdf: FIELDS, ocr=None, models=None, samples=None):
     def copy(src, dst):
-        dst.write_bytes(src.read_bytes())
+        dst.write_bytes(src.read_bytes() + b"ocr")
         return OCR
     return TestClient(service.create_app(models or OneRun(predictor), ocr or copy, samples=samples))
 
@@ -59,13 +60,21 @@ def test_health():
     assert client().get("/health").json() == {"status": "ok", "run": "r"}
 
 
-def test_predict_passes_the_ocr_output_to_the_model():
+def test_predict_reads_the_upload_as_is_by_default():
     seen = []
     response = client(lambda pdf: seen.append(pdf.read_bytes()) or FIELDS).post(
         "/predict", files={"file": ("d.pdf", PDF, "application/pdf")})
     assert response.status_code == 200 and seen == [PDF]
-    assert response.json()["title"]["text"] == "Les oiseaux" and response.json()["ocr"] == OCR
-    assert response.json()["run"] == "r"
+    assert response.json()["title"]["text"] == "Les oiseaux" and response.json()["run"] == "r"
+    assert response.json()["ocr"] == {**SKIPPED, "read": "upload"}
+
+
+def test_predict_with_ocr_passes_the_ocr_output_to_the_model():
+    seen = []
+    response = client(lambda pdf: seen.append(pdf.read_bytes()) or FIELDS).post(
+        "/predict", files={"file": ("d.pdf", PDF, "application/pdf")}, data={"ocr": "true"})
+    assert response.status_code == 200 and seen == [PDF + b"ocr"]
+    assert response.json()["ocr"] == {**OCR, "read": "ocr"}
 
 
 def test_rejects_non_pdf():
@@ -75,7 +84,7 @@ def test_rejects_non_pdf():
 def test_ocr_failure_is_422():
     def fail(src, dst):
         raise RuntimeError("ocrmypdf exited with 2")
-    response = client(ocr=fail).post("/predict", files={"file": ("d.pdf", PDF, "application/pdf")})
+    response = client(ocr=fail).post("/predict", files={"file": ("d.pdf", PDF, "application/pdf")}, data={"ocr": "1"})
     assert response.status_code == 422 and "ocrmypdf" in response.json()["detail"]
 
 
@@ -136,4 +145,6 @@ def test_samples_list_serve_and_predict(tmp_path):
     assert pdf.content == PDF and pdf.headers["content-type"] == "application/pdf"
     assert c.get("/samples/s/e1/pdf/b").status_code == 404
     response = c.post("/samples/s/e1/predict/a", data={"run": "r"})
-    assert response.status_code == 200 and response.json()["ocr"] == OCR and seen == [PDF]
+    assert response.status_code == 200 and response.json()["ocr"] == {**SKIPPED, "read": "enriched"} and seen == [PDF]
+    response = c.post("/samples/s/e1/predict/a", data={"run": "r", "ocr": "true"})
+    assert response.json()["ocr"] == {**OCR, "read": "ocr"} and seen[-1] == PDF + b"ocr"
