@@ -1,0 +1,8 @@
+# `fast` with one epoch of head-only training (LiLT frozen, head_lr 1e-3) before the full fine-tuning.
+source = "sonar"
+export = "s3"
+epochs = 1
+max_docs = 3000
+empty_window_ratio = 0.2
+outside = ["doab:d2"]
+freeze_epochs = 1

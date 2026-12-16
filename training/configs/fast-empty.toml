@@ -1,0 +1,7 @@
+# `fast` keeping every all-O window (ratio 1.0 instead of 0.2), as stage 1 did: about 3.4x more windows.
+source = "sonar"
+export = "s3"
+epochs = 1
+max_docs = 3000
+empty_window_ratio = 1.0
+outside = ["doab:d2"]
