@@ -71,3 +71,32 @@ def write_config(path: Path, sources: dict[str, str]) -> Path:
         f'[{name}]\ndb = "{db}"\ntable = "documents"\nraw_dir = "{name}/pdf"\nenriched_dir = "{name}/enriched/pdf"\n'
         for name, db in sources.items()))
     return path
+
+
+REVIEW_SCHEMA = """
+CREATE TABLE exports (source TEXT, name TEXT, input_version TEXT, created_at TEXT);
+CREATE TABLE export_documents (source TEXT, export TEXT, id TEXT, split TEXT, layer TEXT, status TEXT);
+CREATE TABLE labels (id TEXT, title TEXT, subtitle TEXT, authors TEXT, year INTEGER);
+CREATE VIEW label_documents AS SELECT * FROM labels;
+CREATE TABLE browse (id TEXT, kind TEXT, kind_label TEXT, title TEXT, subtitle TEXT, authors TEXT, author_count INTEGER,
+  language TEXT, year INTEGER, groups TEXT, pages INTEGER, pdf_url TEXT, pdf_status TEXT, is_article INTEGER,
+  has_marc INTEGER, sort_key INTEGER);
+CREATE VIEW browse_documents AS SELECT * FROM browse;
+"""
+
+
+def add_exports(conn: sqlite3.Connection, source: str = "sonar") -> sqlite3.Connection:
+    conn.executescript(REVIEW_SCHEMA)
+    conn.executemany("INSERT INTO exports VALUES (?, ?, 'v', ?)",
+                     [(source, "e1", "2026-12-01"), (source, "e2", "2026-12-15")])
+    splits = {"1": "test", "2": "test", "3": "test", "4": "val", "5": "train"}
+    conn.executemany("INSERT INTO export_documents VALUES (?, ?, ?, ?, ?, 'built')",
+                     [(source, "e2", i, s, "enriched" if i == "2" else "raw") for i, s in splits.items()])
+    conn.execute("INSERT INTO export_documents VALUES (?, 'e2', '6', 'test', 'raw', 'failed')", (source,))
+    conn.executemany("INSERT INTO labels VALUES (?, ?, ?, ?, ?)", [
+        (i, f"Title {i}", "Sub" if i == "1" else None, json.dumps([f"Author {i}"]), 2000 + int(i)) for i in splits])
+    conn.executemany("INSERT INTO browse VALUES (?, 'thesis', 'Thesis', ?, NULL, ?, 1, ?, ?, '[]', 10, NULL, 'ok', 0, 0, ?)", [
+        (i, f"Title {i}", json.dumps([f"Author {i}"]), "fr" if i in ("1", "3") else "en", 2000 + int(i), int(i))
+        for i in splits])
+    conn.commit()
+    return conn
