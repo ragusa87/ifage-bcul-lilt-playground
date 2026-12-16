@@ -19,6 +19,7 @@ from models import MissingWeights, Models
 TEMPLATES = Jinja2Templates(Path(__file__).resolve().parent / "templates")
 ROOT = Path(__file__).resolve().parent.parent
 Ocr = Callable[[Path, Path], dict]
+RunInfo = Callable[[str], dict | None]
 STANDALONE = (ui.Link("model", "Try the model", "./"), ui.Link("docs", "API docs", "docs"))
 
 
@@ -67,7 +68,7 @@ def just_ocr(src: Path, dst: Path) -> dict:
 
 
 def create_app(models: Models, ocr: Ocr = just_ocr, nav: Sequence[ui.Link] = STANDALONE, home: str = "./",
-               samples: Samples | None = None) -> FastAPI:
+               samples: Samples | None = None, run_info: RunInfo = lambda run: None) -> FastAPI:
     app = FastAPI(title="IFAGE metadata extraction", version="0.2.0",
                   description="Title, authors and publication date of a PDF, each with a confidence score")
     lock = threading.Lock()
@@ -89,6 +90,10 @@ def create_app(models: Models, ocr: Ocr = just_ocr, nav: Sequence[ui.Link] = STA
     @app.get("/runs")
     def runs() -> dict:
         return {"runs": models.available(), "default": models.default, "loaded": models.loaded}
+
+    @app.get("/runs/info")
+    def runs_info() -> dict:
+        return {"runs": [{"run": run, **(run_info(run) or {})} for run in models.available()]}
 
     def run_model(src: Path, workdir: Path, run: str | None, with_ocr: bool, read: str) -> dict:
         dst = workdir / "input.pdf" if with_ocr else src

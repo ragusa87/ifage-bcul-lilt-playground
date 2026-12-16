@@ -37,6 +37,7 @@ loaded at start: the first request for a run loads it, and only the last loaded 
 | `GET /samples/<source>/<export>/<split>` | documents of that split: id, expected `title` / `authors` / `year` (hand-checked when `reviewed`), `available` when the PDF is on disk |
 | `GET /samples/<source>/<export>/pdf/<id>`, `POST /samples/<source>/<export>/predict/<id>` | that document's local PDF (the OCR'd `enriched` copy when the export used it, else `raw`), and the same prediction as `POST /predict` on it (fields `run`, `ocr`), without OCR by default since that copy is what the model was trained on; 404 when no local PDF |
 | `GET /runs` | runs with weights under `$IFAGE_DATA_DIR/weights`, the default and the loaded one |
+| `GET /runs/info` | one entry per run with weights, plus the card from the `run_info` provider (the portal reads `run.json`, the eval files and `trainer_state.json`): data, start, settings changed from `configs/baseline.toml`, accuracy per field on its test (or val) set and the first outside set, loss per epoch. The page shows them as a column of cards on wide screens (a sideways strip on narrow ones); clicking a card picks the run |
 | `GET /health` | `{"status": "ok", "run": <default run>}` |
 | `GET /docs`, `/openapi.json` | Swagger UI and the OpenAPI schema |
 

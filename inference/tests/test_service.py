@@ -148,3 +148,10 @@ def test_samples_list_serve_and_predict(tmp_path):
     assert response.status_code == 200 and response.json()["ocr"] == {**SKIPPED, "read": "enriched"} and seen == [PDF]
     response = c.post("/samples/s/e1/predict/a", data={"run": "r", "ocr": "true"})
     assert response.json()["ocr"] == {**OCR, "read": "ocr"} and seen[-1] == PDF + b"ocr"
+
+
+def test_runs_info_adds_the_provider_card_to_each_run(tmp_path):
+    models = Models(weights(tmp_path, "a", "b"), "a", lambda run: None)
+    app = service.create_app(models, samples=None, run_info=lambda run: {"epochs": 3} if run == "a" else None)
+    assert TestClient(app).get("/runs/info").json() == {"runs": [{"run": "a", "epochs": 3}, {"run": "b"}]}
+    assert client().get("/runs/info").json() == {"runs": [{"run": "r"}]}
