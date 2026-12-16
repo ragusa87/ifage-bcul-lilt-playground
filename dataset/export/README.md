@@ -101,6 +101,7 @@ Exports on the data drive (seed 42, group split, ratios 0.8/0.1/0.1, test cap 0.
 | `d1` | DOAB | `all` | `p5-3-t512-s128-f3bf36` | outside test set of stage 1 |
 | `s3` | SONAR | `first-body` | `p5-3-t512-s128-96219f` | training from now on |
 | `d2` | DOAB | `first-body` | `p5-3-t512-s128-96219f` | outside test set |
+| `d3` | DOAB | `first-body` | `p5-3-t512-s128-96219f` | stage 2 fine-tuning: ratios 0.5/0.1/0.4, test cap 0.1 (train 435 / val 28 / test 118) |
 
 `first-body` against `all` on the same SONAR documents: 1.33 tagged windows per document instead of 5.08, 88.8% all-`O`
 windows instead of 57.3%. `s3` regrouped the documents (10,084 train groups instead of 10,113), so 4,242 of its 14,483
