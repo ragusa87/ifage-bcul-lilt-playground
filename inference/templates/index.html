@@ -413,7 +413,8 @@ sQuery.addEventListener("input", renderDocs);
 sLocal.addEventListener("change", renderDocs);
 
 const SVG = "http://www.w3.org/2000/svg";
-const FIELDS = ["title", "author", "year"];
+const FIELDS = ["title", "author", "author_exact", "year"];
+const FIELD_LABELS = {author_exact: "exact names"};
 const SERIES = ["var(--s1)", "var(--s2)"];
 let defaultRun = null;
 
@@ -435,7 +436,7 @@ function legend(items) {
 }
 
 function accuracyChart(scores) {
-  const W = 260, H = 104, top = 12, bottom = 18, plot = H - top - bottom, bar = 22, gap = 2;
+  const W = 260, H = 104, top = 12, bottom = 18, plot = H - top - bottom, bar = 20, gap = 2;
   const groupW = W / FIELDS.length;
   const chart = svg("svg", {viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "accuracy per field"});
   [0.5, 1].forEach(v => {
@@ -456,10 +457,10 @@ function accuracyChart(scores) {
       const y = top + plot - h;
       const r = Math.min(4, h / 2);
       const path = `M${x},${top + plot} V${y + r} Q${x},${y} ${x + r},${y} H${x + bar - r} Q${x + bar},${y} ${x + bar},${y + r} V${top + plot} Z`;
-      chart.append(svg("path", {d: path, fill: SERIES[i]}, tip(`${row.label} · ${field}: ${value.toFixed(3)}`)),
+      chart.append(svg("path", {d: path, fill: SERIES[i]}, tip(`${row.label} · ${FIELD_LABELS[field] || field}: ${value.toFixed(3)}`)),
         svg("text", {x: x + bar / 2, y: y - 3, "text-anchor": "middle"}, value.toFixed(2).replace(/^0/, "")));
     });
-    chart.append(svg("text", {x: g * groupW + groupW / 2, y: H - 4, "text-anchor": "middle"}, field));
+    chart.append(svg("text", {x: g * groupW + groupW / 2, y: H - 4, "text-anchor": "middle"}, FIELD_LABELS[field] || field));
   });
   chart.append(svg("line", {x1: 0, x2: W, y1: top + plot, y2: top + plot, class: "grid"}));
   return chart;

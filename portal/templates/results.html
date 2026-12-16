@@ -1,14 +1,14 @@
 {% extends "base.html" %}
 {% block title %}Results{% endblock %}
-{% macro scores(m) %}{% if m %}{% for f, v in field_scores(m).items() %}<td class="num">{{ "%.3f"|format(v) if v is not none else "–" }}</td>{% endfor %}{% else %}<td class="num">–</td><td class="num">–</td><td class="num">–</td>{% endif %}{% endmacro %}
+{% macro scores(m) %}{% if m %}{% for f, v in field_scores(m).items() %}<td class="num">{{ "%.3f"|format(v) if v is not none else "–" }}</td>{% endfor %}{% else %}<td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td>{% endif %}{% endmacro %}
 {% block content %}
 <h1>Results</h1>
-<p class="lead">Finished runs found under $IFAGE_DATA_DIR/weights. Document-level accuracy per field; changes are against <code>configs/baseline.toml</code>.</p>
+<p class="lead">Finished runs found under $IFAGE_DATA_DIR/weights. Document-level accuracy per field. Author counts a document when one predicted name matches a labelled one; exact needs every labelled name and no extra name. Changes are against <code>configs/baseline.toml</code>.</p>
 {% if error %}<p class="notice">{{ error }}</p>{% elif not records %}<p class="notice">No finished run yet: pull one with <code>just training weights-pull &lt;run&gt;</code>.</p>{% else %}
 <div class="card">
 <table>
-  <tr><th rowspan="2">Run</th><th rowspan="2">Data</th><th rowspan="2">Changes vs baseline</th><th colspan="3">Val</th><th colspan="3">Test</th><th rowspan="2">Train time</th></tr>
-  <tr><th class="num">title</th><th class="num">author</th><th class="num">year</th><th class="num">title</th><th class="num">author</th><th class="num">year</th></tr>
+  <tr><th rowspan="2">Run</th><th rowspan="2">Data</th><th rowspan="2">Changes vs baseline</th><th colspan="4">Val</th><th colspan="4">Test</th><th rowspan="2">Train time</th></tr>
+  <tr><th class="num">title</th><th class="num">author</th><th class="num">exact</th><th class="num">year</th><th class="num">title</th><th class="num">author</th><th class="num">exact</th><th class="num">year</th></tr>
   {% for r in records %}
   <tr>
     <td><strong>{{ r.run }}</strong>{% if r.config %}<br><span class="muted">{{ r.config }}</span>{% endif %}{% if r.curves %}<br><a href="/results/{{ r.run }}/curves.png">curves</a>{% endif %}</td>
@@ -25,7 +25,7 @@
 <div class="card">
 <h2>Outside documents</h2>
 <table>
-  <tr><th>Run</th><th>Data</th><th>Split</th><th class="num">title</th><th class="num">author</th><th class="num">year</th></tr>
+  <tr><th>Run</th><th>Data</th><th>Split</th><th class="num">title</th><th class="num">author</th><th class="num">exact</th><th class="num">year</th></tr>
   {% for r in outside %}{% for m in r.outside %}
   <tr><td>{{ r.run }}</td><td>{{ m.source }}/{{ m.export }}</td><td>{{ m.split }}{% if m.limit %} <span class="muted">(first {{ m.limit }})</span>{% endif %}</td>{{ scores(m) }}</tr>
   {% endfor %}{% endfor %}

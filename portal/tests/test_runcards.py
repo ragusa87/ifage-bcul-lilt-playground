@@ -23,7 +23,8 @@ def test_loss_points_split_train_and_val():
 def test_score_rows_take_own_test_then_full_outside_sets():
     rows = runcards.score_rows(RECORD)
     assert [r["label"] for r in rows] == ["sonar s3 test", "doab d2 all"]
-    assert rows[0] == {"label": "sonar s3 test", "documents": 10, "title": 0.9, "author": 0.8, "year": None}
+    assert rows[0] == {"label": "sonar s3 test", "documents": 10, "title": 0.9, "author": 0.8, "year": None,
+                       "author_exact": None}
 
 
 def test_score_rows_fall_back_to_val():

@@ -23,7 +23,8 @@ def score_row(metrics: dict) -> dict:
     fields = metrics.get("all", {})
     return {"label": f"{metrics['source']} {metrics['export']} {metrics['split']}",
             "documents": metrics.get("documents"),
-            **{f: fields.get(f, {}).get("accuracy") for f in FIELDS}}
+            **{f: fields.get(f, {}).get("accuracy") for f in FIELDS},
+            "author_exact": fields.get("author", {}).get("exact")}
 
 
 def score_rows(record: dict) -> list[dict]:
