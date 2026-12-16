@@ -120,6 +120,6 @@ gpu-down host name="ifage-gpu":
     #!/usr/bin/env bash
     set -euo pipefail
     export OS_CLOUD={{quote(os_cloud)}}
-    ssh {{quote(host)}} 'tmux kill-server 2>/dev/null; pkill -f tensorboard; [ -f ~/bcul-ifage/.env ] && shred -u ~/bcul-ifage/.env; sync; sudo umount /mnt/data'
+    ssh {{quote(host)}} 'tmux kill-server 2>/dev/null; pkill -f "[t]ensorboard"; [ -f ~/bcul-ifage/.env ] && shred -u ~/bcul-ifage/.env; sync; sudo umount /mnt/data'
     openstack server delete --wait {{quote(name)}}
     openstack volume list -f value -c Name -c Size -c Status
