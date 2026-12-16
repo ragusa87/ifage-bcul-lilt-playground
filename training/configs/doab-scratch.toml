@@ -1,0 +1,6 @@
+# Control for `doab-ft`: same settings, starting from plain LiLT instead of the SONAR run.
+source = "doab"
+export = "d3"
+epochs = 5
+learning_rate = 2e-5
+empty_window_ratio = 0.2

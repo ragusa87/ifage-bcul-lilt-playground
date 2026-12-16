@@ -38,7 +38,7 @@ def test_missing_config_lists_known(tmp_path):
         core.load_config("b", folder=tmp_path)
 
 
-@pytest.mark.parametrize("name", ["smoke", "baseline", "fast", "fast-freeze", "fast-lr", "fast-empty"])
+@pytest.mark.parametrize("name", ["smoke", "baseline", "fast", "fast-freeze", "fast-lr", "fast-empty", "doab-ft", "doab-scratch"])
 def test_shipped_configs_load(name):
     assert core.load_config(name).run == name
 

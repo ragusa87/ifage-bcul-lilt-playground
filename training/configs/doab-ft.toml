@@ -1,0 +1,8 @@
+# Stage 2: the SONAR `baseline` run fine-tuned on DOAB `d3` train (435 documents), lower learning rate so it adapts
+# without forgetting SONAR. Score SONAR afterwards with `just training eval doab-ft --source sonar --export s3`.
+source = "doab"
+export = "d3"
+init = "baseline"
+epochs = 5
+learning_rate = 2e-5
+empty_window_ratio = 0.2
