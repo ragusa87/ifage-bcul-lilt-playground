@@ -95,3 +95,49 @@ def test_label_noise_scores_the_catalogue(tmp_path):
     assert metrics["all"]["title"]["correct"] == 1 and metrics["all"]["author"]["correct"] == 2
     assert metrics["all"]["year"]["correct"] == 1
     assert (tmp_path / "baselines/catalogue/eval-sonar-s1-train-reviewed.json").exists()
+
+
+def test_author_names_count_extra_and_missing_names():
+    assert core.author_names(["Marie Curie"], ["Marie Curie"]) == {
+        "names_predicted": 1, "names_gold": 1, "names_matched": 1, "exact": True}
+    extra = core.author_names(["Marie Curie", "Jean Dupont", "Curie"], ["Marie Curie"])
+    assert extra["names_matched"] == 1 and not extra["exact"]
+    assert core.author_names(["Curie Marie", "Pierre Curie"], ["Pierre Curie", "Marie Curie"])["exact"]
+    assert core.author_names(["Marie Curie", "Marie Curie"], ["Marie Curie"])["names_matched"] == 1
+    assert not core.author_names([], [])["exact"]
+
+
+def test_summary_has_strict_author_scores():
+    gold2 = {**GOLD, "authors": ["Marie Curie", "Pierre Curie"]}
+    extra = {"title": None, "authors": [S("author", "Marie Curie"), S("author", "Jean Dupont")], "date": None,
+             "year": None}
+    exact = {**extra, "authors": [S("author", "Marie Curie")]}
+    author = core.summarize(core.score_document("1", False, extra, gold2) + core.score_document("2", False, exact, GOLD))["author"]
+    assert author["accuracy"] == 1.0 and author["exact"] == 0.5
+    assert author["name_precision"] == 2 / 3 and author["name_recall"] == 2 / 3
+
+
+def test_rescore_rows_rebuild_the_records():
+    fields = {"title": S("title", "Les oiseaux du lac"), "authors": [S("author", "Marie Curie"), S("author", "X Y")],
+              "date": S("date", "2019"), "year": 2019}
+    records = core.score_document("1", True, fields, GOLD)
+    rows = [{k: str(r.get(k)) if r.get(k) is not None else "" for k in core.CSV_COLUMNS} for r in records]
+    rebuilt = core.rescore_rows(rows, {"1": GOLD})
+    assert core.summarize(rebuilt) == core.summarize(records) and rebuilt[1]["names_predicted"] == 2
+    assert core.rescore_rows(rows, {}) == []
+
+
+def test_rescore_file_adds_strict_scores_and_refuses_changed_labels(tmp_path):
+    make_export(tmp_path, corpus())
+    fields = {"title": S("title", "Les oiseaux du lac"), "authors": [S("author", "Marie Curie"), S("author", "Jean")],
+              "date": S("date", "2003"), "year": 2003}
+    core.score_export(lambda path: fields, "fake", SOURCE, "s1", ("train", "val", "test"), tmp_path, tmp_path / "out")
+    path = tmp_path / "out/eval-sonar-s1-all.json"
+    data = json.loads(path.read_text())
+    del data["all"]["author"]["exact"]
+    path.write_text(json.dumps(data))
+    summary, note = core.rescore_file(path, SOURCE, tmp_path)
+    assert note == "rescored" and "exact" in json.loads(path.read_text())["all"]["author"]
+    data["all"]["year"]["correct"] += 1
+    path.write_text(json.dumps(data))
+    assert core.rescore_file(path, SOURCE, tmp_path)[0] is None and json.loads(path.read_text()) == data

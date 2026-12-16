@@ -77,6 +77,10 @@ followups:
 plot run:
     uv run python cli.py plot {{run}}
 
+# Recompute eval files from their per-document CSVs, adding the strict author score (exact name set, name precision and recall), e.g. `just training rescore [baseline fast]`
+rescore *runs:
+    uv run python cli.py rescore {{runs}}
+
 # Write training/EXPERIMENTS.md from every local run.json and eval file
 experiments:
     uv run python cli.py experiments

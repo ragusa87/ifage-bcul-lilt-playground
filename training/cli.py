@@ -78,6 +78,8 @@ def parser(sources: list[str]) -> argparse.ArgumentParser:
     pl = sub.add_parser("plot", help="save train/val loss and span F1 curves of a run as curves.png")
     pl.add_argument("run")
     sub.add_parser("experiments", help="write training/EXPERIMENTS.md from every local run.json")
+    rs = sub.add_parser("rescore", help="recompute eval files from their per-document CSVs (adds the strict author score)")
+    rs.add_argument("runs", nargs="*", help="default: every local run")
     w = sub.add_parser("weights-push", help="upload a run to the public remote")
     w.add_argument("run")
     w = sub.add_parser("weights-pull", help="download a run")
@@ -152,6 +154,18 @@ def cmd_experiments(args, sources, root, console):
     console.print(f"wrote {path}")
 
 
+def cmd_rescore(args, sources, root, console):
+    folders = [core.run_dir(root, r) for r in args.runs] or tools.runs(root)
+    for folder in folders:
+        for path in sorted(folder.glob("eval-*.json")):
+            source = sources.get(json.loads(path.read_text()).get("source"))
+            summary, note = core.rescore_file(path, source, root) if source else (None, "unknown source")
+            author = (summary or {}).get("author") or {}
+            detail = (f"author {author['accuracy']:.3f}, exact {author['exact']:.3f}, name precision "
+                      f"{author['name_precision'] or 0:.3f}, recall {author['name_recall']:.3f}") if "exact" in author else ""
+            console.print(f"{folder.name}/{path.name}: {note} {detail}")
+
+
 def cmd_weights_push(args, sources, root, console):
     console.print(f"pushed {args.run} to {storage.push_weights(args.run, root)}")
 
@@ -162,7 +176,8 @@ def cmd_weights_pull(args, sources, root, console):
 
 COMMANDS = {"data-pull": cmd_data_pull, "db-local": cmd_db_local, "train": cmd_train, "run": cmd_run,
             "eval": cmd_eval, "bench": cmd_bench, "baseline": cmd_baseline, "label-noise": cmd_label_noise, "snapshot": cmd_snapshot, "plot": cmd_plot,
-            "experiments": cmd_experiments, "weights-push": cmd_weights_push, "weights-pull": cmd_weights_pull}
+            "experiments": cmd_experiments, "rescore": cmd_rescore, "weights-push": cmd_weights_push,
+            "weights-pull": cmd_weights_pull}
 
 
 def main(argv: list[str] | None = None) -> int:

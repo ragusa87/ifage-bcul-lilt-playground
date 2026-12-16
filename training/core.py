@@ -460,7 +460,8 @@ def predict_document(model, path: Path, batch_size: int = 16) -> dict:
 
 FUZZY = 90
 NON_ALNUM = re.compile(r"[^a-z0-9]")
-CSV_COLUMNS = ("id", "pinned", "field", "labelled", "text", "confidence", "correct")
+CSV_COLUMNS = ("id", "pinned", "field", "labelled", "text", "confidence", "correct", "exact")
+NAME_SEPARATOR = " ; "
 
 
 def token_metrics(eval_pred) -> dict:
@@ -502,22 +503,66 @@ def author_score(predicted: Sequence[str], gold: Sequence[str]) -> bool:
     return any(fuzz.ratio(norm(p), v) >= FUZZY for p in predicted for v in variants)
 
 
-def score_document(doc_id: str, pinned: bool, fields: dict, gold: dict) -> list[dict]:
-    title, authors, year = fields["title"], fields["authors"], fields["year"]
-    exact, fuzzy = title_score(title.text if title else None, gold["title"], gold["subtitle"])
+def matched_names(predicted: Sequence[str], gold: Sequence[str]) -> int:
+    left = [name_variants(g) for g in gold]
+    matched = 0
+    for name in predicted:
+        hit = next((i for i, variants in enumerate(left) if any(fuzz.ratio(norm(name), v) >= FUZZY for v in variants)),
+                   None)
+        if hit is not None:
+            left.pop(hit)
+            matched += 1
+    return matched
+
+
+def author_names(predicted: Sequence[str], gold: Sequence[str]) -> dict:
+    matched = matched_names(predicted, gold)
+    return {"names_predicted": len(predicted), "names_gold": len(gold), "names_matched": matched,
+            "exact": bool(gold) and matched == len(gold) == len(predicted)}
+
+
+def score_texts(doc_id: str, pinned: bool, title: str | None, authors: Sequence[str], year: int | None,
+                confidences: Mapping[str, float | None], gold: dict) -> list[dict]:
+    exact, fuzzy = title_score(title, gold["title"], gold["subtitle"])
     return [
         {"id": doc_id, "pinned": pinned, "field": "title", "labelled": bool(gold["title"]), "predicted": bool(title),
-         "text": title.text if title else "", "correct": fuzzy, "exact": exact,
-         "confidence": title.confidence if title else None},
+         "text": title or "", "correct": fuzzy, "exact": exact, "confidence": confidences.get("title")},
         {"id": doc_id, "pinned": pinned, "field": "author", "labelled": bool(gold["authors"]),
-         "predicted": bool(authors), "text": " ; ".join(a.text for a in authors),
-         "correct": author_score([a.text for a in authors], gold["authors"]), "exact": None,
-         "confidence": max((a.confidence for a in authors), default=None)},
+         "predicted": bool(authors), "text": NAME_SEPARATOR.join(authors),
+         "correct": author_score(authors, gold["authors"]), **author_names(authors, gold["authors"]),
+         "confidence": confidences.get("author")},
         {"id": doc_id, "pinned": pinned, "field": "year", "labelled": gold["year"] is not None,
          "predicted": year is not None, "text": "" if year is None else str(year),
-         "correct": year is not None and year == gold["year"], "exact": None,
-         "confidence": fields["date"].confidence if fields["date"] else None},
+         "correct": year is not None and year == gold["year"], "exact": None, "confidence": confidences.get("year")},
     ]
+
+
+def score_document(doc_id: str, pinned: bool, fields: dict, gold: dict) -> list[dict]:
+    title, authors = fields["title"], fields["authors"]
+    confidences = {"title": title.confidence if title else None,
+                   "author": max((a.confidence for a in authors), default=None),
+                   "year": fields["date"].confidence if fields["date"] else None}
+    return score_texts(doc_id, pinned, title.text if title else None, [a.text for a in authors], fields["year"],
+                       confidences, gold)
+
+
+def rescore_rows(rows: Sequence[Mapping[str, str]], gold: dict[str, dict]) -> list[dict]:
+    by_doc: dict[str, dict[str, Mapping[str, str]]] = {}
+    for row in rows:
+        by_doc.setdefault(row["id"], {})[row["field"]] = row
+    records = []
+    for doc_id, fields in by_doc.items():
+        if doc_id not in gold:
+            continue
+        text = {f: (fields[f]["text"] if f in fields else "") for f in ("title", "author", "year")}
+        conf = {f: float(fields[f]["confidence"]) if f in fields and fields[f]["confidence"] else None
+                for f in ("title", "author", "year")}
+        pinned = next(iter(fields.values()))["pinned"] == "True"
+        authors = [a for a in text["author"].split(NAME_SEPARATOR) if a]
+        year = int(text["year"]) if text["year"].isdigit() else None
+        records += [r for r in score_texts(doc_id, pinned, text["title"] or None, authors, year, conf, gold[doc_id])
+                    if r["field"] in fields]
+    return records
 
 
 def summarize(records: Sequence[dict]) -> dict:
@@ -534,6 +579,12 @@ def summarize(records: Sequence[dict]) -> dict:
                                "precision": sum(r["correct"] for r in predicted) / len(predicted) if predicted else None}
         if field_name == "title":
             summary[field_name]["exact"] = sum(bool(r["exact"]) for r in labelled) / len(labelled) if labelled else None
+        if field_name == "author" and labelled:
+            named = sum(r["names_predicted"] for r in labelled)
+            summary[field_name].update({
+                "exact": sum(bool(r["exact"]) for r in labelled) / len(labelled),
+                "name_precision": sum(r["names_matched"] for r in labelled) / named if named else None,
+                "name_recall": sum(r["names_matched"] for r in labelled) / sum(r["names_gold"] for r in labelled)})
     return summary
 
 
@@ -583,6 +634,31 @@ def write_scores(out: Path, stem: str, metrics: dict, records: Sequence[dict]) -
         writer = csv.DictWriter(handle, CSV_COLUMNS, extrasaction="ignore")
         writer.writeheader()
         writer.writerows(records)
+
+
+def counts(summary: dict) -> dict:
+    return {f: (v["labelled"], v["predicted"], v["correct"]) for f, v in summary.items()}
+
+
+def rescore_file(path: Path, source: SourceConfig, root: Path) -> tuple[dict | None, str]:
+    """Recompute an eval file's scores from its per-document CSV; keep it unless the lenient counts still match."""
+    table = path.with_name(f"{path.stem}-documents.csv")
+    if not table.exists():
+        return None, "no per-document CSV"
+    metrics = json.loads(path.read_text())
+    with table.open(newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    ids = sorted({r["id"] for r in rows})
+    with sqlite3.connect(db_path(root, source)) as conn:
+        gold = (reviewed_labels(conn, source.name, ids) if metrics.get("labels") == "reviewed"
+                else gold_labels(conn, source.labels_table, ids))
+    records = rescore_rows(rows, gold)
+    summary = summarize(records)
+    if counts(summary) != counts(metrics["all"]):
+        return None, f"labels changed since the evaluation: {counts(metrics['all'])} -> {counts(summary)}"
+    write_scores(path.parent, path.stem, {**metrics, "all": summary,
+                                          "pinned": summarize([r for r in records if r["pinned"]])}, records)
+    return summary, "rescored"
 
 
 def unchanged(items: Sequence, description: str) -> Sequence:
