@@ -255,3 +255,11 @@
 - **Difficulties**: `inference` may not read the source DBs, so the portal passes a `samples` provider (`portal/samples.py`) to `service.create_app`; alone the service hides the list. `export_documents.pages` counts pages read, not the document's pages, so the list does not show it
 - **Metrics**: `stage1-e1` on one `s3` val document on the laptop CPU: 44.2 s total including the model load (model 31.0 s, 8 windows), title, author and year all match the expected labels
 - **Code**: `inference/service.py` (`/samples` routes, shared `run_model`), `inference/templates/index.html` (spinner with elapsed time, skeleton, split picker, filter, match / differs per field), `portal/samples.py`; commits `2c1ed1e`, `78eac7a`
+
+## 2026-12-16: Model page reads the dataset copy instead of re-running OCR
+
+- **Problem**: every prediction on the model page ran `just ocr file` (a Docker start and a text check, even for born-digital PDFs), and the page did not say what each split is for
+- **Dataset**: split documents are now read from the copy the export trained on: `enriched` (already OCR'd) when the export used it, else `raw`
+- **Difficulties**: an uploaded scan without text gives no window when OCR is off; the page then says to tick "Run OCR first"
+- **Metrics**: `stage1-e1`, CPU, `s3` val document with model load: total 9.6 s without OCR vs 44.2 s before; an `enriched` val document 13.0 s (17 windows)
+- **Code**: `ocr` form field (default false) on `POST /predict` and `POST /samples/.../predict/<id>`, `read` in the `ocr` JSON (`upload`, `ocr`, `enriched`, `raw`), split descriptions on the page; `inference/service.py`, `inference/templates/index.html`, `portal/samples.py`
