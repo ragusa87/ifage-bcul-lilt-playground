@@ -11,6 +11,9 @@ Runs on the Infomaniak GPU, started by the user, after B and C.
   unfreeze, learning rate, empty-window ratio.
 - [ ] Evaluate each on SONAR test and DOAB `d2`; evaluate `stage1` on `s2` test and DOAB for comparison; run the regex
   year baseline on the same sets.
+- [ ] Follow-ups (`just training followups` on the VM): `doab-ft` / `doab-scratch` with 50, 100, 200 DOAB train
+  documents (data efficiency of transfer), `fast` with seeds 7 and 123 (noise level), `fast` with 1,000 and 6,000
+  train documents (SONAR train size).
 - [ ] `just training experiments`, plots for the slides, journal entry.
 
 ## Done when
