@@ -95,8 +95,8 @@ def add_exports(conn: sqlite3.Connection, source: str = "sonar") -> sqlite3.Conn
     conn.execute("INSERT INTO export_documents VALUES (?, 'e2', '6', 'test', 'raw', 'failed')", (source,))
     conn.executemany("INSERT INTO labels VALUES (?, ?, ?, ?, ?)", [
         (i, f"Title {i}", "Sub" if i == "1" else None, json.dumps([f"Author {i}"]), 2000 + int(i)) for i in splits])
-    conn.executemany("INSERT INTO browse VALUES (?, 'thesis', 'Thesis', ?, NULL, ?, 1, ?, ?, '[]', 10, NULL, 'ok', 0, 0, ?)", [
-        (i, f"Title {i}", json.dumps([f"Author {i}"]), "fr" if i in ("1", "3") else "en", 2000 + int(i), int(i))
-        for i in splits])
+    conn.executemany("INSERT INTO browse VALUES (?, 'thesis', 'Thesis', ?, NULL, ?, 1, ?, ?, '[]', 10, ?, 'ok', 0, 0, ?)", [
+        (i, f"Title {i}", json.dumps([f"Author {i}"]), "fr" if i in ("1", "3") else "en", 2000 + int(i),
+         f"https://example.org/{i}.pdf", int(i)) for i in splits])
     conn.commit()
     return conn

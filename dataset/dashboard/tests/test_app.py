@@ -179,7 +179,8 @@ def test_review_page_embeds_the_pdf_and_prefills_the_catalogue(review_client):
     page = client.get("/review/sonar/e2/test/1").get_data(as_text=True)
     assert '<iframe id="pdf"' in page and "/pdf/sonar/raw/1#page=1" in page
     assert 'value="Title 1"' in page and "Author 1</textarea>" in page
-    assert "No local OCR PDF" in client.get("/review/sonar/e2/test/2").get_data(as_text=True)
+    page = client.get("/review/sonar/e2/test/2").get_data(as_text=True)
+    assert "No local OCR PDF" in page and 'href="https://example.org/2.pdf"' in page and "without our OCR" in page
 
 
 def test_review_save_next_and_delete(review_client):

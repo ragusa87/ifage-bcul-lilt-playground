@@ -31,7 +31,7 @@ main { max-width: none; }
     {% if pdf_available %}
     <iframe id="pdf" title="PDF of document {{ doc.id }}" src="{{ url_for('pdf', source=rsource.name, layer=shown_layer, doc_id=doc.id) }}#page=1"></iframe>
     {% else %}
-    <p class="notice">No local {{ 'OCR' if shown_layer == 'enriched' else 'original' }} PDF for this document{{ ' ($IFAGE_DATA_DIR is not set)' if data_dir is none }}.</p>
+    <p class="notice">No local {{ 'OCR' if shown_layer == 'enriched' else 'original' }} PDF for this document{{ ' ($IFAGE_DATA_DIR is not set)' if data_dir is none }}.{% if doc.pdf_url %} Upstream PDF: <a href="{{ doc.pdf_url }}" target="_blank" rel="noopener noreferrer">{{ doc.pdf_url }}</a>{% if shown_layer == 'enriched' %} (the original, without our OCR){% endif %}.{% endif %}</p>
     {% endif %}
   </div>
   <div>
