@@ -11,7 +11,7 @@ metrics, code repo. The jury (22 December 2026, 10 min + 5 min questions) grades
 
 Work: make the repo readable for a reviewer, make training choices easy to change and explain, run a few experiments
 fast enough to compare, and tell the story with numbers. Out of scope, listed as future work on a slide: calibration,
-review and labelling app, OpenVINO deployment, publishable Parquet dataset, multi-source training.
+OpenVINO deployment, publishable Parquet dataset, multi-source training.
 
 ## Guards
 
@@ -35,6 +35,7 @@ in small commits with a short message and no body, and never pushes. If `.git/in
 | B | removed (see journal) | `dataset/export` | after A | done |
 | C | removed (see journal) | `training/`, `inference/` | after A | done |
 | E | [E-slides-docs.md](E-slides-docs.md) | `slides/`, `docs/` | after A | done (experiment numbers wait on D) |
-| D | [D-experiments.md](D-experiments.md) | runs on the GPU, `training/EXPERIMENTS.md`, `JOURNAL.md` | after B and C | todo |
+| D | [D-experiments.md](D-experiments.md) | runs on the GPU, `training/EXPERIMENTS.md`, `JOURNAL.md` | after B and C | in progress |
+| F | [F-review.md](F-review.md) | `dataset/dashboard` review page, `review_labels`, reviewed scoring in `training/`, `db-pull` guard | after D starts | in progress |
 
 Status values: todo, in progress, done.

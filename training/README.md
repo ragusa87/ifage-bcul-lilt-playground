@@ -38,7 +38,7 @@ split. The GPU host never opens a PDF or runs the tokenizer: it downloads the DB
 Everything lives under `$IFAGE_DATA_DIR`: `training/<source>.db` (pulled DB), `<source dir>/model-input/<version>/`
 (document files), `weights/<run>/` (`model/`, `run.json`, `trainer_state.json`, `eval-<source>-<export>-<split>.json`
 and `-documents.csv`, TensorBoard `logs/`, `curves.png`; checkpoints are kept locally and never pushed),
-`baselines/regex-year/` (baseline scores).
+`baselines/regex-year/` (baseline scores), `baselines/catalogue/` (catalogue labels scored against the hand-checked ones).
 
 ## Configs
 
@@ -47,6 +47,7 @@ and `-documents.csv`, TensorBoard `logs/`, `curves.png`; checkpoints are kept lo
 | `smoke` | CPU check of the whole pipeline on the `smoke` export, 4 steps, head warm-up; scores mean nothing |
 | `baseline` | stage 1 settings on SONAR `s3`, 3 epochs, 20% of the all-`O` windows, DOAB `d2` scored as outside data |
 | `fast` | `baseline` on 3,000 train documents for 1 epoch, ~20-30 min on the L4: copy it, change one knob, compare |
+| `fast-freeze`, `fast-lr`, `fast-empty` | `fast` with one knob changed: one head-only epoch first, learning rate 2e-5, every all-`O` window kept |
 
 A run is named after its config unless `--run` is given; any knob can be overridden on the command line
 (`--learning-rate 3e-5`, `--head mlp`, `--outside doab:d2`). An existing run is never overwritten.
@@ -93,3 +94,17 @@ catalogue has a value, the predicted text, the confidence and whether it is corr
 
 Setting up the Infomaniak GPU instance, training in `tmux`, live curves and stopping the bill: see
 [infra/README.md](../infra/README.md).
+
+## Hand-checked labels
+
+The review page of the portal (`/data/review`) stores the title, subtitle, authors and year printed in the PDF in
+`review_labels` of the source DB, with a status per field (`same` as the catalogue, `corrected`, `absent`). Refresh
+the training copy with `just training db-local <source>` (or `db-push` then `data-pull` on the GPU), then:
+
+| Recipe | Does |
+| --- | --- |
+| `just training eval <run> --split test --reviewed` | scores the run on the reviewed documents only, against the hand-checked labels; writes `eval-...-reviewed.json` |
+| `just training baseline <source> <export> <split> --reviewed` | the regex year baseline on the same documents |
+| `just training label-noise <source> <export> <split>` | scores the catalogue labels themselves: accuracy is 1 - label noise |
+
+A field marked `absent` counts as unlabelled. `just training experiments` lists these scores in their own section.
