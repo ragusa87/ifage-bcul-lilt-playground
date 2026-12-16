@@ -50,6 +50,7 @@ def parser(sources: list[str]) -> argparse.ArgumentParser:
     e.add_argument("--split", choices=sorted(SPLITS), default="test")
     e.add_argument("--outside", action="append", default=[], help="also score source:export, all splits")
     e.add_argument("--limit", type=int)
+    e.add_argument("--reviewed", action="store_true", help="score only hand-checked documents, against their labels")
     b = sub.add_parser("bench", help="time inference per document on a split (model-input files to fields)")
     b.add_argument("run")
     b.add_argument("--source", choices=sources, required=True)
@@ -64,6 +65,11 @@ def parser(sources: list[str]) -> argparse.ArgumentParser:
     a.add_argument("export")
     a.add_argument("split", choices=sorted(SPLITS))
     a.add_argument("--limit", type=int)
+    a.add_argument("--reviewed", action="store_true", help="score only hand-checked documents, against their labels")
+    n = sub.add_parser("label-noise", help="score the catalogue labels against the hand-checked ones")
+    n.add_argument("source", choices=sources)
+    n.add_argument("export")
+    n.add_argument("split", choices=sorted(SPLITS))
     s = sub.add_parser("snapshot", help="copy checkpoint-<step> of a run (even while it trains) into its own run")
     s.add_argument("run")
     s.add_argument("step", type=int)
@@ -111,7 +117,7 @@ def cmd_eval(args, sources, root, console):
     targets += [(*o.split(":", 1), train.SPLITS) for o in args.outside]
     for source, export, splits in targets:
         train.print_metrics(console, core.evaluate(model, args.run, sources[source], export, splits, root, out,
-                                                   args.limit, progress=tracker(console)))
+                                                   args.limit, progress=tracker(console), reviewed=args.reviewed))
 
 
 def cmd_bench(args, sources, root, console):
@@ -121,7 +127,11 @@ def cmd_bench(args, sources, root, console):
 
 def cmd_baseline(args, sources, root, console):
     train.print_metrics(console, tools.baseline(sources[args.source], args.export, SPLITS[args.split], root,
-                                                args.limit))
+                                                args.limit, args.reviewed))
+
+
+def cmd_label_noise(args, sources, root, console):
+    train.print_metrics(console, tools.label_noise(sources[args.source], args.export, SPLITS[args.split], root))
 
 
 def tracker(console):
@@ -151,7 +161,7 @@ def cmd_weights_pull(args, sources, root, console):
 
 
 COMMANDS = {"data-pull": cmd_data_pull, "db-local": cmd_db_local, "train": cmd_train, "run": cmd_run,
-            "eval": cmd_eval, "bench": cmd_bench, "baseline": cmd_baseline, "snapshot": cmd_snapshot, "plot": cmd_plot,
+            "eval": cmd_eval, "bench": cmd_bench, "baseline": cmd_baseline, "label-noise": cmd_label_noise, "snapshot": cmd_snapshot, "plot": cmd_plot,
             "experiments": cmd_experiments, "weights-push": cmd_weights_push, "weights-pull": cmd_weights_pull}
 
 

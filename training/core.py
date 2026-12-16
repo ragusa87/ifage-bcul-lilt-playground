@@ -537,6 +537,9 @@ def summarize(records: Sequence[dict]) -> dict:
     return summary
 
 
+REVIEW_TABLE = "review_labels"
+
+
 def gold_labels(conn: sqlite3.Connection, table: str, ids: Sequence[str]) -> dict[str, dict]:
     rows = conn.execute(f"SELECT id, title, subtitle, authors, year FROM {table}").fetchall()
     wanted = set(ids)
@@ -548,11 +551,29 @@ def split_name(splits: Sequence[str]) -> str:
     return "all" if len(splits) > 1 else splits[0]
 
 
+def reviewed_labels(conn: sqlite3.Connection, source: str, ids: Sequence[str]) -> dict[str, dict]:
+    """Hand-checked labels from the review page; a field marked absent counts as unlabelled."""
+    if not conn.execute(f"SELECT 1 FROM sqlite_master WHERE name = '{REVIEW_TABLE}'").fetchone():
+        return {}
+    rows = conn.execute(f"SELECT id, title, subtitle, authors, year, title_status, author_status, year_status "
+                        f"FROM {REVIEW_TABLE} WHERE source = ?", (source,)).fetchall()
+    wanted = set(ids)
+    return {str(r[0]): {"title": None if r[5] == "absent" else r[1], "subtitle": None if r[5] == "absent" else r[2],
+                        "authors": [] if r[6] == "absent" else json.loads(r[3] or "[]"),
+                        "year": None if r[7] == "absent" else r[4]}
+            for r in rows if str(r[0]) in wanted}
+
+
 def load_scoring_set(source: SourceConfig, export: str, splits: Sequence[str], root: Path,
-                     limit: int | None = None) -> tuple[list[DocFile], dict[str, dict]]:
+                     limit: int | None = None, reviewed: bool = False) -> tuple[list[DocFile], dict[str, dict]]:
     with sqlite3.connect(db_path(root, source)) as conn:
-        files = export_files(conn, source, export, root, splits)[:limit]
-        return files, gold_labels(conn, source.labels_table, [f.id for f in files])
+        files = export_files(conn, source, export, root, splits)
+        if not reviewed:
+            files = files[:limit]
+            return files, gold_labels(conn, source.labels_table, [f.id for f in files])
+        gold = reviewed_labels(conn, source.name, [f.id for f in files])
+        files = [f for f in files if f.id in gold][:limit]
+        return files, {f.id: gold[f.id] for f in files}
 
 
 def write_scores(out: Path, stem: str, metrics: dict, records: Sequence[dict]) -> None:
@@ -570,24 +591,26 @@ def unchanged(items: Sequence, description: str) -> Sequence:
 
 def score_export(predict, name: str, source: SourceConfig, export: str, splits: Sequence[str], root: Path,
                  out: Path, limit: int | None = None, fields: Sequence[str] = ("title", "author", "year"),
-                 progress=unchanged) -> dict:
+                 progress=unchanged, reviewed: bool = False) -> dict:
     """Score `predict(path) -> fields` on an export's splits; write eval-<source>-<export>-<split>.json and .csv."""
-    files, gold = load_scoring_set(source, export, splits, root, limit)
+    files, gold = load_scoring_set(source, export, splits, root, limit, reviewed)
     split = split_name(splits)
     records = [r for doc in progress(files, f"{source.name}/{export} {split}")
                for r in score_document(doc.id, doc.pinned, predict(doc.path), gold[doc.id]) if r["field"] in fields]
     metrics = {"run": name, "source": source.name, "export": export, "split": split, "limit": limit,
-               "all": summarize(records), "pinned": summarize([r for r in records if r["pinned"]])}
-    stem = f"eval-{source.name}-{export}-{split}" + (f"-first{limit}" if limit else "")
+               "all": summarize(records), "pinned": summarize([r for r in records if r["pinned"]]),
+               "labels": "reviewed" if reviewed else "catalogue"}
+    stem = (f"eval-{source.name}-{export}-{split}" + ("-reviewed" if reviewed else "")
+            + (f"-first{limit}" if limit else ""))
     write_scores(out, stem, metrics, records)
     return metrics
 
 
 def evaluate(model, name: str, source: SourceConfig, export: str, splits: Sequence[str], root: Path, out: Path,
-             limit: int | None = None, progress=unchanged) -> dict:
+             limit: int | None = None, progress=unchanged, reviewed: bool = False) -> dict:
     model.eval()
     return score_export(lambda path: predict_document(model, path), name, source, export, splits, root, out, limit,
-                        progress=progress)
+                        progress=progress, reviewed=reviewed)
 
 
 def dump(path: Path, data: dict) -> None:

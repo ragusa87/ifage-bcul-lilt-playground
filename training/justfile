@@ -21,13 +21,17 @@ run config *args:
 train config *args:
     uv run python cli.py train {{config}} {{args}}
 
-# Score a run against the DB labels, e.g. `just training eval stage1-e1 --export s2 --split val [--outside doab:d2 --limit 100]`
+# Score a run against the DB labels, e.g. `just training eval stage1-e1 --export s2 --split val [--outside doab:d2 --limit 100 --reviewed]`
 eval run *args:
     uv run python cli.py eval {{run}} {{args}}
 
-# Regex year baseline scored like the model, e.g. `just training baseline sonar s3 test`
+# Regex year baseline scored like the model, e.g. `just training baseline sonar s3 test [--reviewed]`
 baseline source export split *args:
     uv run python cli.py baseline {{source}} {{export}} {{split}} {{args}}
+
+# Catalogue labels scored against the hand-checked ones (review page), e.g. `just training label-noise sonar s3 test`
+label-noise source export split:
+    uv run python cli.py label-noise {{source}} {{export}} {{split}}
 
 # Time inference per document (model-input file to fields), e.g. `just training bench stage1 --source sonar --export s2 [--limit 100 --threads 4 --device cpu]`
 bench run *args:

@@ -86,9 +86,29 @@ def regex_fields(path: Path) -> dict:
     return {"title": None, "authors": [], "date": None, "year": regex_year(core.read_words(path))}
 
 
-def baseline(source: SourceConfig, export: str, splits: Sequence[str], root: Path, limit: int | None = None) -> dict:
+def baseline(source: SourceConfig, export: str, splits: Sequence[str], root: Path, limit: int | None = None,
+             reviewed: bool = False) -> dict:
     return core.score_export(regex_fields, "regex-year", source, export, splits, root, root / "baselines" / "regex-year",
-                             limit, fields=("year",))
+                             limit, fields=("year",), reviewed=reviewed)
+
+
+def catalogue_fields(label: dict) -> dict:
+    def span(field: str, text: str) -> core.Span:
+        return core.Span(field, 0, 0, 0, text, 1.0)
+
+    title = " ".join(t for t in (label["title"], label["subtitle"]) if t)
+    return {"title": span("title", title) if title else None, "authors": [span("author", a) for a in label["authors"]],
+            "date": span("date", str(label["year"])) if label["year"] is not None else None, "year": label["year"]}
+
+
+def label_noise(source: SourceConfig, export: str, splits: Sequence[str], root: Path) -> dict:
+    """Score the catalogue labels against the hand-checked ones: accuracy here is 1 - catalogue label noise."""
+    with core.sqlite3.connect(core.db_path(root, source)) as conn:
+        files = core.export_files(conn, source, export, root, splits)
+        catalogue = core.gold_labels(conn, source.labels_table, [f.id for f in files])
+    by_path = {f.path: catalogue_fields(catalogue[f.id]) for f in files if f.id in catalogue}
+    return core.score_export(by_path.__getitem__, "catalogue", source, export, splits, root,
+                             root / "baselines" / "catalogue", reviewed=True)
 
 
 # plot
@@ -167,7 +187,8 @@ def field_scores(metrics: dict) -> dict[str, float | None]:
 
 
 def experiment_record(run: Path, reference: Config) -> dict:
-    meta, scores = core.read_run(run), evals(run)
+    meta, every = core.read_run(run), evals(run)
+    scores = [m for m in every if m.get("labels") != "reviewed"]
     config = meta.get("config")
     source = meta.get("source") or next((m["source"] for m in scores), None)
     export = meta.get("export") or next((m["export"] for m in scores), None)
@@ -179,6 +200,7 @@ def experiment_record(run: Path, reference: Config) -> dict:
         "changes": None if config is None else changes(config, reference),
         "own": {m["split"]: m for m in scores if (m["source"], m["export"]) == (source, export)},
         "outside": [m for m in scores if (m["source"], m["export"]) != (source, export)],
+        "reviewed": [m for m in every if m.get("labels") == "reviewed"],
         "train_seconds": meta.get("durations", {}).get("train") or meta.get("seconds"),
         "curves": (run / "curves.png").exists(),
     }
@@ -189,7 +211,14 @@ def runs(root: Path) -> list[Path]:
 
 
 def baseline_records(root: Path) -> list[dict]:
-    return evals(root / "baselines" / "regex-year")
+    return [m for m in evals(root / "baselines" / "regex-year") if m.get("labels") != "reviewed"]
+
+
+def reviewed_records(root: Path) -> list[dict]:
+    found = [m for run in runs(root) for m in evals(run) if m.get("labels") == "reviewed"]
+    for folder in ("regex-year", "catalogue"):
+        found += [m for m in evals(root / "baselines" / folder) if m.get("labels") == "reviewed"]
+    return found
 
 
 def experiment_row(record: dict) -> str:
@@ -209,6 +238,15 @@ def experiments(root: Path, reference: Config) -> str:
              "| Run | Config | Data | Changes vs baseline | Val | Test | Outside | Train time |",
              "| --- | --- | --- | --- | --- | --- | --- | --- |",
              *(experiment_row(experiment_record(run, reference)) for run in runs(root))]
+    reviewed = reviewed_records(root)
+    if reviewed:
+        lines += ["", "## Hand-checked labels", "",
+                  "Documents checked on the review page, scored against what the PDF prints. `catalogue` scores the "
+                  "catalogue labels themselves: its accuracy is 1 - label noise.", "",
+                  "| Run | Data | Split | Documents | Title / author / year |", "| --- | --- | --- | --- | --- |",
+                  *(f"| {m['run']} | {m['source']}/{m['export']} | {m['split']} "
+                    f"| {max((v['documents'] for v in m['all'].values()), default=0)} | {accuracies(m)} |"
+                    for m in reviewed)]
     baselines = baseline_records(root)
     if baselines:
         lines += ["", "## Regex year baseline", "", "| Data | Split | Year accuracy |", "| --- | --- | --- |",

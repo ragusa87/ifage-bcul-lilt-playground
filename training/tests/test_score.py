@@ -1,5 +1,6 @@
 import csv
 import json
+import sqlite3
 
 import pytest
 
@@ -59,3 +60,38 @@ def test_evaluate_scores_a_model(tmp_path):
     assert metrics["all"]["title"]["documents"] == 1 and metrics["pinned"]["year"]["labelled"] == 1
     core.evaluate(core.build_tagger(cfg.init, cfg), "r", SOURCE, "s1", ("val",), tmp_path, tmp_path / "o", limit=1)
     assert (tmp_path / "o/eval-sonar-s1-val-first1.json").exists()
+
+
+def add_reviews(root, rows):
+    conn = sqlite3.connect(root / "training" / "sonar.db")
+    conn.execute("CREATE TABLE review_labels (source TEXT, id TEXT, title TEXT, subtitle TEXT, authors TEXT, year INTEGER, "
+                 "title_status TEXT, author_status TEXT, year_status TEXT)")
+    conn.executemany("INSERT INTO review_labels VALUES ('sonar', ?, ?, NULL, ?, ?, ?, ?, ?)", rows)
+    conn.commit()
+    conn.close()
+
+
+def test_reviewed_scoring_uses_only_hand_checked_documents(tmp_path):
+    make_export(tmp_path, corpus())
+    add_reviews(tmp_path, [("1", "Les oiseaux du lac", '["Marie Curie"]', 2005, "same", "same", "corrected"),
+                           ("2", "x", '["Jean Dupont"]', 2001, "corrected", "same", "absent")])
+    files, gold = core.load_scoring_set(SOURCE, "s1", ("train",), tmp_path, reviewed=True)
+    assert [f.id for f in files] == ["1", "2"] and gold["1"]["year"] == 2005 and gold["2"]["year"] is None
+    fields = {"title": S("title", "Les oiseaux du lac"), "authors": [], "date": S("date", "2005"), "year": 2005}
+    metrics = core.score_export(lambda path: fields, "fake", SOURCE, "s1", ("train",), tmp_path, tmp_path / "out",
+                                reviewed=True)
+    assert metrics["labels"] == "reviewed"
+    assert metrics["all"]["year"]["labelled"] == 1 and metrics["all"]["year"]["correct"] == 1
+    assert (tmp_path / "out/eval-sonar-s1-train-reviewed.json").exists()
+    assert core.load_scoring_set(SOURCE, "s1", ("test",), tmp_path, reviewed=True) == ([], {})
+
+
+def test_label_noise_scores_the_catalogue(tmp_path):
+    import tools
+    make_export(tmp_path, corpus())
+    add_reviews(tmp_path, [("1", "Les oiseaux du lac", '["Marie Curie"]', 2005, "same", "same", "corrected"),
+                           ("2", "Autre titre", '["Jean Dupont"]', 2001, "corrected", "same", "same")])
+    metrics = tools.label_noise(SOURCE, "s1", ("train",), tmp_path)
+    assert metrics["all"]["title"]["correct"] == 1 and metrics["all"]["author"]["correct"] == 2
+    assert metrics["all"]["year"]["correct"] == 1
+    assert (tmp_path / "baselines/catalogue/eval-sonar-s1-train-reviewed.json").exists()
