@@ -43,6 +43,18 @@ db-pull source:
     set -euo pipefail
     db="$({{source_config}} db dataset/sources.toml {{quote(source)}})"
     rclone copyto "$({{source_config}} db-remote dataset/sources.toml {{quote(source)}})" "$db.part" --progress
+    if [ -f "$db" ] && [ -n "$(sqlite3 "$db" "SELECT 1 FROM sqlite_master WHERE name = 'review_labels'")" ]; then
+        if [ -n "$(sqlite3 "$db.part" "SELECT 1 FROM sqlite_master WHERE name = 'review_labels'")" ]; then
+            lost=$(sqlite3 "$db" "ATTACH '$db.part' AS pulled; SELECT count(*) FROM review_labels l WHERE NOT EXISTS (SELECT 1 FROM pulled.review_labels p WHERE p.source = l.source AND p.id = l.id AND p.reviewed_at = l.reviewed_at)")
+        else
+            lost=$(sqlite3 "$db" "SELECT count(*) FROM review_labels")
+        fi
+        if [ "$lost" != 0 ]; then
+            rm -f "$db.part"
+            echo "refused: $lost hand-checked labels in $db are not in the remote copy; run \`just db-push {{source}}\` first" >&2
+            exit 1
+        fi
+    fi
     rm -f "$db-wal" "$db-shm"
     mv "$db.part" "$db"
 
