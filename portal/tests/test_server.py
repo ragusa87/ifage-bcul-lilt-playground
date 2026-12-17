@@ -68,6 +68,7 @@ def test_slides_shell_and_deck(tmp_path):
     shell = c.get("/slides").text
     version = (tmp_path / "slides" / "index.html").stat().st_mtime_ns
     assert f'src="/slides/deck/?v={version}"' in shell and 'href="/slides" class="active"' in shell
+    assert 'id="fullscreen"' in shell and "history.replaceState" in shell
     assert c.get("/slides/deck/").text == "<html>deck</html>"
 
 

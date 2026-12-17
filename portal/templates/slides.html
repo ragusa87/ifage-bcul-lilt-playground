@@ -6,6 +6,19 @@ body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 iframe.deck { flex: 1; width: 100%; border: 0; background: #000; }
 </style>{% endblock %}
 {% block body %}
-<div class="deckbar"><a href="/slides/deck/?v={{ version }}" target="_blank" rel="noopener">Open full screen</a></div>
+<div class="deckbar"><a id="fullscreen" href="/slides/deck/?v={{ version }}" target="_blank" rel="noopener">Open full screen</a></div>
 <iframe class="deck" src="/slides/deck/?v={{ version }}" title="Slides" allow="fullscreen"></iframe>
+<script>
+(() => {
+  const frame = document.querySelector("iframe.deck");
+  const link = document.getElementById("fullscreen");
+  const base = frame.getAttribute("src");
+  const show = (hash) => { link.href = base + hash; };
+  if (location.hash) { frame.src = base + location.hash; show(location.hash); }
+  setInterval(() => {
+    const hash = frame.contentWindow && frame.contentWindow.location.hash;
+    if (hash && hash !== location.hash) { history.replaceState(null, "", hash); show(hash); }
+  }, 300);
+})();
+</script>
 {% endblock %}
