@@ -1,4 +1,5 @@
 import json
+import os
 import sys
 
 from fastapi import FastAPI
@@ -136,3 +137,15 @@ def test_run_cards_provider_reads_a_run_folder(tmp_path):
     card = info("r")
     assert card["documents"] == 5 and card["changes"]["epochs"] == 1 and card["loss"]["train"] == [[1.0, 0.2]]
     assert info("missing") is None and server.run_cards_provider(None)("r") is None
+
+
+def test_deck_is_revalidated_and_serves_edits(tmp_path):
+    c, slides = client(tmp_path), tmp_path / "slides"
+    first = c.get("/slides/deck/")
+    assert first.headers["cache-control"] == "no-cache"
+    assert c.get("/slides/deck/", headers={"if-none-match": first.headers["etag"]}).status_code == 304
+    (slides / "index.html").write_text("<html>edited deck</html>")
+    later = (slides / "index.html").stat().st_mtime + 5
+    os.utime(slides / "index.html", (later, later))
+    again = c.get("/slides/deck/", headers={"if-none-match": first.headers["etag"]})
+    assert again.status_code == 200 and again.text == "<html>edited deck</html>"

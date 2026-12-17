@@ -23,6 +23,15 @@ def add_paths() -> None:
             sys.path.insert(0, str(path))
 
 
+class FreshFiles(StaticFiles):
+    """Static files the browser revalidates on every load, so an edited deck shows on refresh."""
+
+    def file_response(self, *args, **kwargs) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 def create_app(dashboard, model_app, slides_dir: Path, results: Callable[[], dict], status: Callable[[], dict],
                curves: Callable[[str], Path | None] = lambda run: None) -> FastAPI:
     from a2wsgi import WSGIMiddleware
@@ -57,7 +66,7 @@ def create_app(dashboard, model_app, slides_dir: Path, results: Callable[[], dic
             raise HTTPException(404)
         return FileResponse(path, media_type="image/png")
 
-    app.mount("/slides/deck", StaticFiles(directory=slides_dir, html=True), name="deck")
+    app.mount("/slides/deck", FreshFiles(directory=slides_dir, html=True), name="deck")
     app.mount("/data", WSGIMiddleware(dashboard), name="data")
     app.mount("/model", model_app, name="model")
     return app
