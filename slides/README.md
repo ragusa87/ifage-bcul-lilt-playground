@@ -14,17 +14,23 @@ The IFAGE jury grades the approach: goal and problem, dataset, challenges, metri
   so a refresh shows the latest edit on the same slide.
 - Figures live in `assets/` as static SVG. Regenerate them with `uv run --no-project python slides/figures.py` from the
   repo root (reads `dataset/sonar.ch/sonar.db` read-only). Its tests run with `cd slides && uvx pytest test_figures.py`.
+- Demo clips live in `assets/` as silent MP4: recorded with Playwright on the model page of `just serve` (1280×720,
+  page zoom 1.25, model cards and split list hidden), sped up 3× with ffmpeg, last frame held 2 s. They play once with
+  `controls` (pause, restart), never `loop`.
 
 ## Structure
 
 - Every slide is `<section id="slug">`. The id is the `<h2>` in lowercase ASCII, words joined by `-`, at most six
   words (`<section id="split-par-groupes">`), and unique. reveal.js then puts `#/split-par-groupes` in the URL, so a
   refresh stays on the slide when others are added or removed. Keep an id when you reword a title, so links keep working.
-- Prefer one level: one horizontal slide per idea. Do not add vertical sub-slides. Put detail in the speaker notes
-  (`<aside class="notes">`, `S` in reveal.js) or cut it.
+- One level only: every slide is a top-level horizontal `<section>`, never a nested (vertical) one. One slide per idea;
+  put detail in the speaker notes (`<aside class="notes">`, `S` in reveal.js) or cut it.
 - Each slide has a kicker (`<p class="kicker">N · Section</p>`) and a short `<h2>`. When a section is added or moved,
   renumber the kickers after it. A series of slides shows its position in the kicker (`· 2/7`); update every count when
   one is added.
+- The footer bar (one clickable dash per slide, grouped by chapter with a wider gap between chapters, the current
+  slide highlighted) and the slide count are built from the kicker numbers. Keep the same number and name for every
+  slide of a chapter. A slide without a numbered kicker (the title) hides the footer.
 
 ## Language and content
 
@@ -34,13 +40,15 @@ The IFAGE jury grades the approach: goal and problem, dataset, challenges, metri
 - Numbers come from [JOURNAL.md](../JOURNAL.md), the code or counts on the source DBs. Check each claim against the code
   before writing it, and say on the slide when it only holds in part.
 - Never put document text, titles or names on a slide or in its notes, not even a fragment. Examples are invented and
-  marked "Valeurs illustratives". Numbers not known yet are marked "à compléter".
+  marked "Valeurs illustratives". Numbers not known yet are marked "à compléter". One exception: the demo slide may
+  show a DOAB book under CC BY or CC BY-SA, credited on the slide with title, authors or editors, publisher, year and
+  licence.
 
 ## Layout
 
-- Classes: `.box` (`.good` green, `.bad` red), `.cols` (2 columns), `.cols3` (3 columns, or 4 with
-  `style="grid-template-columns: repeat(4, 1fr)"`), `.group` (full-width box below the columns), `.legend`, `.small`,
-  `.muted`, `.stat`.
+- Classes: `.box` (`.good` green, `.bad` red), `.cols` (2 columns; add `.even` for equal widths and heights),
+  `.cols3` (3 columns, or 4 with `style="grid-template-columns: repeat(4, 1fr)"`), `.group` (full-width box below the
+  columns), `.legend`, `.small`, `.muted`, `.stat`.
 - Diagrams are [Mermaid](https://mermaid.js.org) text in `<pre class="mermaid">`, rendered once fonts are loaded and
   before reveal.js starts.
   - Write `&amp;` for `&`.
