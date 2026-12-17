@@ -16,7 +16,8 @@ The VM itself is disposable: create it for a training session, delete it after.
 
 ## 1. Create and bootstrap the VM
 
-From the laptop, at the repo root (the SSH agent must hold a key with access to the GitLab repo):
+From the laptop, at the repo root (the SSH agent must hold a key with access to the GitHub repo
+`ragusa87/ifage-bcul-lilt-playground`):
 
 ```
 just gpu-up

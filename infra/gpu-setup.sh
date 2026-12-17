@@ -4,7 +4,8 @@
 #   ssh -A user@vm bash gpu-setup.sh
 set -euo pipefail
 
-REPO_URL="git@gitlab.liip.ch:swing/bcul/bcul-ifage-project.git"
+REPO_HOST="github.com"
+REPO_URL="git@github.com:ragusa87/ifage-bcul-lilt-playground.git"
 REPO_DIR="$HOME/bcul-ifage"
 DATA_DIR="$HOME/ifage-data"
 ENV_FILE="$HOME/.env"
@@ -32,8 +33,9 @@ install_tools() {
 
 clone_repo() {
     mkdir -p "$HOME/.ssh"
-    grep -q gitlab.liip.ch "$HOME/.ssh/known_hosts" 2>/dev/null || ssh-keyscan gitlab.liip.ch >> "$HOME/.ssh/known_hosts"
+    grep -q "$REPO_HOST" "$HOME/.ssh/known_hosts" 2>/dev/null || ssh-keyscan "$REPO_HOST" >> "$HOME/.ssh/known_hosts"
     if [[ -d "$REPO_DIR/.git" ]]; then
+        git -C "$REPO_DIR" remote set-url origin "$REPO_URL"
         git -C "$REPO_DIR" pull --ff-only
     else
         git clone "$REPO_URL" "$REPO_DIR"
