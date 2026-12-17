@@ -3,10 +3,6 @@ name: Slides on GitHub Pages
 on:
   push:
     branches: [main]
-    paths:
-      - "slides/index.html"
-      - "slides/assets/**"
-      - ".github/workflows/slides-pages.yml"
   workflow_dispatch:
 
 permissions:
