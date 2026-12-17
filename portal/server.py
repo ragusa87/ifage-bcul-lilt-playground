@@ -73,22 +73,29 @@ def create_app(dashboard, model_app, slides_dir: Path, results: Callable[[], dic
     return app
 
 
-def data_dir() -> Path | None:
+def unavailable(value: str | None) -> str:
+    if not value:
+        return "$IFAGE_DATA_DIR is not set"
+    return f"$IFAGE_DATA_DIR is not set or {value} is not accessible"
+
+
+def data_dir(value: str | None) -> tuple[Path | None, str | None]:
     from ifage_common import datadir
 
     try:
-        return datadir.resolve(os.environ.get(datadir.ENV_VAR))
+        return datadir.resolve(value), None
     except datadir.DataDirError:
-        return None
+        return None, unavailable(value)
 
 
-def results_provider(root: Path | None) -> tuple[Callable[[], dict], Callable[[str], Path | None]]:
+def results_provider(root: Path | None, problem: str | None = None) -> tuple[Callable[[], dict],
+                                                                            Callable[[str], Path | None]]:
     from predict import core
     import tools
 
     def results() -> dict:
         if root is None:
-            return {"records": [], "baselines": [], "error": "$IFAGE_DATA_DIR is not set"}
+            return {"records": [], "baselines": [], "error": problem or unavailable(None)}
         reference = core.load_config("baseline")
         return {"records": [tools.experiment_record(run, reference) for run in tools.runs(root)],
                 "baselines": tools.baseline_records(root), "error": None,
@@ -146,18 +153,19 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--port", type=int, default=8000)
     args = p.parse_args(argv)
 
-    root = data_dir()
+    root, problem = data_dir(os.environ.get("IFAGE_DATA_DIR"))
     sources = load_sources()
     models = service.make_models(args.run, args.tokenizer, args.device, args.threads)
     dashboard = dashboard_app.create_app(sources, root, window.from_env(), nav=ui.portal_links(), home="/")
     model_app = service.create_app(models, nav=ui.portal_links(), home="/", samples=samples_provider(sources, root),
                                    run_info=run_cards_provider(root))
-    results, curves = results_provider(root)
+    results, curves = results_provider(root, problem)
 
     def status() -> dict:
         rows = dashboard_app.pipeline_data(list(sources.values()))["rows"]
         return {"sources": [(r["source"], None if r["missing"] else r["documents"]) for r in rows],
-                "runs": models.available(), "default_run": models.default, "data_dir": root is not None}
+                "runs": models.available(), "default_run": models.default, "data_dir": root is not None,
+                "data_dir_problem": problem}
 
     app = create_app(dashboard, model_app, SLIDES, results, status, curves)
     print(f"http://{args.host}:{args.port}/")

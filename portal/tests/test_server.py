@@ -36,12 +36,12 @@ def model_app():
     return app
 
 
-def client(tmp_path, results=None, curves=lambda run: None):
+def client(tmp_path, results=None, curves=lambda run: None, status=STATUS):
     slides = tmp_path / "slides"
     slides.mkdir()
     (slides / "index.html").write_text("<html>deck</html>")
     results = results or (lambda: {"records": [], "baselines": [], "error": None})
-    app = server.create_app(flask_app(), model_app(), slides, results, lambda: STATUS, curves)
+    app = server.create_app(flask_app(), model_app(), slides, results, lambda: status, curves)
     return TestClient(app)
 
 
@@ -92,6 +92,30 @@ def test_results_page(tmp_path):
 def test_results_without_data_dir(tmp_path):
     c = client(tmp_path, lambda: {"records": [], "baselines": [], "error": "$IFAGE_DATA_DIR is not set"})
     assert "IFAGE_DATA_DIR is not set" in c.get("/results").text
+
+
+def test_unavailable_names_the_path_when_set():
+    assert server.unavailable(None) == "$IFAGE_DATA_DIR is not set"
+    assert server.unavailable("") == "$IFAGE_DATA_DIR is not set"
+    assert server.unavailable("/mnt/drive") == "$IFAGE_DATA_DIR is not set or /mnt/drive is not accessible"
+
+
+def test_data_dir_reports_a_missing_path(tmp_path):
+    missing = tmp_path / "unplugged"
+    assert server.data_dir(str(missing)) == (None, f"$IFAGE_DATA_DIR is not set or {missing} is not accessible")
+    assert server.data_dir(str(tmp_path)) == (tmp_path, None)
+
+
+def test_results_error_carries_the_problem():
+    server.add_paths()
+    results, _ = server.results_provider(None, "$IFAGE_DATA_DIR is not set or /mnt/drive is not accessible")
+    assert results()["error"] == "$IFAGE_DATA_DIR is not set or /mnt/drive is not accessible"
+
+
+def test_home_notice_names_the_inaccessible_path(tmp_path):
+    status = {**STATUS, "data_dir": False, "data_dir_problem": "$IFAGE_DATA_DIR is not set or /mnt/drive is not accessible"}
+    html = client(tmp_path, status=status).get("/").text
+    assert "/mnt/drive is not accessible: PDF links, results and the model are unavailable." in html
 
 
 def test_theme_is_served(tmp_path):
