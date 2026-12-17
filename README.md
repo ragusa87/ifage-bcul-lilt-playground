@@ -1,7 +1,7 @@
 # bcul-ifage
 
 The IFAGE AI course project. A fine-tuned layout-aware model (LiLT + XLM-RoBERTa) reads the words and boxes of a
-PDF's first and last pages and extracts its **title**, **authors** and **publication date**, each with a confidence.
+PDF's first and last pages and extracts its **title**, **authors** and **publication year**, each with a confidence.
 
 ## Reviewer map
 
