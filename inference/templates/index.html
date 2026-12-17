@@ -71,11 +71,12 @@ main.with-cards { max-width: 1800px; }
 .doc { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 8px 4px; color: var(--fg); cursor: pointer; font: inherit; }
 .doc:hover:not(:disabled) { background: var(--code); }
 .doc.active { background: var(--code); box-shadow: inset 3px 0 0 var(--accent); }
-.doc:disabled { cursor: default; opacity: .45; }
+.doc:disabled { cursor: default; color: var(--muted); }
 .doc .t { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .doc .s { display: block; font-size: 12px; color: var(--muted); }
 .tag { font-size: 11px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--line); margin-left: 6px; }
 .tag.ok { color: var(--good); border-color: var(--good); }
+.tag.missing { color: var(--on-accent); background: var(--bad); border-color: var(--bad); margin: 0 6px 0 0; }
 .more { padding: 8px 4px; color: var(--muted); font-size: 13px; }
 .expected { font-size: 13px; color: var(--muted); margin: 0 0 6px; overflow-wrap: anywhere; }
 .expected .match { color: var(--good); font-weight: 600; }
@@ -349,7 +350,7 @@ function docButton(doc) {
   const sub = [doc.id, e.year, e.authors.slice(0, 2).join("; ")].filter(Boolean).join(" · ");
   const title = el("span", {className: "t", textContent: e.title || "(no title in the labels)"});
   if (doc.reviewed) title.append(el("span", {className: "tag ok", textContent: "reviewed"}));
-  if (!doc.available) title.append(el("span", {className: "tag", textContent: "no local PDF"}));
+  if (!doc.available) title.prepend(el("span", {className: "tag missing", textContent: "no local PDF"}));
   const button = el("button", {type: "button", className: "doc", disabled: !doc.available}, title, el("span", {className: "s", textContent: sub}));
   button.dataset.id = doc.id;
   button.classList.toggle("active", doc.id === activeId);
