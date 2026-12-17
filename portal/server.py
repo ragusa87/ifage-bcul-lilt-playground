@@ -158,7 +158,7 @@ def main(argv: list[str] | None = None) -> int:
     models = service.make_models(args.run, args.tokenizer, args.device, args.threads)
     dashboard = dashboard_app.create_app(sources, root, window.from_env(), nav=ui.portal_links(), home="/")
     model_app = service.create_app(models, nav=ui.portal_links(), home="/", samples=samples_provider(sources, root),
-                                   run_info=run_cards_provider(root))
+                                   run_info=run_cards_provider(root), data_problem=problem)
     results, curves = results_provider(root, problem)
 
     def status() -> dict:

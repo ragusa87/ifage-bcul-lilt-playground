@@ -68,7 +68,8 @@ def just_ocr(src: Path, dst: Path) -> dict:
 
 
 def create_app(models: Models, ocr: Ocr = just_ocr, nav: Sequence[ui.Link] = STANDALONE, home: str = "./",
-               samples: Samples | None = None, run_info: RunInfo = lambda run: None) -> FastAPI:
+               samples: Samples | None = None, run_info: RunInfo = lambda run: None,
+               data_problem: str | None = None) -> FastAPI:
     app = FastAPI(title="IFAGE metadata extraction", version="0.2.0",
                   description="Title, authors and publication date of a PDF, each with a confidence score")
     lock = threading.Lock()
@@ -77,7 +78,7 @@ def create_app(models: Models, ocr: Ocr = just_ocr, nav: Sequence[ui.Link] = STA
 
     @app.get("/", include_in_schema=False, response_class=HTMLResponse)
     def page(request: Request):
-        return TEMPLATES.TemplateResponse(request, "index.html", {"header": header})
+        return TEMPLATES.TemplateResponse(request, "index.html", {"header": header, "data_problem": data_problem})
 
     @app.get("/theme.css", include_in_schema=False)
     def theme() -> Response:
@@ -178,7 +179,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
     args = p.parse_args(argv)
-    uvicorn.run(create_app(make_models(args.run, args.tokenizer, args.device, args.threads)), host=args.host, port=args.port)
+    models = make_models(args.run, args.tokenizer, args.device, args.threads)
+    problem = None if models.weights else "$IFAGE_DATA_DIR is not set or not accessible"
+    uvicorn.run(create_app(models, data_problem=problem), host=args.host, port=args.port)
     return 0
 
 

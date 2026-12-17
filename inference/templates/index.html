@@ -101,6 +101,7 @@ summary { cursor: pointer; color: var(--muted); }
 <main>
   <h1>Try the model</h1>
   <p class="lead">Title, authors and publication date of a PDF, each with a confidence score. The PDF stays on this machine.</p>
+  {% if data_problem %}<p class="notice">{{ data_problem }}: only the models whose weights can be reached are listed, so the list may be short or empty.</p>{% endif %}
   <p class="model"><label for="run">Model</label> <select id="run"></select> <span id="loaded"></span></p>
   <p class="model"><label><input type="checkbox" id="ocr"> Run OCR first</label> <span>slow; only needed for an uploaded scan without text. Split documents already use the OCR'd copy when the dataset has one</span></p>
   <div class="page">

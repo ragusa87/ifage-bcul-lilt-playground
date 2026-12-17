@@ -127,6 +127,17 @@ def test_portal_nav_marks_the_model_page():
     assert 'href="/model/" class="active"' in TestClient(app).get("/").text
 
 
+def test_page_warns_when_the_data_dir_is_unreachable():
+    problem = "$IFAGE_DATA_DIR is not set or /mnt/drive is not accessible"
+    html = TestClient(service.create_app(Models(None, "r", lambda run: None), data_problem=problem)).get("/").text
+    assert problem + ": only the models whose weights can be reached are listed" in html
+
+
+def test_page_has_no_warning_when_the_data_dir_is_fine():
+    html = TestClient(service.create_app(Models(None, "r", lambda run: None))).get("/").text
+    assert "whose weights can be reached" not in html
+
+
 def test_samples_are_empty_without_a_provider():
     c = client()
     assert c.get("/samples").json() == {"sources": {}, "splits": []}
