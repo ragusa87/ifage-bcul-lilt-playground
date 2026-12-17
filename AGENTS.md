@@ -100,6 +100,11 @@ Active multi-step work lives in `plan/`, one file per epic, until it is done.
 - When an epic is done, write its outcome to `JOURNAL.md` and delete its file. Delete `plan/` when the last epic is done.
 - Plans follow the hard rules: no document text.
 
+## Slides
+
+The jury deck is `slides/index.html`. Read `slides/README.md` before editing it: that file holds only the rules for
+editing and creating slides (ids, French, one level, layout, checks), never the slide content. Keep it that way.
+
 ## Session journal
 
 The jury slides are built from `JOURNAL.md`. At the end of every session, add an entry at the bottom of
