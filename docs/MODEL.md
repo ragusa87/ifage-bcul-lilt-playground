@@ -14,16 +14,18 @@ words + boxes (0-1000) ──► tokenizer (sub-tokens inherit the word box), 51
               ▲ bidirectional attention coupling between the two streams at every layer
         │
         ▼
-concat(768 text + 192 layout) = 960 per token ──► linear head 960 → 7 ──► softmax over 7 tags
+text stream output, 768 per token ──► linear head 768 → 7 ──► softmax over 7 tags
+(the layout stream shapes the text attention at every layer but is not part of the output)
 ```
 
 | Part | Parameters |
 | --- | ---: |
-| Word embeddings (XLM-R vocabulary, 250k tokens × 768) | 192.0M |
-| Text transformer (XLM-R encoder layers) | 86.0M |
+| Word embeddings (XLM-R vocabulary, 250,002 tokens × 768) | 192.0M |
+| Other text embeddings (positions, token type, layer norm) | 0.4M |
+| Text transformer (XLM-R encoder layers) | 85.1M |
 | Layout stream (LiLT) | 6.1M |
-| Classification head 960 → 7 (weights + bias) | 6.7k |
-| **Total** | **284.2M** |
+| Classification head 768 → 7 (weights + bias) | 5.4k |
+| **Total** | **283.6M** |
 
 Two thirds of the weights are the multilingual vocabulary. The head is tiny, so training it alone cannot work: token
 tagging needs the encoder to adapt, and fine-tuning updates every weight.

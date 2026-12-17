@@ -36,7 +36,7 @@ Owns: `slides/`, `docs/`.
     **waiting on epic D**: fill the runs, regex baseline and DOAB columns (slide 9a), the knobs once
     `training/HYPERPARAMETERS.md` exists (9b), the outside-document gap (10b) and the post-fix counts in `docs/DATASET.md`;
   - future work for BCUL: calibration, review app, BCUL documents.
-  Fix the 768 → 7 head on the model slide (it is 960 → 7).
+  The head is 768 → 7 (5,383 parameters, 283.6M in all): `LiltModel` returns the text stream only, checked 2026-12-17.
 - [x] Render every slide at 1280×720 with Playwright (uvx, local Chromium in `~/.cache/ms-playwright`), check overflow
   and console errors.
 
