@@ -3,6 +3,9 @@
 The IFAGE AI course project. A fine-tuned layout-aware model (LiLT + XLM-RoBERTa) reads the words and boxes of a
 PDF's first and last pages and extracts its **title**, **authors** and **publication year**, each with a confidence.
 
+**Slides (French):** https://ragusa87.github.io/ifage-bcul-lilt-playground (published from `slides/` on every push to
+`main`, see [slides/README.md](slides/README.md)).
+
 ## Reviewer map
 
 | Where | What |
@@ -14,7 +17,44 @@ PDF's first and last pages and extracts its **title**, **authors** and **publica
 | `infra/` | GPU VM: create, bootstrap, delete ([infra/README.md](infra/README.md)) |
 | [JOURNAL.md](JOURNAL.md) | One entry per session: decisions, difficulties, metrics |
 
-Reproduce a run (needs the public bucket keys in `.env`, see `.env.example`):
+## Setup
+
+Tools on the host:
+
+| Tool | Used for |
+| ---- | -------- |
+| [just](https://github.com/casey/just) | Every command (`just` lists the recipes, `just training` those of one subproject) |
+| [uv](https://docs.astral.sh/uv/) (with `uvx`) | Python 3.12 and the dependencies: each subproject has its own `pyproject.toml` and `uv.lock`, and its recipes run through `uv run`, which installs them on first use. `uvx` runs one-off tools such as Playwright |
+| Docker | OCR: an [OCRmyPDF](https://ocrmypdf.readthedocs.io) image with French, German, Italian and English, used by `just fetch`, `just ocr …` and by `just predict` on a scan |
+| [rclone](https://rclone.org) | Pull and push the source DBs, model-input files and weights from the S3 bucket |
+| `sqlite3` CLI | `just db-push` (consistent DB snapshot) |
+| `openstack` CLI | Only for the GPU VM, see [infra/README.md](infra/README.md) |
+
+Steps:
+
+```sh
+cp .env.example .env                  # then fill it in, see below
+just ocr build                        # build the OCR image bcul-ocr:17.15.1 (from jbarlow83/ocrmypdf-ubuntu)
+just training data-pull sonar s3      # source DB + model-input files of export s3
+just training weights-pull baseline   # weights of a run, under $IFAGE_DATA_DIR/weights
+just serve                            # http://127.0.0.1:8000: dataset, slides, results, try the model
+just training test                    # tests of one subproject (also inference, portal, ocr, export, ...)
+```
+
+`.env` (never committed; `.env.example` lists every key):
+
+- `IFAGE_DATA_DIR`: an existing, writable folder for the PDFs, OCR output, model-input files and weights, e.g. an
+  external drive. When it is missing or unplugged, the portal says so and "Try the model" lists no model.
+- `RCLONE_CONFIG_IFAGE_PUBLIC_ACCESS_KEY_ID` and `…_SECRET_ACCESS_KEY`: keys of the `ifage-public` bucket (Exoscale
+  SOS, `ch-gva-2`). The other `RCLONE_CONFIG_IFAGE_PUBLIC_*` values are already set: rclone reads the remote from the
+  environment, no `rclone.conf` needed.
+- `IFAGE_FIRST_PAGES` / `IFAGE_LAST_PAGES`: pages sent to the model (5 first, 3 last).
+
+The root `Justfile` loads `.env` for every recipe, module recipes included.
+
+## Reproduce a run
+
+Needs the bucket keys in `.env`:
 
 ```sh
 just training data-pull sonar s2      # source DB with the split + the export's model-input files
@@ -39,6 +79,10 @@ A GPU run's commit gets a tag `<date>-<source>-<export>`.
 | Tag | Commit | Run |
 | --- | ------ | --- |
 | `2026-12-15-sonar-s2` | `172c73a` | `just training run stage1 --source sonar --export s2`: SONAR export `s2` (group split, train 11,655 / val 1,414 / test 1,414 documents), 5 epochs on the Infomaniak L4. Weights `stage1-e1`, `stage1-e3` and the final `stage1` |
+| `2026-12-16-sonar-s3` | `07e9c62` | `just training run baseline`: SONAR export `s3` (first occurrence of each label only; train 11,655 / val 1,413 / test 1,415 documents), 3 epochs, 1 empty window in 5 kept (40,153 train windows), ~2 h on the L4, DOAB `d2` scored as outside set. Weights `baseline` |
+
+Later runs (the `fast` variants, `doab-ft`, `doab-scratch` and the follow-ups) were not tagged: each run's
+`run.json` records the commit it ran on (`git_commit`).
 
 ## Layout
 
