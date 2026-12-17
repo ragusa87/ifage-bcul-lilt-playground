@@ -1,0 +1,45 @@
+name: Slides on GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "slides/index.html"
+      - "slides/assets/**"
+      - ".github/workflows/slides-pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect the deck and its assets
+        run: |
+          mkdir -p _site
+          cp slides/index.html _site/
+          cp -r slides/assets _site/
+          touch _site/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

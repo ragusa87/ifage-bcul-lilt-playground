@@ -10,6 +10,8 @@ The IFAGE jury grades the approach: goal and problem, dataset, challenges, metri
 
 - `index.html` is a standalone [reveal.js](https://revealjs.com) 5.1 deck loaded from the CDN. Keep it a single file
   the user can adapt by hand.
+- `.github/workflows/slides-pages.yml` publishes `index.html` and `assets/` to GitHub Pages on every push to `main`
+  that touches them, so the deck must keep working on its own with paths relative to `slides/`.
 - `just serve` shows it at `/slides`. The portal sends it with `no-cache` and copies the deck's hash into the page URL,
   so a refresh shows the latest edit on the same slide.
 - Figures live in `assets/` as static SVG. Regenerate them with `uv run --no-project python slides/figures.py` from the
