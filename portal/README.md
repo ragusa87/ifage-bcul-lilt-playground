@@ -7,7 +7,7 @@
 | --- | --- | --- |
 | `/` | one card per section, documents per source, runs with weights | `server.py` |
 | `/data/` | pipeline, `/data/labels`, `/data/sources/<name>` with the PDFs | `dataset/dashboard`, mounted through `a2wsgi` |
-| `/slides` | the jury deck in a frame; `/slides/deck/` opens it alone | `slides/` |
+| `/slides` | the jury deck in a frame; `/slides/deck/` opens it alone. The frame URL carries the deck file date and the files are sent with `no-cache`, so a refresh shows the latest edit | `slides/` |
 | `/results` | finished runs under `$IFAGE_DATA_DIR/weights`: changes vs `configs/baseline.toml`, val / test / outside accuracy per field, train time, `curves.png`, regex baseline | `training/tools.py` |
 | `/model/` | upload a PDF, or click a document of an export split (val by default) to compare the prediction with its expected labels, with a run picked from those with weights; API at `/model/predict`, `/model/samples`, `/model/runs`, `/model/docs` | `inference/service.py`, split documents from `samples.py`, model cards from `runcards.py` |
 

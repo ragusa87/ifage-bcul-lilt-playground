@@ -53,7 +53,8 @@ def create_app(dashboard, model_app, slides_dir: Path, results: Callable[[], dic
 
     @app.get("/slides", response_class=HTMLResponse)
     def slides(request: Request):
-        return page(request, "slides.html", "slides")
+        deck = slides_dir / "index.html"
+        return page(request, "slides.html", "slides", version=deck.stat().st_mtime_ns if deck.exists() else 0)
 
     @app.get("/results", response_class=HTMLResponse)
     def results_page(request: Request):

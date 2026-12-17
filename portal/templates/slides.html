@@ -6,6 +6,6 @@ body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
 iframe.deck { flex: 1; width: 100%; border: 0; background: #000; }
 </style>{% endblock %}
 {% block body %}
-<div class="deckbar"><a href="/slides/deck/" target="_blank" rel="noopener">Open full screen</a></div>
-<iframe class="deck" src="/slides/deck/" title="Slides" allow="fullscreen"></iframe>
+<div class="deckbar"><a href="/slides/deck/?v={{ version }}" target="_blank" rel="noopener">Open full screen</a></div>
+<iframe class="deck" src="/slides/deck/?v={{ version }}" title="Slides" allow="fullscreen"></iframe>
 {% endblock %}

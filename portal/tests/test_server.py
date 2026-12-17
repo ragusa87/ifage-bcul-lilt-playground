@@ -66,7 +66,8 @@ def test_model_app_is_mounted(tmp_path):
 def test_slides_shell_and_deck(tmp_path):
     c = client(tmp_path)
     shell = c.get("/slides").text
-    assert 'src="/slides/deck/"' in shell and 'href="/slides" class="active"' in shell
+    version = (tmp_path / "slides" / "index.html").stat().st_mtime_ns
+    assert f'src="/slides/deck/?v={version}"' in shell and 'href="/slides" class="active"' in shell
     assert c.get("/slides/deck/").text == "<html>deck</html>"
 
 
@@ -149,3 +150,12 @@ def test_deck_is_revalidated_and_serves_edits(tmp_path):
     os.utime(slides / "index.html", (later, later))
     again = c.get("/slides/deck/", headers={"if-none-match": first.headers["etag"]})
     assert again.status_code == 200 and again.text == "<html>edited deck</html>"
+
+
+def test_slides_shell_points_to_a_new_deck_url_after_an_edit(tmp_path):
+    c, deck = client(tmp_path), tmp_path / "slides" / "index.html"
+    before = c.get("/slides").text
+    later = deck.stat().st_mtime + 5
+    os.utime(deck, (later, later))
+    after = c.get("/slides").text
+    assert before != after and f"?v={deck.stat().st_mtime_ns}" in after
