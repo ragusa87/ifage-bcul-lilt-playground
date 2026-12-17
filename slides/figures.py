@@ -1,4 +1,5 @@
 import argparse
+from decimal import ROUND_HALF_UP, Decimal
 import sqlite3
 from pathlib import Path
 
@@ -77,8 +78,9 @@ SCORE_CURVES = {
 
 
 def curves_svg(curves: dict, y_min: float, y_max: float, y_ticks: list[float], fmt: str = "{:.3f}",
-               width: int = 480, height: int = 280, stop: float | None = None) -> str:
-    left, right, top, bottom = 62, 16, 12, 36
+               width: int = 480, height: int = 280, stop: float | None = None, x_label: str | None = None,
+               y_label: str | None = None) -> str:
+    left, right, top, bottom = 62 + (24 if y_label else 0), 16, 12, 36 + (24 if x_label else 0)
     plot_w, plot_h = width - left - right, height - top - bottom
 
     def x(epoch: float) -> float:
@@ -90,9 +92,14 @@ def curves_svg(curves: dict, y_min: float, y_max: float, y_ticks: list[float], f
     parts = [f'<rect width="{width}" height="{height}" fill="#ffffff"/>']
     for tick in y_ticks:
         parts.append(f'<line x1="{left}" x2="{width - right}" y1="{y(tick):.1f}" y2="{y(tick):.1f}" stroke="#e3e7ee"/>')
-        parts.append(f'<text x="{left - 8}" y="{y(tick) + 5:.1f}" text-anchor="end">{fmt.format(tick)}</text>')
+        parts.append(f'<text x="{left - 8}" y="{y(tick) + 5:.1f}" text-anchor="end">{fmt.format(tick).replace(".", ",")}</text>')
     for epoch in range(1, 6):
-        parts.append(f'<text x="{x(epoch):.1f}" y="{height - 12}" text-anchor="middle">{epoch}</text>')
+        parts.append(f'<text x="{x(epoch):.1f}" y="{top + plot_h + 24}" text-anchor="middle">{epoch}</text>')
+    if x_label:
+        parts.append(f'<text x="{left + plot_w / 2:.1f}" y="{height - 8}" text-anchor="middle" fill="#14213d">{x_label}</text>')
+    if y_label:
+        parts.append(f'<text transform="translate(18 {top + plot_h / 2:.1f}) rotate(-90)" text-anchor="middle" '
+                     f'fill="#14213d">{y_label}</text>')
     if stop is not None:
         parts.append(f'<line x1="{x(stop):.1f}" x2="{x(stop):.1f}" y1="{top}" y2="{top + plot_h}" stroke="#5f6b7a" '
                      'stroke-dasharray="3 3"/>')
@@ -104,6 +111,172 @@ def curves_svg(curves: dict, y_min: float, y_max: float, y_ticks: list[float], f
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
             f'font-family="Source Sans Pro, Helvetica, sans-serif" font-size="15" fill="#5f6b7a">'
             f'{"".join(parts)}</svg>\n')
+
+
+TRANSFER_DOCS = [50, 100, 200, 435]
+TRANSFER = {
+    "title": {"ft": [0.754, 0.856, 0.873, 0.898], "scratch": [0.076, 0.593, 0.771, 0.822]},
+    "author": {"ft": [0.652, 0.652, 0.652, 0.712], "scratch": [0.0, 0.152, 0.424, 0.636]},
+}
+FT, SCRATCH = "#0b5cad", "#c46d14"
+
+
+def tick_label(value: float) -> str:
+    return f"{value:.2f}".rstrip("0").replace(".", ",") if round(value * 100) % 50 else f"{value:.1f}".replace(".", ",")
+
+
+def lines_svg(xs: list, series: dict, width: int = 480, height: int = 280, x_label: str | None = None,
+              y_min: float = 0.0) -> str:
+    left, right, top, bottom = 52, 24, 22, 36 + (24 if x_label else 0)
+    plot_w, plot_h = width - left - right, height - top - bottom
+
+    def x(i: int) -> float:
+        return left + i / (len(xs) - 1) * plot_w
+
+    def y(value: float) -> float:
+        return top + (1 - value) / (1 - y_min) * plot_h
+
+    parts = [f'<rect width="{width}" height="{height}" fill="#ffffff"/>']
+    for tick in (y_min, (y_min + 1) / 2, 1):
+        parts.append(f'<line x1="{left}" x2="{width - right}" y1="{y(tick):.1f}" y2="{y(tick):.1f}" stroke="#e3e7ee"/>')
+        parts.append(f'<text x="{left - 8}" y="{y(tick) + 5:.1f}" text-anchor="end">{tick_label(tick)}</text>')
+    for i, value in enumerate(xs):
+        parts.append(f'<text x="{x(i):.1f}" y="{top + plot_h + 24}" text-anchor="middle">{value}</text>')
+    if x_label:
+        parts.append(f'<text x="{left + plot_w / 2:.1f}" y="{height - 8}" text-anchor="middle" fill="#14213d">{x_label}</text>')
+    for colour, values, below in series.values():
+        path = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(values))
+        parts.append(f'<polyline points="{path}" fill="none" stroke="{colour}" stroke-width="2.5"/>')
+        for i, v in enumerate(values):
+            label = f"{v:.2f}".replace(".", ",")
+            parts.append(f'<circle cx="{x(i):.1f}" cy="{y(v):.1f}" r="5" fill="{colour}" stroke="#ffffff" '
+                         f'stroke-width="2"/>')
+            if below is None:
+                continue
+            parts.append(f'<text x="{x(i):.1f}" y="{y(v) + (22 if below and v > 0.15 else -10):.1f}" text-anchor="middle" fill="#14213d" '
+                         f'font-size="13">{label}</text>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+            f'font-family="Source Sans Pro, Helvetica, sans-serif" font-size="15" fill="#5f6b7a">'
+            f'{"".join(parts)}</svg>\n')
+
+
+RUNS = ["fast", "fast-freeze", "fast-lr", "fast-empty", "baseline"]
+RUN_SCORES = {
+    "sonar": {"titre": [0.834, 0.833, 0.806, 0.792, 0.871], "auteur": [0.813, 0.822, 0.832, 0.777, 0.858],
+              "année": [0.647, 0.667, 0.655, 0.671, 0.725]},
+    "doab": {"titre": [0.599, 0.289, 0.602, 0.298, 0.365], "auteur": [0.889, 0.563, 0.939, 0.700, 0.527],
+             "année": [0.633, 0.516, 0.506, 0.408, 0.847]},
+}
+FIELD_COLOURS = {"titre": "#0b5cad", "auteur": "#eb6834", "année": "#1baf7a"}
+
+
+def percent(value: float) -> int:
+    return int((Decimal(str(value)) * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def bars_svg(groups: list[str], series: dict, width: int = 600, height: int = 210) -> str:
+    left, right, top, bottom = 44, 8, 34, 30
+    plot_w, plot_h = width - left - right, height - top - bottom
+    slot = plot_w / len(groups)
+    bar = (slot - 14) / len(series)
+
+    def y(value: float) -> float:
+        return top + (1 - value) * plot_h
+
+    parts = [f'<rect width="{width}" height="{height}" fill="#ffffff"/>']
+    for tick in (0, 0.5, 1):
+        parts.append(f'<line x1="{left}" x2="{width - right}" y1="{y(tick):.1f}" y2="{y(tick):.1f}" stroke="#e3e7ee"/>')
+        parts.append(f'<text x="{left - 6}" y="{y(tick) + 5:.1f}" text-anchor="end">{tick:.0%}</text>')
+    legend_x = left
+    for name, (colour, _) in series.items():
+        parts.append(f'<rect x="{legend_x}" y="6" width="12" height="12" rx="2" fill="{colour}"/>')
+        parts.append(f'<text x="{legend_x + 17}" y="17" fill="#14213d">{name}</text>')
+        legend_x += 17 + 9 * len(name) + 22
+    for g, group in enumerate(groups):
+        x0 = left + g * slot + 7
+        parts.append(f'<text x="{x0 + (slot - 14) / 2:.1f}" y="{height - 10}" text-anchor="middle" fill="#14213d">{group}</text>')
+        for s, (colour, values) in enumerate(series.values()):
+            v, x = values[g], x0 + s * bar
+            parts.append(f'<rect x="{x + 1:.1f}" y="{y(v):.1f}" width="{bar - 2:.1f}" height="{y(0) - y(v):.1f}" '
+                         f'rx="2" fill="{colour}"/>')
+            parts.append(f'<text x="{x + bar / 2:.1f}" y="{y(v) - 4:.1f}" text-anchor="middle" fill="#14213d" '
+                         f'font-size="12">{percent(v)}</text>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+            f'font-family="Source Sans Pro, Helvetica, sans-serif" font-size="14" fill="#5f6b7a">'
+            f'{"".join(parts)}</svg>\n')
+
+
+def run_charts(out: Path) -> None:
+    for source, scores in RUN_SCORES.items():
+        series = {field: (FIELD_COLOURS[field], values) for field, values in scores.items()}
+        (out / f"runs-{source}.svg").write_text(bars_svg(RUNS, series))
+
+
+def transfer_charts(out: Path) -> None:
+    for field, runs in TRANSFER.items():
+        series = {"ft": (FT, runs["ft"], False), "scratch": (SCRATCH, runs["scratch"], True)}
+        (out / f"transfer-{field}.svg").write_text(lines_svg(TRANSFER_DOCS, series, x_label="Documents DOAB d'entraînement"))
+
+
+SIZE_DOCS = ["1 000", "3 000", "6 000", "11 655"]
+SIZE_SCORES = {"titre": [0.724, 0.834, 0.852, 0.871], "auteur": [0.765, 0.813, 0.826, 0.858],
+               "année": [0.555, 0.647, 0.704, 0.725]}
+
+
+def size_chart(out: Path) -> None:
+    series = {field: (FIELD_COLOURS[field], values, None) for field, values in SIZE_SCORES.items()}
+    (out / "size-sonar.svg").write_text(lines_svg(SIZE_DOCS, series, y_min=0.5,
+                                                  x_label="Documents SONAR d'entraînement (11 655 : 3 époques)"))
+
+
+SEEDS = {"SONAR": {"titre": [0.834, 0.828, 0.820], "auteur": [0.813, 0.806, 0.802], "année": [0.647, 0.680, 0.644]},
+         "DOAB": {"titre": [0.599, 0.754, 0.635], "auteur": [0.889, 0.794, 0.857], "année": [0.633, 0.740, 0.608]}}
+
+
+def spread_svg(rows: list[tuple[str, str, list[float]]], x_min: float, x_max: float, width: int = 520,
+               row_h: int = 30) -> str:
+    left, right, top, bottom = 120, 70, 12, 46
+    height = top + row_h * len(rows) + bottom
+    plot_w = width - left - right
+
+    def x(value: float) -> float:
+        return left + (value - x_min) / (x_max - x_min) * plot_w
+
+    parts = [f'<rect width="{width}" height="{height}" fill="#ffffff"/>']
+    for tick in (x_min, (x_min + x_max) / 2, x_max):
+        parts.append(f'<line x1="{x(tick):.1f}" x2="{x(tick):.1f}" y1="{top}" y2="{top + row_h * len(rows)}" stroke="#e3e7ee"/>')
+        parts.append(f'<text x="{x(tick):.1f}" y="{top + row_h * len(rows) + 18}" text-anchor="middle">{percent(tick)}%</text>')
+    parts.append(f'<text x="{left + plot_w / 2:.1f}" y="{height - 6}" text-anchor="middle" fill="#14213d">'
+                 f'% de documents justes, une seed par point</text>')
+    for r, (label, colour, values) in enumerate(rows):
+        cy = top + row_h * r + row_h / 2
+        lo, hi = min(values), max(values)
+        parts.append(f'<text x="{left - 10}" y="{cy + 5:.1f}" text-anchor="end" fill="#14213d">{label}</text>')
+        parts.append(f'<line x1="{x(lo):.1f}" x2="{x(hi):.1f}" y1="{cy:.1f}" y2="{cy:.1f}" stroke="#c9d2dd" '
+                     f'stroke-width="8" stroke-linecap="round"/>')
+        parts.extend(f'<circle cx="{x(v):.1f}" cy="{cy:.1f}" r="6" fill="{colour}" stroke="#ffffff" stroke-width="2"/>'
+                     for v in values)
+        gap = f"{(hi - lo) * 100:.1f}".replace(".", ",")
+        parts.append(f'<text x="{width - right + 10}" y="{cy + 5:.1f}" fill="#14213d">{gap} pts</text>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+            f'font-family="Source Sans Pro, Helvetica, sans-serif" font-size="15" fill="#5f6b7a">'
+            f'{"".join(parts)}</svg>\n')
+
+
+def seed_chart(out: Path) -> None:
+    rows = [(f"{source} {field}", FIELD_COLOURS[field], values)
+            for source, fields in SEEDS.items() for field, values in fields.items()]
+    (out / "seeds.svg").write_text(spread_svg(rows, 0.5, 1.0))
+
+
+EPOCH_AXIS = "Époque (passage sur les données)"
+
+
+def epoch_charts(out: Path) -> None:
+    (out / "loss.svg").write_text(curves_svg(LOSS_CURVES, 0.0, 0.04, [0, 0.01, 0.02, 0.03, 0.04], stop=3,
+                                             x_label=EPOCH_AXIS, y_label="Perte (erreur moyenne)"))
+    (out / "scores.svg").write_text(curves_svg(SCORE_CURVES, 0.70, 0.85, [0.70, 0.75, 0.80, 0.85], "{:.2f}", stop=3,
+                                               x_label=EPOCH_AXIS, y_label="Score en validation"))
 
 
 def main() -> None:
@@ -119,8 +292,11 @@ def main() -> None:
         (out / f"heatmap-{field}.svg").write_text(heatmap_svg(counts))
         print(f"{field}: {sum(counts.values()):,} documents")
     print(first_page_table(first_page_counts(conn, args.source)))
-    (out / "loss.svg").write_text(curves_svg(LOSS_CURVES, 0.0, 0.04, [0, 0.01, 0.02, 0.03, 0.04], stop=3))
-    (out / "scores.svg").write_text(curves_svg(SCORE_CURVES, 0.70, 0.85, [0.70, 0.75, 0.80, 0.85], "{:.2f}", stop=3))
+    transfer_charts(out)
+    size_chart(out)
+    seed_chart(out)
+    epoch_charts(out)
+    run_charts(out)
 
 
 if __name__ == "__main__":
