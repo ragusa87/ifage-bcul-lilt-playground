@@ -321,8 +321,8 @@ let options = {sources: {}, splits: []};
 let docs = [];
 let activeId = null;
 
-function fill(select, values, keep) {
-  select.replaceChildren(...values.map(v => el("option", {value: v, textContent: v})));
+function fill(select, values, keep, names = {}) {
+  select.replaceChildren(...values.map(v => el("option", {value: v, textContent: names[v] || v})));
   if (values.includes(keep)) select.value = keep;
 }
 
@@ -355,6 +355,12 @@ function docButton(doc) {
   button.addEventListener("click", () => trySample(doc));
   return button;
 }
+
+const SPLIT_NAMES = {
+  train: "Train : Données d'entraînement",
+  val: "Val : Validation automatisée du modèle",
+  test: "Test : Nouvelles données de vérification",
+};
 
 const SPLIT_ABOUT = {
   train: "Train: the documents the model learned from. Expect near-perfect answers; they say nothing about new documents.",
@@ -401,7 +407,7 @@ fetch("samples").then(r => r.json()).then(data => {
   const names = Object.keys(data.sources);
   if (!names.length) return;
   fill(sSource, names, names[0]);
-  fill(sSplit, data.splits, "val");
+  fill(sSplit, data.splits, "val", SPLIT_NAMES);
   $("samples").hidden = false;
   onSource();
 }).catch(() => {});
