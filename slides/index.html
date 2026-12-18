@@ -94,6 +94,9 @@
   .reveal .tags { display: flex; justify-content: center; gap: 0.35em; margin: 0 0 0.5em; font-size: 0.55em; }
   .reveal .tags span { display: flex; flex-direction: column; align-items: center; padding: 0.2em 0.5em; border-radius: 6px; background: #f6f8fb; border-bottom: 4px solid #d7dde5; }
   .reveal .tags b { font-size: 1.15em; color: #14213d; }
+  .reveal .tags span { width: 5.4em; box-sizing: border-box; }
+  .reveal .tags span.lbl.gap { width: 1.5em; justify-content: center; align-items: center; }
+  .reveal .tags span.lbl { width: 4.5em; justify-content: center; align-items: flex-end; background: none; border: none; color: var(--muted); font-weight: 600; }
   .reveal .tags code { font-size: 0.8em; color: var(--muted); }
   .reveal .tags .t { border-color: #0b5cad; } .reveal .tags .d { border-color: #1baf7a; } .reveal .tags .a { border-color: #eb6834; }
   .reveal .box p.calc { font-size: 0.62em; margin: 0.15em 0; }
@@ -667,32 +670,52 @@ trainer.save_model(out / "model")</code></pre>
   <p class="kicker">5 · L'entraînement · classer 1/3</p>
   <h2>Le F1 : quelle epoch garder ?</h2>
   <div class="tags">
+    <span class="lbl">Attendu</span>
+    <span class="t"><b>Rapport</b><code>B-TITRE</code></span>
+    <span class="t"><b>annuel</b><code>I-TITRE</code></span>
+    <span class="t"><b>2019</b><code>I-TITRE</code></span>
+    <span class="t"><b>de</b><code>I-TITRE</code></span>
+    <span class="t"><b>la</b><code>I-TITRE</code></span>
+    <span class="t"><b>ville</b><code>I-TITRE</code></span>
+    <span class="lbl gap">…</span>
+    <span class="a"><b>Marie</b><code>B-AUTEUR</code></span>
+    <span class="a"><b>Martin</b><code>I-AUTEUR</code></span>
+    <span class="d"><b>2020</b><code>B-DATE</code></span>
+  </div>
+  <div class="tags">
+    <span class="lbl">Prédit</span>
     <span class="t"><b>Rapport</b><code>B-TITRE</code></span>
     <span class="t"><b>annuel</b><code>I-TITRE</code></span>
     <span class="d"><b>2019</b><code>B-DATE</code></span>
     <span><b>de</b><code>O</code></span>
     <span><b>la</b><code>O</code></span>
     <span><b>ville</b><code>O</code></span>
+    <span class="lbl gap">…</span>
+    <span class="a"><b>Marie</b><code>B-AUTEUR</code></span>
+    <span class="a"><b>Martin</b><code>I-AUTEUR</code></span>
+    <span class="d"><b>2020</b><code>B-DATE</code></span>
   </div>
   <div class="cols3">
     <div class="box">
       <h3>Un span juste ?</h3>
-      <p class="calc">Attendu : TITRE « Rapport annuel »</p>
       <table>
         <tbody>
-          <tr><td>TITRE « Rapport annuel »</td><td class="keep">juste</td></tr>
-          <tr><td>TITRE « Rapport »</td><td class="drop">faux : bornes</td></tr>
-          <tr><td>AUTEUR « Rapport annuel »</td><td class="drop">faux : type</td></tr>
+          <tr><td>TITRE « Rapport annuel »</td><td class="drop">faux : trop court</td></tr>
+          <tr><td>DATE « 2019 »</td><td class="drop">faux : type</td></tr>
+          <tr><td>« de la ville »</td><td class="drop">oublié</td></tr>
+          <tr><td>AUTEUR « Marie Martin »</td><td class="keep">juste</td></tr>
+          <tr><td>DATE « 2020 »</td><td class="keep">juste</td></tr>
         </tbody>
       </table>
+      <p class="calc">Titre : 2 mots justes sur 6, mais <b>span faux</b> ; type et bornes doivent être exacts</p>
     </div>
     <div class="box">
       <h3>Précision, rappel, F1</h3>
-      <p class="calc">10 spans attendus, 8 prédits, 6 justes</p>
-      <p class="calc"><b>Précision</b> = 6 / 8 = 0,75 <span class="muted">(n'invente pas)</span></p>
-      <p class="calc"><b>Rappel</b> = 6 / 10 = 0,60 <span class="muted">(n'oublie pas)</span></p>
-      <p class="calc"><b>F1</b> = 2 × P × R / (P + R) ≈ <b>0,67</b></p>
-      <p class="calc muted">Valeurs illustratives</p>
+      <p class="calc">3 spans attendus (titre, auteur, date), 4 prédits, 2 justes</p>
+      <p class="calc"><b>Précision</b> = 2 / 4 = 0,50 <span class="muted">(n'invente pas)</span></p>
+      <p class="calc"><b>Rappel</b> = 2 / 3 ≈ 0,67 <span class="muted">(n'oublie pas)</span></p>
+      <p class="calc"><b>F1</b> = 2 × P × R / (P + R) ≈ <b>0,57</b></p>
+      <p class="calc muted">Exemple inventé</p>
     </div>
     <div class="box">
       <h3>Pourquoi pas la perte ?</h3>
