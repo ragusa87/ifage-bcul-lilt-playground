@@ -109,6 +109,9 @@
   .reveal .repo { display: flex; align-items: center; justify-content: center; gap: 1em; margin-top: 0.6em; font-size: 0.7em; }
   .reveal .repo img { width: 150px; height: 150px; margin: 0; border: none; box-shadow: none; }
   #qu-est-ce-que-lilt pre.mermaid svg { max-height: 300px; }
+  .reveal .demo-meta { display: flex; justify-content: center; gap: 0.4em 1.4em; flex-wrap: wrap; margin: -0.3em 0 0.5em; font-size: 0.62em; color: #14213d; }
+  .reveal .demo-meta b { color: var(--accent); }
+  .reveal ol.timeline .base { font-size: 0.95em; color: #14213d; }
   .reveal .box p.calc { font-size: 0.62em; margin: 0.15em 0; }
   .reveal .box table { font-size: 0.5em; margin: 0.2em 0 0; }
   .reveal .box table td, .reveal .box table th { padding: 0.15em 0.5em; border-color: #d7dde5; }
@@ -736,6 +739,7 @@ E --> W
     <li>
       <span class="when">15 déc. · 10&nbsp;h&nbsp;25</span>
       <b><code>stage1</code></b>
+      <span class="base">Part de : LiLT pré-entraîné</span>
       <span class="gauge" title="10&nbsp;h&nbsp;25"><i style="width:100.0%"></i></span>
       <span class="why">Premier essai complet, réglages par défaut</span>
       <span class="what">11&nbsp;655 documents SONAR, 5 passages sur les données (epochs)</span>
@@ -744,6 +748,7 @@ E --> W
     <li>
       <span class="when">16 déc. · 2&nbsp;h</span>
       <b><code>baseline</code></b>
+      <span class="base">Part de : LiLT pré-entraîné</span>
       <span class="gauge" title="2&nbsp;h"><i style="width:19.2%"></i></span>
       <span class="why">Nettoyer les étiquettes, s'arrêter plus tôt</span>
       <span class="what">Seule la 1<sup>re</sup> occurrence étiquetée, 3 passages, 1 fenêtre vide sur 5 gardée</span>
@@ -752,6 +757,7 @@ E --> W
     <li>
       <span class="when">16 déc. · ~20&nbsp;min chacun</span>
       <b><code>fast</code> × 4</b>
+      <span class="base">Part de : LiLT pré-entraîné</span>
       <span class="gauge" title="~20&nbsp;min chacun"><i style="width:3.2%"></i></span>
       <span class="why">Tester un réglage à la fois, vite</span>
       <span class="what">3&nbsp;000 documents, 1 passage, un seul réglage changé</span>
@@ -760,6 +766,7 @@ E --> W
     <li>
       <span class="when">16 déc. · 7&nbsp;min</span>
       <b><code>doab-ft</code> / <code>doab-scratch</code></b>
+      <span class="base">Part de : <code>baseline</code> / LiLT pré-entraîné</span>
       <span class="gauge" title="7&nbsp;min"><i style="width:1.2%"></i></span>
       <span class="why">Le modèle SONAR peut-il apprendre une autre source ?</span>
       <span class="what">435 livres DOAB, en partant du modèle SONAR ou de LiLT brut</span>
@@ -768,6 +775,7 @@ E --> W
     <li>
       <span class="when">16 déc. · 10 runs</span>
       <b>Suivis</b>
+      <span class="base">Part de : DOAB : <code>baseline</code> ou LiLT ; SONAR : LiLT</span>
       <span class="gauge" title="7 à 22&nbsp;min chacun"><i style="width:3.5%"></i></span>
       <span class="why">Combien de documents faut-il ? Quelle part de hasard ?</span>
       <span class="what">50 à 200 livres DOAB, 3 tirages aléatoires (seeds), 1&nbsp;000 à 6&nbsp;000 documents SONAR</span>
@@ -778,7 +786,7 @@ E --> W
     <li><b>Problème</b> (<code>stage1</code>) : 10&nbsp;h par entraînement, trop lent pour itérer</li>
     <li><b>Solution</b> : 1<sup>re</sup> occurrence des étiquettes + moins de fenêtres vides + moins d'epochs (3 au lieu de 5) → 2&nbsp;h par entraînement</li>
   </ul>
-  <p class="small muted">Jauge : durée d'entraînement, pleine à 10&nbsp;h&nbsp;25 · score : % de documents de test justes · 1 point = 1&nbsp;% · détail sur les slides suivantes</p>
+  <p class="small muted">LiLT pré-entraîné : <code>nielsr/lilt-xlm-roberta-base</code>, sans tête · Jauge : durée d'entraînement, pleine à 10&nbsp;h&nbsp;25 · score : % de documents de test justes · 1 point = 1&nbsp;% · détail sur les slides suivantes</p>
   <aside class="notes">Chaque étape répond à ce que la précédente a montré. stage1 : réglages standard de fine-tuning, mais 10 h et la perte val qui monte. baseline : on corrige la cause (les copies d'étiquettes) et on raccourcit. fast : runs courts pour comparer des réglages un par un. Stage 2 : transfer learning vers une nouvelle source, contre un témoin entraîné depuis LiLT brut. Suivis : courbe du nombre de documents nécessaires, bruit dû à la seed, effet de la taille du train. stage1 est mesuré sur s2 test, les autres sur s3 test : pas exactement les mêmes documents. Les scores sont l'exactitude par document : 0,871 en titre veut dire que 87,1 % des documents de test ont le bon titre ; passer de 0,871 à 0,859 fait perdre 1,2 point, soit 12 titres justes de moins sur 1 000. Répétitions : stage1 étiquetait chaque occurrence du titre, de l'auteur et de l'année, y compris dans les en-têtes et la bibliographie. Entraînements sur un GPU L4.</aside>
 </section>
 
@@ -1062,6 +1070,7 @@ E --> W
 <section id="demo-le-modele-sur-deux-livres">
   <p class="kicker">8 · Le code et la suite</p>
   <h2>Démo : le modèle sur deux livres jamais vus</h2>
+  <p class="demo-meta"><span><b>Modèle</b> <code>doab-ft</code> (SONAR + 435 livres DOAB)</span><span><b>Source</b> DOAB, test <code>d3</code> : 118 livres jamais vus</span><span><b>Scores test</b> titre 90&nbsp;% · auteur 71&nbsp;% · année 84&nbsp;%</span></p>
   <div class="demo">
     <div class="good">
       <h3>Tout juste, confiance 99,5 à 100&nbsp;%</h3>
@@ -1076,7 +1085,7 @@ E --> W
   </div>
   <ul class="small">
     <li>Même éditeur, même mise en page : l'erreur se voit dans la confiance, plus basse que celle des autres champs</li>
-    <li>Modèle <code>doab-ft</code>, livres du test DOAB <code>d3</code> · ~10&nbsp;s par livre sur CPU · vidéo accélérée 3×</li>
+    <li>~10&nbsp;s par livre sur CPU · vidéo accélérée 3×</li>
   </ul>
   <aside class="notes">Page « Try the model » du portail (just serve), PDF envoyés tels quels, sans OCR. Livre 1 (doab97043) : titre 100,0 %, deux éditeurs 99,8 et 99,5 %, date 2022 à 99,9 %, 8 fenêtres, 9,4 s. Livre 2 (doab97273) : titre « Intelligence » à 72,2 % au lieu de « Artificial Intelligence Annual Volume 2022 », éditeurs et date justes à 98,7-99,8 %, 9,2 s. Choisis parmi les 118 livres de d3 test : 21 sont entièrement justes, celui-ci a une seule erreur. Le seuil de revue reste à calibrer ; ici une confiance sous ~90 % aurait envoyé le titre en revue.</aside>
 </section>
@@ -1084,6 +1093,7 @@ E --> W
 <section id="demo-quand-le-modele-ajoute-des">
   <p class="kicker">8 · Le code et la suite</p>
   <h2>Démo : quand le modèle ajoute des auteurs</h2>
+  <p class="demo-meta"><span><b>Modèle</b> <code>doab-ft</code> (SONAR + 435 livres DOAB)</span><span><b>Source</b> DOAB, test <code>d3</code> : 118 livres jamais vus</span><span><b>Scores test</b> titre 90&nbsp;% · auteur 71&nbsp;% · année 84&nbsp;%</span></p>
   <div class="demo">
     <div class="warn">
       <h3>Fin du titre lue comme auteur (« Franca »), confiance 65&nbsp;%</h3>
@@ -1106,6 +1116,7 @@ E --> W
 <section id="demo-le-transfer-learning-sur-un">
   <p class="kicker">8 · Le code et la suite</p>
   <h2>Démo : le transfer learning sur un même livre</h2>
+  <p class="demo-meta"><span><b>Source</b> DOAB, test <code>d3</code> : 118 livres jamais vus</span><span><b>Scores test</b> titre · auteur · année : <code>baseline</code> 39 · 68 · 82&nbsp;% → <code>doab-ft</code> 90 · 71 · 84&nbsp;%</span></p>
   <div class="demo">
     <div class="miss">
       <h3><code>baseline</code>, SONAR seul : titre et auteurs introuvables</h3>
@@ -1119,7 +1130,6 @@ E --> W
   <p class="credit-one">« Information Extraction and Object Tracking in Digital Video », A. J. Ribeiro Neves et F. J. Gallegos-Funes (dir.), IntechOpen, 2022, licence CC BY</p>
   <ul class="small">
     <li>Même livre, même code : seuls les poids changent. <code>doab-ft</code> part de <code>baseline</code> et apprend la mise en page des éditeurs DOAB</li>
-    <li>Sur les 118 livres du test DOAB : titre juste 39&nbsp;% → 90&nbsp;%</li>
   </ul>
   <aside class="notes">Livre du test DOAB d3, jamais vu par aucun des deux modèles. baseline (SONAR seul, 3 epochs) : titre et auteurs non trouvés, seule la date 2022 sort, à 83,6 %, page 4. doab-ft (baseline fine-tuné 5 epochs sur 435 livres DOAB, pas d'apprentissage 2e-5, 7 min sur le L4) : titre 100,0 %, deux éditeurs 99,8 et 99,5 %, date 99,9 %. Sur d3 test, titre / auteur / année : baseline 0,390 / 0,682 / 0,822, doab-ft 0,898 / 0,712 / 0,839. Les couvertures IntechOpen, titre centré sur fond rouge, ne ressemblent à rien dans SONAR.</aside>
 </section>
