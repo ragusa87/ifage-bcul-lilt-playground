@@ -280,38 +280,11 @@ flowchart LR
     <span><b>RoBERTa</b> BERT entraîné plus longtemps et mieux</span>
     <span><b>XLM-R</b> RoBERTa sur ~100 langues</span>
   </div>
-  <p class="small muted">Ensuite : comment fonctionne LiLT, en 5 étapes</p>
+  <p class="small muted">Ensuite : comment fonctionne LiLT, en 3 étapes</p>
 </section>
 <section id="qu-est-ce-que-lilt">
-  <p class="kicker">2 · Comment fonctionne LiLT · 1/4</p>
+  <p class="kicker">2 · Comment fonctionne LiLT · 1/3</p>
   <h2>Qu'est-ce que LiLT + XLM-RoBERTa ?</h2>
-  <pre class="mermaid">
-flowchart LR
-subgraph IN["Entrée : une page"]
-  T["Les mots<br/>Rapport · annuel · 2019"]
-  B["Leur position<br/>une boîte par mot"]
-end
-M["<div class='floor'><b>XLM-RoBERTa</b><br/>lit les mots</div><div class='floor'><b>LiLT</b><br/>lit les boîtes</div>"]
-subgraph OUT["Sortie"]
-  V["Un vecteur par mot<br/>ce qu'il est, à cet endroit"]
-end
-T --> M
-B --> M
-M --> V
-classDef black fill:#14213d,stroke:#14213d,color:#ffffff
-class M black
-  </pre>
-  <ul class="small">
-    <li><b>XLM-RoBERTa</b> : la partie texte. Meta (Facebook AI), 2019 ; texte du web en ~100 langues, dont le français</li>
-    <li><b>LiLT</b> (<b>L</b>anguage-<b>i</b>ndependent <b>L</b>ayout <b>T</b>ransformer, 2022) : la partie mise en page. ~11 millions de pages scannées ; apprend des indices visuels (grande ligne centrée en haut, blocs)</li>
-    <li>Ensemble, un <b>encodeur</b> de type BERT, pas un LLM conversationnel : il lit, il n'écrit pas</li>
-    <li><b>Transfer learning</b> : nous partons de ces poids pré-entraînés et ajoutons la tête qui décide titre, auteur ou date</li>
-  </ul>
-  <aside class="notes">BERT : Google 2018. Encodeur seul : lit tout le texte d'un coup, dans les deux sens ; chaque mot voit ce qui précède et ce qui suit. Ne génère pas de texte, contrairement à GPT ou Claude, qui écrivent un token après l'autre. Pré-entraîné en devinant ~15 % de mots masqués, donc sans étiquettes, sur d'énormes volumes de texte brut. LiLT ajoute une seconde branche qui lit les boîtes. XLM-RoBERTa apprend la langue en devinant des mots masqués (CommonCrawl). Les auteurs de LiLT ont pré-entraîné la partie mise en page avec une partie texte anglaise, puis l'ont branchée sur XLM-RoBERTa sans réentraînement : c'est le sens de « language-independent ». Le point de départ est le modèle public nielsr/lilt-xlm-roberta-base. IIT-CDIP : documents scannés de procès du tabac, 11 millions de pages. La mise en page est apprise séparément de la langue : elle se transfère au français.</aside>
-</section>
-<section id="sa-sortie-initiale-un-vecteur-par">
-  <p class="kicker">2 · Comment fonctionne LiLT · 2/4</p>
-  <h2>Sa sortie initiale : un vecteur par token</h2>
   <pre class="mermaid">
 flowchart LR
 subgraph IN["Entrée : le mot et sa boîte"]
@@ -319,7 +292,7 @@ subgraph IN["Entrée : le mot et sa boîte"]
   B["<b>de</b><br/><code>[535, 120, 575, 165]</code>"]
   C["<b>Lausanne</b><br/><code>[590, 120, 830, 165]</code>"]
 end
-NN["<b>Réseau de neurones</b><br/>LiLT + XLM-RoBERTa<br/>12 couches · 284&nbsp;M paramètres<br/><i>boîte noire</i>"]
+NN["<div class='floor'><b>XLM-RoBERTa</b><br/>lit les mots</div><div class='floor'><b>LiLT</b><br/>lit les boîtes</div><i>12 couches · 284&nbsp;M paramètres</i>"]
 subgraph OUT["Sortie : 768 nombres par token"]
   VA["<code>[ 0.41, −0.07, …, 0.66 ]</code>"]
   VB["<code>[ −0.23, 0.18, …, −0.05 ]</code>"]
@@ -334,17 +307,18 @@ NN --> VC
 classDef black fill:#14213d,stroke:#14213d,color:#ffffff
 class NN black
   </pre>
-  <div class="legend family">
-    <span><b>Le mot</b> une ville, un nom propre</span>
-    <span><b>Le contexte</b> « Histoire de » ≠ « Université de »</span>
-    <span><b>La position</b> grande ligne en haut de la page 1</span>
-  </div>
-  <p class="small"><b>768 nombres</b> : la partie mise en page (192) guide le texte à chaque couche, seule la partie texte sort</p>
-  <p class="small muted">Pas encore de titre ni d'auteur. Valeurs illustratives</p>
-  <aside class="notes">Le vecteur, ce sont des coordonnées dans un espace à 768 dimensions : les tokens qui jouent un rôle semblable sont proches. Le modèle d'origine s'arrête là : il ne sait pas ce qu'est un titre. La partie mise en page a 192 nombres par token ; à chaque couche, ses scores d'attention s'ajoutent à ceux du texte, puis elle est laissée de côté en sortie (LiltModel de transformers renvoie la partie texte, la tête lit donc 768 nombres).</aside>
+  <ul class="small">
+    <li><b>XLM-RoBERTa</b> : la partie texte. Meta (Facebook AI), 2019 ; texte du web en ~100 langues, dont le français</li>
+    <li><b>LiLT</b> (<b>L</b>anguage-<b>i</b>ndependent <b>L</b>ayout <b>T</b>ransformer, 2022) : la partie mise en page, apprise sur ~11 millions de pages scannées</li>
+    <li>Ensemble, un <b>encodeur</b> de type BERT, pas un LLM conversationnel : il lit, il n'écrit pas</li>
+    <li>Chaque vecteur résume le mot, son contexte (« Histoire de » ≠ « Université de ») et sa position ; pas encore de titre ni d'auteur</li>
+    <li><b>Transfer learning</b> : nous partons de ces poids pré-entraînés et ajoutons la tête qui décide titre, auteur ou date</li>
+  </ul>
+  <p class="small muted">Valeurs illustratives</p>
+  <aside class="notes">BERT : Google 2018. Encodeur seul : lit tout le texte d'un coup, dans les deux sens ; chaque mot voit ce qui précède et ce qui suit. Ne génère pas de texte, contrairement à GPT ou Claude, qui écrivent un token après l'autre. Pré-entraîné en devinant ~15 % de mots masqués, donc sans étiquettes, sur d'énormes volumes de texte brut. LiLT ajoute une seconde branche qui lit les boîtes. XLM-RoBERTa apprend la langue en devinant des mots masqués (CommonCrawl). Les auteurs de LiLT ont pré-entraîné la partie mise en page avec une partie texte anglaise, puis l'ont branchée sur XLM-RoBERTa sans réentraînement : c'est le sens de « language-independent ». Le point de départ est le modèle public nielsr/lilt-xlm-roberta-base. IIT-CDIP : documents scannés de procès du tabac, 11 millions de pages. La mise en page est apprise séparément de la langue : elle se transfère au français. Le vecteur, ce sont des coordonnées dans un espace à 768 dimensions : les tokens qui jouent un rôle semblable sont proches. Le modèle d'origine s'arrête là : il ne sait pas ce qu'est un titre. La partie mise en page a 192 nombres par token ; à chaque couche, ses scores d'attention s'ajoutent à ceux du texte, puis elle est laissée de côté en sortie (LiltModel de transformers renvoie la partie texte, la tête lit donc 768 nombres).</aside>
 </section>
 <section id="ce-que-nous-ajoutons">
-  <p class="kicker">2 · Comment fonctionne LiLT · 3/4</p>
+  <p class="kicker">2 · Comment fonctionne LiLT · 2/3</p>
   <h2>Ce que nous ajoutons</h2>
   <pre class="mermaid">
 flowchart LR
@@ -369,7 +343,7 @@ class H,T,J new
   <aside class="notes">Les 7 étiquettes : O, B-TITRE, I-TITRE, B-AUTEUR, I-AUTEUR, B-DATE, I-DATE. Un mot coupé en plusieurs sous-tokens porte son étiquette sur le premier seulement. Limite : à l'export, un B- n'est posé qu'après un mot d'un autre champ ; deux auteurs collés sans mot entre eux reçoivent B- puis I- et sortent fusionnés. Paramètres : 192,0 M d'embeddings de mots (vocabulaire de 250 002 tokens), 85,5 M pour les couches texte et leurs autres embeddings, 6,1 M pour la mise en page, 5 383 pour la tête ; 283,6 M en tout. Entraîner la tête seule ne suffit pas : l'encodeur doit s'adapter à la tâche.</aside>
 </section>
 <section id="la-tete-de-classification">
-  <p class="kicker">2 · Comment fonctionne LiLT · 4/4</p>
+  <p class="kicker">2 · Comment fonctionne LiLT · 3/3</p>
   <h2>La tête de classification</h2>
   <pre class="mermaid">
 flowchart LR
