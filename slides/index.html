@@ -303,7 +303,7 @@ class NN black
   <h2>Ce que nous ajoutons</h2>
   <pre class="mermaid">
 flowchart LR
-I["Entrée<br/>tokens + boîtes 0-1000<br/>pages 1-5 + 3 dernières"] --> M["LiLT + XLM-RoBERTa<br/>fine-tuné sur SONAR<br/>283,6&nbsp;M paramètres"]
+I["Entrée<br/>tokens + boîtes 0-1000<br/>pages 1-5 + 3 dernières"] --> M["LiLT + XLM-RoBERTa<br/>fine-tuné sur SONAR"]
 M --> H["Tête de classification<br/>768 → 7"]
 H --> T["<b>7 probabilités par token</b><br/><code>Rapport → B-TITRE 0.97</code><br/><code>annuel&nbsp; → I-TITRE 0.95</code><br/><code>2019&nbsp;&nbsp;&nbsp; → B-DATE&nbsp; 0.91</code>"]
 T --> J["Assemblage<br/>JSON titre, date, auteurs<br/>+ confiance par champ"]
