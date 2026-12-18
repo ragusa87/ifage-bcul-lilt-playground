@@ -104,6 +104,7 @@
   .reveal .box table td, .reveal .box table th { padding: 0.15em 0.5em; border-color: #d7dde5; }
   .reveal td.keep { color: var(--good); font-weight: 700; }
   .reveal td.drop { color: var(--bad); }
+  .reveal .subtitle { font-size: 0.6em; color: var(--muted); margin: -0.9em 0 0.6em; }
   .reveal .punch { font-size: 0.68em; text-align: center; margin: 0.5em 0 0; color: #14213d; }
   .reveal .issues { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5em; text-align: left; }
   .reveal .issues .box { padding: 0.4em 0.6em; }
@@ -669,6 +670,7 @@ trainer.save_model(out / "model")</code></pre>
 <section id="le-f1-quelle-epoque-garder">
   <p class="kicker">5 · L'entraînement · classer 1/3</p>
   <h2>Comment classifier la performance du modèle ?</h2>
+  <p class="subtitle">Par défaut, le <code>Trainer</code> ne mesure que la perte et garde l'epoch où elle est la plus basse ; nous avons ajouté notre propre métrique : le F1 par span</p>
   <div class="tags">
     <span class="lbl">Attendu</span>
     <span class="t"><b>Rapport</b><code>B-TITRE</code></span>
@@ -716,7 +718,6 @@ trainer.save_model(out / "model")</code></pre>
       <p class="calc"><b>Rappel</b> = 2 / 3 ≈ 0,67 <span class="muted">(n'oublie pas)</span></p>
       <p class="calc"><b>F1</b> = 2 × P × R / (P + R) ≈ <b>0,57</b></p>
       <p class="calc muted">Exemple inventé</p>
-      <p class="calc">Par défaut, le <code>Trainer</code> ne calcule que la perte, mot par mot, et garde l'epoch où elle est la plus basse : il a fallu notre propre métrique, ce F1 par span</p>
     </div>
     <div class="box">
       <h3>Pourquoi pas la perte ?</h3>
