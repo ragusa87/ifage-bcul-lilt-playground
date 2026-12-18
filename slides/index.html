@@ -626,47 +626,6 @@ E --> W
   <aside class="notes">Mesuré sur SONAR, couche lue par le modèle (OCR si présente). Les chiffres par champ hors 5 + 3 viennent d'une nouvelle requête du 15 décembre, après l'ajout des dates à deux chiffres (écart ≤ 0,3 point avec le journal).</aside>
 </section>
 
-<section id="appel-du-trainer-hugging-face">
-  <p class="kicker">5 · L'entraînement</p>
-  <h2>Appel du <code>Trainer</code> Hugging Face</h2>
-  <div class="cols code">
-    <div>
-      <pre class="code"><code>args = TrainingArguments(
-    num_train_epochs=<span class="k">3</span>, learning_rate=<span class="k">5e-5</span>,
-    per_device_train_batch_size=<span class="k">8</span>,
-    lr_scheduler_type="linear", warmup_ratio=<span class="k">0.1</span>,
-    weight_decay=0.01, seed=42, bf16=True,
-    eval_strategy="epoch", save_strategy="epoch",
-    <span class="k">load_best_model_at_end=True</span>,
-    <span class="k">metric_for_best_model="f1"</span>, save_total_limit=2,
-    report_to=["tensorboard"])
-
-trainer = Trainer(
-    model=LiltTagger(...),          <span class="c"># LiLT + tête 768 → 7</span>
-    args=args,
-    train_dataset=split.train,      <span class="c"># fenêtres de 512 tokens</span>
-    eval_dataset=split.val,
-    data_collator=collate,          <span class="c"># padding du lot</span>
-    compute_metrics=token_metrics)  <span class="c"># F1 par span sur val</span>
-trainer.train()
-trainer.save_model(out / "model")</code></pre>
-      <p class="small muted" style="font-size: 0.45em">Simplifié de <code>training/train.py</code> ; valeurs de <code>configs/baseline.toml</code></p>
-    </div>
-    <div>
-      <h3>Ce que fait chaque réglage</h3>
-      <ul class="explain">
-        <li><b>Transfer learning</b> : on part des poids pré-entraînés de LiLT ; seule la tête est neuve</li>
-        <li><b>Warm-up</b> : le taux d'apprentissage monte de 0 sur les 10&nbsp;% premiers pas, pour ne pas abîmer l'encodeur tant que la tête est aléatoire, puis décroît linéairement</li>
-        <li><b>Une évaluation par epoch</b> sur val, sauvegarde du checkpoint</li>
-        <li><b>À la fin</b>, le <code>Trainer</code> recharge le checkpoint au meilleur F1, pas la dernière epoch : protection contre le surapprentissage</li>
-        <li><b>Seed fixe</b> : un run se répète à l'identique</li>
-        <li><b>TensorBoard</b> : courbes de perte et de F1 par epoch</li>
-      </ul>
-    </div>
-  </div>
-  <aside class="notes">Chaque réglage est un champ de core.Config, lu dans un fichier TOML et modifiable en ligne de commande ; run.json garde la configuration complète de chaque run. La perte est l'entropie croisée sur les 7 étiquettes, calculée seulement sur le premier sous-token de chaque mot (les autres valent -100 et sont ignorés). bf16 seulement si le GPU le supporte (L4). Un arrêt anticipé (EarlyStoppingCallback) existe mais reste désactivé : en stage 1 le F1 montait jusqu'à l'epoch 5, il n'aurait rien arrêté. Une phase « tête seule » (freeze_epochs) demande un second Trainer, car Hugging Face construit l'optimiseur à partir des paramètres qui demandent un gradient ; essayée dans fast-freeze, pas retenue.</aside>
-</section>
-
 <section id="le-f1-quelle-epoque-garder">
   <p class="kicker">5 · L'entraînement · mesurer 1/3</p>
   <h2>Comment mesurer la performance du modèle ?</h2>
