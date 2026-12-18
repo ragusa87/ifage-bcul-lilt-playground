@@ -99,6 +99,16 @@
   .reveal .tags span.lbl { width: 4.5em; justify-content: center; align-items: flex-end; background: none; border: none; color: var(--muted); font-weight: 600; }
   .reveal .tags code { font-size: 0.8em; color: var(--muted); }
   .reveal .tags .t { border-color: #0b5cad; } .reveal .tags .d { border-color: #1baf7a; } .reveal .tags .a { border-color: #eb6834; }
+  .reveal .box.labels { padding: 0.2em 0.6em; margin: 0 0 0.4em; }
+  .reveal .box.labels table { font-size: 0.5em; margin: 0 auto; }
+  #le-f1-quelle-epoque-garder .box ul { font-size: 0.66em; }
+  #le-f1-quelle-epoque-garder .tags { margin-bottom: 0.3em; }
+  #le-f1-quelle-epoque-garder h2 { margin-bottom: 0.4em; }
+  #le-f1-quelle-epoque-garder .box p.calc { font-size: 0.56em; }
+  #le-f1-quelle-epoque-garder .box h3 { margin-bottom: 0.2em; }
+  .reveal .repo { display: flex; align-items: center; justify-content: center; gap: 1em; margin-top: 0.6em; font-size: 0.7em; }
+  .reveal .repo img { width: 150px; height: 150px; margin: 0; border: none; box-shadow: none; }
+  #qu-est-ce-que-lilt pre.mermaid svg { max-height: 300px; }
   .reveal .box p.calc { font-size: 0.62em; margin: 0.15em 0; }
   .reveal .box table { font-size: 0.5em; margin: 0.2em 0 0; }
   .reveal .box table td, .reveal .box table th { padding: 0.15em 0.5em; border-color: #d7dde5; }
@@ -260,6 +270,7 @@ flowchart LR
   <aside class="notes">Les périodiques (1 404 notices, chacune couvrant de nombreux numéros) ont été écartés au profit des monographies : une notice = un livre = un titre, une date, des auteurs. Patrinum : 7 380 notices DNLBooks ; avec la clé API, les fichiers « Limité » répondent 403 et les « restreint » 401, seuls ~100 fichiers publics passent ; l'instance de test n'a pas de fichiers. Pas de NDA signé à temps. Reporté le 14 décembre, abandonné pour de bon le 15.</aside>
 </section>
 
+<section>
 <section id="qu-est-ce-que-lilt">
   <p class="kicker">2 · Comment fonctionne LiLT · 1/3</p>
   <h2>Le modèle choisi : LiLT + XLM-RoBERTa</h2>
@@ -295,6 +306,7 @@ class NN black
   </ul>
   <aside class="notes">LiLT : Language-independent Layout Transformer (ACL 2022), South China University of Technology et INTSIG (éditeur de CamScanner). BERT : Google 2018. Encodeur seul : lit tout le texte d'un coup, dans les deux sens ; chaque mot voit ce qui précède et ce qui suit. Ne génère pas de texte, contrairement à GPT ou Claude, qui écrivent un token après l'autre. Pré-entraîné en devinant ~15 % de mots masqués, donc sans étiquettes, sur d'énormes volumes de texte brut. LiLT ajoute une seconde branche qui lit les boîtes. XLM-RoBERTa apprend la langue en devinant des mots masqués (CommonCrawl). Les auteurs de LiLT ont pré-entraîné la partie mise en page avec une partie texte anglaise, puis l'ont branchée sur XLM-RoBERTa sans réentraînement : c'est le sens de « language-independent ». Le point de départ est le modèle public nielsr/lilt-xlm-roberta-base. IIT-CDIP : documents scannés de procès du tabac, 11 millions de pages. La mise en page est apprise séparément de la langue : elle se transfère au français. Le vecteur, ce sont des coordonnées dans un espace à 768 dimensions : les tokens qui jouent un rôle semblable sont proches. Le modèle d'origine s'arrête là : il ne sait pas ce qu'est un titre. La partie mise en page a 192 nombres par token ; à chaque couche, ses scores d'attention s'ajoutent à ceux du texte, puis elle est laissée de côté en sortie (LiltModel de transformers renvoie la partie texte, la tête lit donc 768 nombres).</aside>
 </section>
+
 <section id="ce-que-nous-ajoutons">
   <p class="kicker">2 · Comment fonctionne LiLT · 2/3</p>
   <h2>Ce que nous ajoutons</h2>
@@ -316,6 +328,7 @@ class H,T,J new
   <p class="small muted">En vert : nos ajouts ; l'assemblage est du code</p>
   <aside class="notes">LiLT + XLM-RoBERTa est un modèle pré-entraîné généraliste : il sait lire les mots et leur position, mais rien de titre, d'auteur ou de date. Il est publié sans tête (nielsr/lilt-xlm-roberta-base), prévu pour qu'on lui ajoute une tête propre à sa tâche puis qu'on le fine-tune ; LiltForTokenClassification ajoute cette tête, initialisée au hasard. Les 7 étiquettes : O, B-TITRE, I-TITRE, B-AUTEUR, I-AUTEUR, B-DATE, I-DATE. Un mot coupé en plusieurs sous-tokens porte son étiquette sur le premier seulement. Limite : à l'export, un B- n'est posé qu'après un mot d'un autre champ ; deux auteurs collés sans mot entre eux reçoivent B- puis I- et sortent fusionnés. Paramètres : 192,0 M d'embeddings de mots (vocabulaire de 250 002 tokens), 85,5 M pour les couches texte et leurs autres embeddings, 6,1 M pour la mise en page, 5 383 pour la tête ; 283,6 M en tout. Entraîner la tête seule ne suffit pas : l'encodeur doit s'adapter à la tâche.</aside>
 </section>
+
 <section id="la-tete-de-classification">
   <p class="kicker">2 · Comment fonctionne LiLT · 3/3</p>
   <h2>La tête de classification</h2>
@@ -344,10 +357,19 @@ class W,S,R new
   <p class="small muted">Valeurs illustratives</p>
   <aside class="notes">Avant la couche linéaire, un dropout de 0,1 éteint au hasard 10 % des 768 nombres pendant l'entraînement, contre le surapprentissage. La confiance d'un champ est la moyenne, sur ses mots, de la probabilité B- + I- de ce champ.</aside>
 </section>
+</section>
+
+<section>
 <section id="le-f1-quelle-epoque-garder">
-  <p class="kicker">3 · Mesurer la performance · 1/3</p>
+  <p class="kicker">3 · Mesurer la performance · 1/2</p>
   <h2>Comment mesurer la performance du modèle ?</h2>
   <p class="subtitle">On ne peut pas évaluer le modèle avec la perte seule : nous avons dû ajouter notre propre métrique (F1)</p>
+  <div class="box labels">
+    <table>
+      <thead><tr><th>Les 7 étiquettes</th><th>O</th><th>B-TITRE</th><th>I-TITRE</th><th>B-AUTEUR</th><th>I-AUTEUR</th><th>B-DATE</th><th>I-DATE</th></tr></thead>
+      <tbody><tr><td>Sens</td><td>autre mot</td><td>début du titre</td><td>suite du titre</td><td>début d'un auteur</td><td>suite de l'auteur</td><td>début de la date</td><td>suite de la date</td></tr></tbody>
+    </table>
+  </div>
   <div class="tags">
     <span class="lbl">Attendu</span>
     <span class="t"><b>Rapport</b><code>B-TITRE</code></span>
@@ -404,7 +426,7 @@ class W,S,R new
 </section>
 
 <section id="la-confiance-quel-passage-garder">
-  <p class="kicker">3 · Mesurer la performance · 2/3</p>
+  <p class="kicker">3 · Mesurer la performance · 2/2</p>
   <h2>La confiance : des probabilités au JSON</h2>
   <div class="cols3" style="grid-template-columns: repeat(4, 1fr)">
     <div class="box">
@@ -451,47 +473,9 @@ class W,S,R new
   <p class="small muted" style="font-size: 0.45em; margin: 0.2em 0 0">Valeurs illustratives</p>
   <aside class="notes">Un mot coupé en sous-tokens garde la probabilité de son premier sous-token ; un mot vu par deux fenêtres qui se chevauchent prend la moyenne des deux. La moyenne n'est pas pondérée : un champ d'un seul mot très sûr peut battre le vrai titre. Toutes les pages lues donnent des candidats ; on garde le meilleur, on n'additionne pas. Plusieurs auteurs sont possibles, d'où un seuil plutôt qu'un maximum ; s'il n'y en a aucun au-dessus de 0,5, on garde le plus sûr. Une date comme « printemps » peut être étiquetée DATE sans donner d'année, d'où la règle « la plus sûre qui contient une année ». Calibrer la confiance sur les documents de validation reste du travail futur : c'est ce qui permettrait d'envoyer en relecture humaine les champs peu sûrs. Code : spans() et pick() dans training/core.py.</aside>
 </section>
-
-<section id="classer-les-resultats-f1-et-confiance">
-  <p class="kicker">3 · Mesurer la performance · 3/3</p>
-  <h2>Classer les résultats : F1 et confiance</h2>
-  <div class="cols even code">
-    <div>
-      <h3>1 · Choisir le meilleur checkpoint (F1 par span)</h3>
-      <pre class="code"><code>def token_metrics(eval_pred):
-    logits, labels = eval_pred
-    predicted = np.argmax(logits, axis=-1)
-    for p_row, l_row in zip(predicted, labels):
-        keep = l_row != -100     <span class="c"># 1er sous-token du mot</span>
-        true.append([LABELS[i] for i in l_row[keep]])
-        pred.append([LABELS[i] for i in p_row[keep]])
-    return {<span class="k">"f1"</span>: f1_score(true, pred)}  <span class="c"># seqeval</span></code></pre>
-      <ul class="explain">
-        <li>Un span compte juste seulement si son type et ses bornes sont exacts</li>
-        <li>F1 = 2 × précision × rappel / (précision + rappel)</li>
-        <li>Pourquoi pas la perte : en <code>stage1</code>, la perte val remontait après l'epoch 1 alors que le F1 montait encore (0,727 → 0,787)</li>
-      </ul>
-    </div>
-    <div>
-      <h3>2 · Choisir le meilleur span par champ (confiance)</h3>
-      <pre class="code"><code><span class="c"># confiance = moyenne de P(B-) + P(I-) sur ses mots</span>
-conf = (probs[start:end, b] + probs[start:end, i]).mean()
-
-best = max(spans_du_champ, key=lambda s: s.confidence)
-authors = [s for s in auteurs_tries
-           if s.confidence &gt;= <span class="k">0.5</span>] or [meilleur_auteur]
-date = next(s for s in dates_triees if year_from(s.text))</code></pre>
-      <ul class="explain">
-        <li>Titre : le span le plus sûr parmi toutes les pages lues</li>
-        <li>Auteurs : tous ceux à 0,5 ou plus, sans doublon, au moins un</li>
-        <li>Date : la plus sûre qui contient une année ; l'année est extraite par règle</li>
-      </ul>
-    </div>
-  </div>
-  <p class="small muted" style="font-size: 0.45em">Simplifié de <code>training/core.py</code> (<code>token_metrics</code>, <code>spans</code>, <code>pick</code>)</p>
-  <aside class="notes">Le F1 par span sert seulement à choisir le checkpoint pendant l'entraînement. Les scores du jury sont ensuite calculés par document : titre juste si similarité ≥ 90 avec le catalogue, auteur juste si un nom prédit correspond, année juste si égale. Les deux ne vont pas toujours ensemble : en stage 1, le F1 préférait l'epoch 5 alors que l'année par document était meilleure à l'epoch 1 (0,833 contre 0,787). La confiance d'un mot est la moyenne de ses probabilités sur les fenêtres qui le couvrent (fenêtres de 512 tokens avec chevauchement de 128). Elle n'est pas calibrée : la calibration reste du travail futur.</aside>
 </section>
 
+<section>
 <section id="deux-sources-un-seul-entrainement">
   <p class="kicker">4 · Constitution du dataset</p>
   <h2>Deux sources, une seule pour l'entraînement</h2>
@@ -528,6 +512,7 @@ date = next(s for s in dates_triees if year_from(s.text))</code></pre>
   <p class="small muted">Plus loin : un second entraînement sur 435 documents DOAB (transfer learning)</p>
   <aside class="notes">SONAR : 14 527 PDF téléchargés (66 Go), 14 483 utilisables. Natifs et scans : sur les 14 527 PDF téléchargés ; les 44 en échec d'OCR sont écartés, d'où 14 483 utilisables. Langues : 113 documents SONAR dans une autre langue ou sans langue connue. DOAB : 8 086 notices récoltées, 603 PDF CC BY / BY-SA en français, anglais, allemand, italien téléchargés, 581 utilisables. Sur DOAB, le modèle SONAR ne trouve le titre que dans 39 % des documents : la mise en page d'une autre source ne se transfère pas toute seule. Chaque source est découpée par groupes avec les mêmes règles ; pour le transfer learning, DOAB a son propre split d3 (435 / 28 / 118). Autres sources (détail dans dataset/SOURCES.md) : OpenEdition Books, 3 % des livres en CC BY / BY-SA et PDF réservés aux abonnés ; e-periodica, surtout sous droit d'auteur ; HAL et theses.fr, Serval UNIL, archive ouverte UNIGE, pas encore explorées faute de temps.</aside>
 </section>
+
 <section id="split-par-groupes">
   <p class="kicker">4 · Constitution du dataset</p>
   <h2>Split par groupes</h2>
@@ -623,7 +608,7 @@ date = next(s for s in dates_triees if year_from(s.text))</code></pre>
 </section>
 
 <section id="ou-sont-le-titre-l-auteur">
-  <p class="kicker">5 · Les données</p>
+  <p class="kicker">4 · Constitution du dataset</p>
   <h2>Où sont le titre, l'auteur et la date ?</h2>
   <div class="heat">
     <figure><img src="assets/heatmap-title.svg" alt="Carte des titres"><b>Titre</b>61,5&nbsp;% dans le haut de la page</figure>
@@ -633,8 +618,9 @@ date = next(s for s in dates_triees if year_from(s.text))</code></pre>
   <p class="small muted">Première occurrence par document et par champ, SONAR (13&nbsp;261 à 14&nbsp;090 documents par champ), page découpée en 10 × 10 cases</p>
   <aside class="notes">Chaque carte représente une page : plus la case est foncée, plus il y a de documents dont le champ y apparaît en premier (racine carrée du nombre, échelle propre à chaque carte). Haut = 30 % supérieurs, milieu = 40 %, bas = 30 % inférieurs. Le titre est presque toujours centré (96 % dans les colonnes centrales). C'est exactement l'information que LiLT lit dans les boîtes et qu'un LLM sur du texte brut perd. Calculé en SQL sur label_locations (slides/figures.py).</aside>
 </section>
+
 <section id="ocr-par-document-puis-par-page">
-  <p class="kicker">5 · Les données</p>
+  <p class="kicker">4 · Constitution du dataset</p>
   <h2>OCR : par document, puis par page</h2>
   <pre class="mermaid">
 flowchart LR
@@ -669,8 +655,9 @@ E --> W
   </div>
   <aside class="notes">Deux niveaux. Par document : PyMuPDF compte les caractères non blancs de chaque page ; une page sans texte, image ni dessin est vide et ignorée. Natif = toutes les pages non vides ont du texte, document sauté. Scan = aucune page avec texte ; mixte = certaines pages seulement. Par page : OCRmyPDF en mode --skip-text n'OCRise que les pages sans texte (pages_ocred). Modes redo et force existent mais n'ont pas servi. L'original est conservé, le PDF enrichi va dans le bucket : 1 745 fichiers, 22,6 Gio, ~1 h d'envoi. Rotation : comparer les drapeaux /Rotate comptait à tort 877 pages (pages paysage réécrites droites) ; on compare des vignettes à 0/90/180/270°. Détail : 90° 414 pages, 270° 135, 180° 4. Échecs : 44 PDF aux flux image cassés (code 4), mis en liste noire ; 4 plantages jbig2 (code 15) repassés avec --optimize 0 ; un plantage MuPDF tuait tout le lot, l'analyse tourne maintenant dans un sous-processus. Limites : le seuil d'un caractère est bas, un scan avec un tampon numérique ou un numéro de page compte comme natif ; un PDF natif à la couche texte illisible n'est jamais OCRisé. Pistes : seuil plus haut, contrôle de la qualité du texte. Les dates manquent souvent sur les scans car elles ne sont pas imprimées (chapitres, articles). Effets négatifs : doab28800, titre blanc sur grandes lettres grises, l'OCR coupe le dernier mot ; le modèle a gardé ce span de couverture plutôt que le titre complet de la page 5. Correction testée à la main (repeindre les gris moyens), non adoptée : réglée pour une seule couverture. Lettrine perdue sur un en-tête du Journal de Genève. Les années manquées échantillonnées ne venaient pas d'erreurs de chiffres.</aside>
 </section>
+
 <section id="pourquoi-les-5-premieres-et-3">
-  <p class="kicker">5 · Les données</p>
+  <p class="kicker">4 · Constitution du dataset</p>
   <h2>Pourquoi les 5 premières et 3 dernières pages</h2>
   <div class="cols">
     <div>
@@ -704,9 +691,10 @@ E --> W
   </ul>
   <aside class="notes">Mesuré sur SONAR, couche lue par le modèle (OCR si présente). Les chiffres par champ hors 5 + 3 viennent d'une nouvelle requête du 15 décembre, après l'ajout des dates à deux chiffres (écart ≤ 0,3 point avec le journal).</aside>
 </section>
+</section>
 
 <section id="combien-de-temps-et-le-premier">
-  <p class="kicker">6 · L'entraînement</p>
+  <p class="kicker">5 · L'entraînement</p>
   <h2>Combien de temps, et le premier résultat</h2>
   <div class="cols">
     <table>
@@ -742,7 +730,7 @@ E --> W
 </section>
 
 <section id="chronologie-des-entrainements">
-  <p class="kicker">7 · Résultats</p>
+  <p class="kicker">6 · Résultats</p>
   <h2>Chronologie des entraînements</h2>
   <ol class="timeline">
     <li>
@@ -793,8 +781,9 @@ E --> W
   <p class="small muted">Jauge : durée d'entraînement, pleine à 10&nbsp;h&nbsp;25 · score : % de documents de test justes · 1 point = 1&nbsp;% · détail sur les slides suivantes</p>
   <aside class="notes">Chaque étape répond à ce que la précédente a montré. stage1 : réglages standard de fine-tuning, mais 10 h et la perte val qui monte. baseline : on corrige la cause (les copies d'étiquettes) et on raccourcit. fast : runs courts pour comparer des réglages un par un. Stage 2 : transfer learning vers une nouvelle source, contre un témoin entraîné depuis LiLT brut. Suivis : courbe du nombre de documents nécessaires, bruit dû à la seed, effet de la taille du train. stage1 est mesuré sur s2 test, les autres sur s3 test : pas exactement les mêmes documents. Les scores sont l'exactitude par document : 0,871 en titre veut dire que 87,1 % des documents de test ont le bon titre ; passer de 0,871 à 0,859 fait perdre 1,2 point, soit 12 titres justes de moins sur 1 000. Répétitions : stage1 étiquetait chaque occurrence du titre, de l'auteur et de l'année, y compris dans les en-têtes et la bibliographie. Entraînements sur un GPU L4.</aside>
 </section>
+
 <section id="surapprentissage-apres-l-epoque-3">
-  <p class="kicker">7 · Problèmes et corrections · chronologie 1/6</p>
+  <p class="kicker">6 · Problèmes et corrections · chronologie 1/6</p>
   <h2><code>stage1</code> : surapprentissage après l'epoch 3</h2>
   <div class="chart">
     <div>
@@ -818,8 +807,9 @@ E --> W
   </ul>
   <aside class="notes">Axe horizontal : epochs 1 à 5 ; trait pointillé vertical : epoch 3. La perte train (moyenne des 1 000 derniers pas de chaque epoch, journal TensorBoard du run) vaut 0,0238 / 0,0184 / 0,0123 / 0,0084 / 0,0049 aux epochs 1 à 5 : l'écart avec la val passe de 1,1× à l'epoch 1 à 7× à l'epoch 5. Elle chute à chaque début d'epoch : le modèle revoit des fenêtres déjà vues. F1, exemple : le modèle marque 10 groupes de mots, dont 8 justes (précision 80 %) ; il y avait 10 étiquettes à trouver, il en trouve 8 (rappel 80 %) ; F1 = 80 %. F1 : calculé par seqeval sur les groupes de mots (spans) ; un span compte juste seulement si ses mots et son champ sont exactement ceux de l'étiquette ; F1 = 2 × précision × rappel / (précision + rappel), une moyenne harmonique. Pourquoi le F1 monte alors que l'année se dégrade : les étiquettes contiennent des copies (années de la bibliographie, en-têtes), le modèle apprend à toutes les marquer, puis l'assemblage choisit plus souvent une mauvaise année. Le checkpoint gardé était celui du meilleur F1, donc l'epoch 5. Suivi avec TensorBoard en local (W&B écarté : il envoie les journaux aux États-Unis).</aside>
 </section>
+
 <section id="vitesse-premiere-occurrence-et-fenetres-vides">
-  <p class="kicker">7 · Problèmes et corrections · chronologie 2/6</p>
+  <p class="kicker">6 · Problèmes et corrections · chronologie 2/6</p>
   <h2>Vitesse : première occurrence et fenêtres vides</h2>
   <div class="cols speed">
     <div class="pgs side">
@@ -846,8 +836,24 @@ E --> W
   <p class="small muted">Une fenêtre = 512 tokens ; vide = aucun mot titre, auteur ou date · un carré ≈ 1&nbsp;% des fenêtres · SONAR train</p>
   <aside class="notes">Réglages identiques sinon : taux 5e-5, échauffement 10 %, lots de 8, seed 42. stage1 est mesuré sur s2 test et baseline sur s3 test : le nouveau split déplace 4 242 documents, donc la comparaison SONAR est indicative ; DOAB est le même ensemble pour les deux. Un run complet par nuit était trop lent pour itérer : la baseline en 2 h permet de lancer des variantes dans la journée. Fenêtres d'entraînement : stage1 137 884 (57 % vides), baseline 40 153 (toutes les étiquetées et 20 % des vides). Marges : une occurrence entièrement dans les 10 % du haut ou du bas de la page est ignorée ; ensuite seule la première de chaque valeur du catalogue, dans l'ordre de lecture, est étiquetée. La règle (regex, training/tools.py) prend le premier nombre entre 1500 et 2099 dans les pages lues ; c'est notre baseline au sens du cours, à ne pas confondre avec le run nommé baseline. Titre et auteur restent presque égaux entre stage1 et baseline. Le score de l'année de baseline ne bat plus la regex sur SONAR : moins d'années étiquetées, le modèle s'abstient plus (précision 0,892). Scores, % de documents justes titre / auteur / année : test SONAR regex — / — / 73, stage1 89 / 91 / 81, baseline 87 / 86 / 73 ; DOAB regex — / — / 68, stage1 53 / 67 / 83, baseline 37 / 53 / 85. Pages du schéma inventées. Fenêtres vides : 138 907 fenêtres dont 15 465 avec au moins une étiquette et 123 442 vides. On garde toutes les fenêtres étiquetées et 20 % des vides, 24 688, tirées une fois au hasard avec la seed 42 (keep_windows dans training/core.py), soit 40 153. La part de vides a grimpé de 57 % à 89 % quand on n'a plus étiqueté que la première occurrence : la plupart des pages ne contiennent ni titre, ni auteur, ni date. Le 3,4× : nombre de pas d'entraînement avec toutes les fenêtres contre 20 % des vides, à étiquettes égales. Garder un peu de vides : le modèle doit voir des pages où il n'y a rien à trouver ; mesuré sur les runs courts, 1 sur 5 est plus rapide (18 contre 39 min) et meilleur que toutes. stage1 : export s2 ; 1re occurrence et baseline : export s3. Étiqueter moins ne supprime aucune fenêtre : les fenêtres sont découpées dans les pages avant l'étiquetage. Les 1 023 fenêtres de plus viennent du split : s3 déplace 4 242 documents, le train compte toujours 11 655 documents mais pas les mêmes.</aside>
 </section>
+
+<section>
+<section id="playground-si-le-temps-le-permet">
+  <p class="kicker">6 · Résultats</p>
+  <h2>Playground (si le temps le permet)</h2>
+  <div class="box">
+    <ul>
+      <li>Un réglage à la fois</li>
+      <li>Transfer learning vers DOAB (la 2<sup>e</sup> source)</li>
+      <li>Combien de documents DOAB faut-il ?</li>
+      <li>Taille du jeu de données et hasard (seed)</li>
+      <li>Les réglages de l'entraînement</li>
+    </ul>
+  </div>
+</section>
+
 <section id="runs-courts-un-reglage-a-la">
-  <p class="kicker">7 · Résultats · chronologie 3/6</p>
+  <p class="kicker">6 · Résultats · chronologie 3/6</p>
   <h2>Playground : un réglage à la fois</h2>
   <table class="small">
     <thead><tr><th>Run</th><th>Ce qui change</th><th>Durée</th></tr></thead>
@@ -871,8 +877,9 @@ E --> W
   <p class="small muted">CRF (champ aléatoire conditionnel) : choisit la meilleure suite d'étiquettes, pas chaque mot seul (ex. jamais I-AUTEUR après O)</p>
   <aside class="notes">Pourquoi : comparer des réglages sans passer 2 h à chaque fois. Scores = part des documents où le champ est juste ; SONAR mesuré sur s3 test, DOAB sur les 581 documents (d2). Le pas d'apprentissage (learning rate) règle la taille de chaque correction des poids : 5e-5 = 0,00005, 2e-5 = 0,00002, donc des corrections 2,5 fois plus petites. Durée d'entraînement sur le L4, évaluations pendant l'entraînement comprises. fast-empty a le meilleur F1 des étiquettes et les pires scores par document : le F1 n'est pas le bon critère pour choisir un modèle. Les seeds (chronologie 6/6) montrent que les écarts sur DOAB entre runs fast sont en partie du bruit. L'auteur DOAB élevé de fast-lr vient surtout de noms en trop (score auteur strict 0,412). Faisable en quelques lignes : les paramètres se séparent par leur nom ; XLM-RoBERTa 277,5 M (embeddings de mots 192,0 M, couches texte 85,1 M, autres embeddings 0,4 M), LiLT 6,1 M, tête 5 383. Le Trainer n'optimise que les paramètres qui gardent requires_grad. LiLT seul change quand même la sortie : son attention s'ajoute à celle du texte à chaque couche. Gain attendu : surtout la mémoire de l'optimiseur (AdamW garde deux valeurs par paramètre entraîné), peu le temps, car le gradient traverse toujours les 12 couches. Variante plus prudente : ne geler que les embeddings de mots de XLM-RoBERTa. Tête : tous les runs utilisent une seule couche linéaire 768 → 7 (5 383 paramètres), comme LiltForTokenClassification. Le réglage head = "mlp" existe dans training/core.py (dropout, Linear 768 → 256, GELU, dropout, Linear 256 → 7, 198 663 paramètres) mais n'a jamais tourné ; un run fast-mlp coûterait ~18 min. Gain attendu faible : l'encodeur entier est fine-tuné et fait déjà le travail non linéaire. CRF (Conditional Random Field, champ aléatoire conditionnel) : la tête linéaire décide chaque mot seul, d'après son vecteur. Le CRF ajoute une table de scores de transition entre étiquettes (7 × 7, apprise) et choisit, par l'algorithme de Viterbi, la suite d'étiquettes qui maximise la somme des scores des mots et des transitions sur toute la fenêtre. Il apprend ainsi qu'un I-AUTEUR ne suit jamais un O, qu'un B-AUTEUR ouvre un nouveau nom, et peut mieux couper deux auteurs collés. Classique en reconnaissance d'entités (BiLSTM-CRF) ; il demande du code (paquet pytorch-crf ou équivalent) et un décodage plus lent.</aside>
 </section>
+
 <section id="transfer-learning-vers-doab">
-  <p class="kicker">7 · Résultats · chronologie 4/6</p>
+  <p class="kicker">6 · Résultats · chronologie 4/6</p>
   <h2>Transfer learning vers DOAB (la 2<sup>e</sup> source)</h2>
   <table>
     <thead><tr><th>DOAB test (118 doc.)</th><th>Départ</th><th>Titre</th><th>Auteur</th><th>Année</th><th>Test SONAR ensuite</th></tr></thead>
@@ -890,8 +897,9 @@ E --> W
   </ul>
   <aside class="notes">Réglages : 435 documents DOAB, 5 epochs, pas d'apprentissage 2e-5 (plus bas, pour ne pas effacer SONAR), 7 min sur le L4. Transfert : +7,6 points en titre et en auteur contre LiLT brut. Nouvel export DOAB d3 (435 / 28 / 118, split par groupes) parce que d2 test n'avait que 22 documents. Un document de test vaut 0,85 point en titre et année, 1,5 point en auteur (66 étiquetés) : les petits écarts ne comptent pas. Score auteur strict (tous les noms justes, aucun en trop) : doab-ft 0,485, doab-scratch 0,470. Les volumes collectifs (éditeurs scientifiques) sont 297 des 435 documents de train mais 6 des 118 de test.</aside>
 </section>
+
 <section id="combien-de-documents-doab-faut-il">
-  <p class="kicker">7 · Résultats · chronologie 5/6</p>
+  <p class="kicker">6 · Résultats · chronologie 5/6</p>
   <h2>Combien de documents DOAB faut-il ?</h2>
   <p class="legend" style="font-size: 0.6em"><span><span class="key" style="border-color: #0b5cad"></span>depuis le modèle SONAR</span><span><span class="key" style="border-color: #c46d14"></span>depuis LiLT brut</span></p>
   <div class="chart">
@@ -906,8 +914,9 @@ E --> W
   </ul>
   <aside class="notes">Mêmes réglages que doab-ft et doab-scratch, seul --max-docs change. Sans transfert, 50 documents ne suffisent pas : le modèle ne prédit presque rien (titre 0,076, auteur et année 0). Avec transfert, l'auteur plafonne à 0,652 jusqu'à 200 documents. Année avec transfert : 0,831 / 0,822 / 0,831 / 0,839 ; sans : 0 / 0 / 0,746 / 0,822. Pour la BCUL : un modèle déjà entraîné sur SONAR pourrait s'adapter à leurs documents avec quelques dizaines d'exemples annotés ; mesuré ici sur un seul jeu DOAB et une seule seed, avec des documents différents de ceux de la BCUL, donc à vérifier.</aside>
 </section>
+
 <section id="bruit-de-la-seed-et-taille">
-  <p class="kicker">7 · Résultats · chronologie 6/6</p>
+  <p class="kicker">6 · Résultats · chronologie 6/6</p>
   <h2>Playground : taille du jeu de données et hasard (seed)</h2>
   <p class="legend" style="font-size: 0.55em; margin: 0.2em 0"><span><span class="key" style="border-color: #0b5cad"></span>titre</span><span><span class="key" style="border-color: #eb6834"></span>auteur</span><span><span class="key" style="border-color: #1baf7a"></span>année</span></p>
   <div class="cols" style="align-items: start">
@@ -921,8 +930,9 @@ E --> W
   </ul>
   <aside class="notes">Pourquoi : savoir quels écarts entre runs sont réels avant de conclure, et si plus de données SONAR vaudrait la peine. Seeds 42 / 7 / 123, test SONAR titre / auteur / année : 0,834 / 0,813 / 0,647 ; 0,828 / 0,806 / 0,680 ; 0,820 / 0,802 / 0,644. DOAB : 0,599 / 0,889 / 0,633 ; 0,754 / 0,794 / 0,740 ; 0,635 / 0,857 / 0,608. Seeds : tout est identique sauf la seed (ordre des données, fenêtres vides tirées, initialisation de la tête). Sur SONAR (1 415 documents) le bruit est faible ; sur DOAB (581 documents, mises en page différentes) il est énorme, donc les comparaisons DOAB du premier playground (chronologie 3/6) sont à prendre avec prudence. Taille du train, test SONAR titre / auteur / année : 1 000 documents (7 min) 0,724 / 0,765 / 0,555 ; 3 000 (13 min) 0,834 / 0,813 / 0,647 ; 6 000 (22 min) 0,852 / 0,826 / 0,704 ; 11 655, 3 epochs (2 h) 0,871 / 0,858 / 0,725. Sur le graphique, les tailles sont espacées régulièrement, pas à l'échelle. Durées : entraînement seul, sans les évaluations ; les runs à 1 epoch sauf la baseline. Sur DOAB la taille du train SONAR ne donne pas de tendance (titre 0,399 / 0,599 / 0,389).</aside>
 </section>
+
 <section id="les-reglages-de-l-entrainement">
-  <p class="kicker">7 · Résultats</p>
+  <p class="kicker">6 · Résultats</p>
   <h2>Playground : les réglages de l'entraînement</h2>
   <div class="cols3">
     <div class="box">
@@ -955,9 +965,11 @@ E --> W
   <p class="small muted">Un fichier TOML par expérience · essais et résultats par réglage : <code>training/HYPERPARAMETERS.md</code></p>
   <aside class="notes">stage1 : 5 epochs, taux 5e-5 avec 10 % d'échauffement puis décroissance linéaire, lots de 8, weight decay 0,01, bf16 sur le L4, seed 42. Lots de 8 et bf16 sont déjà en place : ce ne sont plus des leviers de vitesse. Le vrai levier : 57 % des fenêtres sont vides ; en garder 20 % divise le nombre de pas par ~1,8.</aside>
 </section>
+</section>
 
+<section>
 <section id="exemple-la-page-et-la-sortie">
-  <p class="kicker">8 · Difficultés</p>
+  <p class="kicker">7 · Difficultés</p>
   <h2>Exemple : la page et la sortie JSON</h2>
   <div class="cols sample">
     <div class="fakepage">
@@ -988,8 +1000,9 @@ E --> W
   <p class="small muted">Page et noms inventés ; format réel de la sortie</p>
   <aside class="notes">Catalogue attendu pour cet exemple : titre « Les rivières du Jura », sous-titre « histoire d'un paysage », auteurs Marie Martin et Paul Durand, 2019. La date garde le texte de la page (2019-2020) ; year prend la première année trouvée, par règle (year_from), pas par le modèle. 1 : le modèle n'a qu'une étiquette TITRE ; à l'export, titre + sous-titre, titre seul ou sous-titre seul sont étiquetés, et le score accepte titre + sous-titre ou titre seul (training/core.py, title_score). Séparer les deux demanderait une étiquette SOUS-TITRE. 2 : restore_case (inference/recase.py) ne touche qu'un texte à 80 % en capitales et cherche la même suite de mots en casse mixte dans les pages lues ; sans copie, display reste en capitales. Le score ignore la casse et les accents. 3 : le score et la recherche des étiquettes acceptent les deux ordres (name_variants, inverted) ; produire « Nom, Prénom » reste à faire, par règles ou par une étiquette de plus. 4 : un B- n'est posé qu'après un mot d'un autre champ ; deux auteurs sur deux lignes sans « et » ni virgule reçoivent B- puis I- et fusionnent. Volumes collectifs : les modèles SONAR seuls ont rendu les auteurs de chapitres, ceux entraînés sur DOAB l'éditeur. Les auteurs gardés : tous les spans auteur à 0.5 ou plus, sans doublon.</aside>
 </section>
+
 <section id="donnees-et-pipeline">
-  <p class="kicker">8 · Difficultés</p>
+  <p class="kicker">7 · Difficultés</p>
   <h2>Constats : données et pipeline</h2>
   <div class="cols" style="grid-template-columns: 1fr; gap: 0.5em">
     <div class="box">
@@ -1013,8 +1026,9 @@ E --> W
   </div>
   <aside class="notes">BCUL : la clé API a été refusée (403, 401) sur ~99 % des fichiers PDF, et le catalogue Patrinum est derrière un pare-feu web (403) avec un robots.txt restrictif. Migration des bases SQLite vers un schéma commun aux sources : SQLite refuse de renommer une table référencée par une vue, la migration sauvegarde les vues, porte les tables dans une transaction avec comptage des lignes, puis restaure les vues. Split 92/4/4 : sans cluster de mise en page, la clé institution + logiciel du PDF reliait des documents sans rapport (plus gros groupe : 1 792 documents) ; les métadonnées n'affinent plus qu'un cluster.</aside>
 </section>
+
 <section id="entrainement">
-  <p class="kicker">8 · Difficultés</p>
+  <p class="kicker">7 · Difficultés</p>
   <h2>Entraînement</h2>
   <div class="cols3">
     <div class="box">
@@ -1043,10 +1057,10 @@ E --> W
     </div>
   </div>
 </section>
-
+</section>
 
 <section id="demo-le-modele-sur-deux-livres">
-  <p class="kicker">9 · Le code et la suite</p>
+  <p class="kicker">8 · Le code et la suite</p>
   <h2>Démo : le modèle sur deux livres jamais vus</h2>
   <div class="demo">
     <div class="good">
@@ -1066,8 +1080,9 @@ E --> W
   </ul>
   <aside class="notes">Page « Try the model » du portail (just serve), PDF envoyés tels quels, sans OCR. Livre 1 (doab97043) : titre 100,0 %, deux éditeurs 99,8 et 99,5 %, date 2022 à 99,9 %, 8 fenêtres, 9,4 s. Livre 2 (doab97273) : titre « Intelligence » à 72,2 % au lieu de « Artificial Intelligence Annual Volume 2022 », éditeurs et date justes à 98,7-99,8 %, 9,2 s. Choisis parmi les 118 livres de d3 test : 21 sont entièrement justes, celui-ci a une seule erreur. Le seuil de revue reste à calibrer ; ici une confiance sous ~90 % aurait envoyé le titre en revue.</aside>
 </section>
+
 <section id="demo-quand-le-modele-ajoute-des">
-  <p class="kicker">9 · Le code et la suite</p>
+  <p class="kicker">8 · Le code et la suite</p>
   <h2>Démo : quand le modèle ajoute des auteurs</h2>
   <div class="demo">
     <div class="warn">
@@ -1087,8 +1102,9 @@ E --> W
   </ul>
   <aside class="notes">Même modèle doab-ft, livres du test DOAB d3, PDF envoyés tels quels. Livre 1 (doab134526) : titre à 99,9 % mais sans les deux-points et sans son dernier mot ; « Franca », dernier mot du sous-titre « Lingua Franca », sort comme second auteur à 64,8 %. Le score par champ compte ce titre juste (correspondance floue) mais pas exact. Livre 2 (doab134529) : titre et autrice justes à 100 et 99,9 %, plus deux noms de l'index (page 181, forme « Nom, Prénom ») à 91,5 et 83,4 %. Le modèle lit les 5 premières et les 3 dernières pages, d'où les index et bibliographies. Sur les 118 livres de d3 test, 14 ont plus de noms prédits que le catalogue.</aside>
 </section>
+
 <section id="demo-le-transfer-learning-sur-un">
-  <p class="kicker">9 · Le code et la suite</p>
+  <p class="kicker">8 · Le code et la suite</p>
   <h2>Démo : le transfer learning sur un même livre</h2>
   <div class="demo">
     <div class="miss">
@@ -1107,8 +1123,9 @@ E --> W
   </ul>
   <aside class="notes">Livre du test DOAB d3, jamais vu par aucun des deux modèles. baseline (SONAR seul, 3 epochs) : titre et auteurs non trouvés, seule la date 2022 sort, à 83,6 %, page 4. doab-ft (baseline fine-tuné 5 epochs sur 435 livres DOAB, pas d'apprentissage 2e-5, 7 min sur le L4) : titre 100,0 %, deux éditeurs 99,8 et 99,5 %, date 99,9 %. Sur d3 test, titre / auteur / année : baseline 0,390 / 0,682 / 0,822, doab-ft 0,898 / 0,712 / 0,839. Les couvertures IntechOpen, titre centré sur fond rouge, ne ressemblent à rien dans SONAR.</aside>
 </section>
+
 <section id="le-depot-et-la-suite-pour">
-  <p class="kicker">9 · Le code et la suite</p>
+  <p class="kicker">8 · Le code et la suite</p>
   <h2>Le dépôt et la suite pour la BCUL</h2>
   <div class="cols">
     <div class="box">
@@ -1130,6 +1147,10 @@ E --> W
         <li>Déploiement OpenVINO, jeu de données Parquet publiable, entraînement multi-sources</li>
       </ul>
     </div>
+  </div>
+  <div class="repo">
+    <img src="assets/qr-repo.svg" alt="QR code du dépôt GitHub">
+    <a href="https://github.com/ragusa87/ifage-bcul-lilt-playground">github.com/ragusa87/ifage-bcul-lilt-playground</a>
   </div>
   <aside class="notes">Tests après le nettoyage : common 56, ocr 118, dashboard 32, export 81, sonar 34, doab 51, training 40, inference 11. La récolte, S3 et les statistiques ne servent qu'à produire le jeu de données découpé ; la partie notée est surtout training/ et inference/. La configuration GPU suisse reste prête pour que la BCUL fine-tune sur ses propres documents.</aside>
 </section>
@@ -1169,20 +1190,20 @@ E --> W
   }
 
   function deckNav() {
-    const slides = Reveal.getSlides();
+    const stacks = [...document.querySelectorAll(".reveal .slides > section")];
     const nav = document.createElement("nav");
     nav.className = "deck-nav";
     const list = document.createElement("ol");
     const chapters = new Map();
-    const dashes = new Map();
-    slides.forEach((slide, index) => {
-      const n = chapterOf(slide);
+    const dashes = [];
+    stacks.forEach((stack, h) => {
+      const n = chapterOf(stack.querySelector("section") || stack);
       if (!n) return;
       if (!chapters.has(n)) chapters.set(n, document.createElement("li"));
       const dash = document.createElement("span");
-      dash.addEventListener("click", () => Reveal.slide(index));
+      dash.addEventListener("click", () => Reveal.slide(h, 0));
       chapters.get(n).append(dash);
-      dashes.set(slide, dash);
+      dashes[h] = dash;
     });
     [...chapters].sort((a, b) => a[0] - b[0]).forEach(([, li]) => {
       li.style.flexGrow = li.children.length;
@@ -1193,10 +1214,12 @@ E --> W
     nav.append(list, count);
     document.querySelector(".reveal").append(nav);
     const update = () => {
-      const slide = Reveal.getCurrentSlide();
-      nav.hidden = !dashes.has(slide);
-      dashes.forEach((dash, s) => dash.classList.toggle("now", s === slide));
-      count.textContent = `${slides.indexOf(slide) + 1} / ${slides.length}`;
+      const { h, v } = Reveal.getIndices();
+      nav.hidden = !dashes[h];
+      dashes.forEach((dash, i) => dash?.classList.toggle("now", i === h));
+      const children = stacks[h].querySelectorAll(":scope > section").length;
+      const below = children > 1 && v < children - 1 ? " ↓" : "";
+      count.textContent = `${h + 1}${v ? "." + v : ""} / ${stacks.length}${below}`;
     };
     Reveal.on("slidechanged", update);
     update();

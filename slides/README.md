@@ -25,14 +25,17 @@ The IFAGE jury grades the approach: goal and problem, dataset, challenges, metri
 - Every slide is `<section id="slug">`. The id is the `<h2>` in lowercase ASCII, words joined by `-`, at most six
   words (`<section id="split-par-groupes">`), and unique. reveal.js then puts `#/split-par-groupes` in the URL, so a
   refresh stays on the slide when others are added or removed. Keep an id when you reword a title, so links keep working.
-- One level only: every slide is a top-level horizontal `<section>`, never a nested (vertical) one. One slide per idea;
-  put detail in the speaker notes (`<aside class="notes">`, `S` in reveal.js) or cut it.
+- Two levels: the main talk (about 13 minutes) is the top-level horizontal slides. Optional detail goes in children:
+  a plain `<section>` (no id) wraps the parent slide and its children, shown below it (down arrow). Never nest deeper.
+  One slide per idea; put detail in the speaker notes (`<aside class="notes">`, `S` in reveal.js), a child, or cut it.
+  A `<pre>` inside a slide must not be re-indented when slides are wrapped.
 - Each slide has a kicker (`<p class="kicker">N · Section</p>`) and a short `<h2>`. When a section is added or moved,
   renumber the kickers after it. A series of slides shows its position in the kicker (`· 2/7`); update every count when
   one is added.
-- The footer bar (one clickable dash per slide, grouped by chapter with a wider gap between chapters, the current
-  slide highlighted) and the slide count are built from the kicker numbers. Keep the same number and name for every
-  slide of a chapter. A slide without a numbered kicker (the title) hides the footer.
+- The footer bar (one clickable dash per top-level slide, grouped by chapter with a wider gap between chapters, the
+  current slide highlighted) and the slide count are built from the kicker numbers. Children share their parent's dash
+  and show as `N.v` in the count, with `↓` while more children follow. Keep the same number and name for every slide
+  of a chapter, children included. A slide without a numbered kicker (the title) hides the footer.
 
 ## Language and content
 
