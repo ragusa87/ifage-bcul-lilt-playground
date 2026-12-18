@@ -312,3 +312,4 @@
 - **Code** (follow-up): `le-f1-quelle-epoque-garder` says "champ" instead of "span" for the audience, precision line carries the counts; `appel-du-trainer-hugging-face` removed; `slides/README.md` requires "epoch", never "époque"
 - **Code** (follow-up): `des-probabilites-au-json` merged into `la-confiance-quel-passage-garder` (now "La confiance : des probabilités au JSON", 4 steps mot → champ trouvé → document → JSON); LiLT series is now 1/4 → 4/4
 - **Code** (follow-up): `sa-sortie-initiale-un-vecteur-par` merged into `qu-est-ce-que-lilt` (word + box → model split into XLM-RoBERTa and LiLT → 768 numbers per token); LiLT series is now 1/3 → 3/3
+- **Code** (follow-up): `modeles-existants` removed; `qu-est-ce-que-lilt` lists the discarded models with the reason (LayoutLMv3 / LayoutXLM licence, XLM-R or CamemBERT alone without layout, Docling no extraction)
