@@ -335,3 +335,10 @@
 - **Code** (follow-up): repository under MIT (`LICENSE`, Laurent Constantin 2026); README lists the vendored files that keep their own licence (reveal.js and mermaid MIT, Source Sans Pro OFL 1.1) (cf97c6c)
 - **Code** (follow-up): `baseline` published as public model `ragusa87/ifage-classify-documents` (https://huggingface.co/ragusa87/ifage-classify-documents) with `just training hub-export baseline ragusa87/ifage-classify-documents --public`: weights 1.13 GB, tokenizer, `LICENSE` (MIT), card, `documents.csv`, `run.json`, 4 eval files; config and tokenizer load from the Hub with `AutoConfig` / `AutoTokenizer`
 - **Code** (follow-up): README links the Hub model; slide `questions` shows two QR codes, the repo and `ragusa87/ifage-classify-documents` (`slides/assets/qr-model.svg`, segno, scale 8, border 1, same style as `qr-repo.svg`)
+
+## 2026-12-19: one uv workspace
+
+- **Problem**: 9 subprojects each had their own `uv.lock` and `.venv`; torch was installed three times (training, inference, portal) and versions could drift between them
+- **Difficulties**: `doab` was locked on `huggingface-hub` 2.7.0 while `transformers<5` caps it below 1.0, so it drops to 0.36.2 (it only uses `HfFileSystem`); `scikit-learn` kept on 1.9.1 so the export split stays reproducible; `dataset/ocr` excluded because its Docker image builds from its own lock
+- **Metrics**: 8 members, 445 tests pass in the shared `.venv` (6.0 GB), OCR 118 tests pass in its own env
+- **Code**: root `pyproject.toml` (workspace) and `uv.lock`, `just sync`, branch `uv-workspace`
