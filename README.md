@@ -28,7 +28,7 @@ Tools on the host:
 | Tool | Used for |
 | ---- | -------- |
 | [just](https://github.com/casey/just) | Every command (`just` lists the recipes, `just training` those of one subproject) |
-| [uv](https://docs.astral.sh/uv/) (with `uvx`) | Python 3.12 and the dependencies: each subproject has its own `pyproject.toml` and `uv.lock`, and its recipes run through `uv run`, which installs them on first use. `uvx` runs one-off tools such as Playwright |
+| [uv](https://docs.astral.sh/uv/) (with `uvx`) | Python 3.12 and the dependencies: one uv workspace: each subproject has its own `pyproject.toml`, all share the root `uv.lock` and `.venv` (`just sync` installs them all), and recipes run through `uv run`. `dataset/ocr` stays outside with its own lock, built into the OCR image. `uvx` runs one-off tools such as Playwright |
 | Docker | OCR: an [OCRmyPDF](https://ocrmypdf.readthedocs.io) image with French, German, Italian and English, used by `just fetch`, `just ocr …` and by `just predict` on a scan |
 | [rclone](https://rclone.org) | Pull and push the source DBs, model-input files and weights from the S3 bucket |
 | `sqlite3` CLI | `just db-push` (consistent DB snapshot) |
@@ -38,6 +38,7 @@ Steps:
 
 ```sh
 cp .env.example .env                  # then fill it in, see below
+just sync                             # shared .venv for every subproject but OCR
 just ocr build                        # build the OCR image bcul-ocr:17.15.1 (from jbarlow83/ocrmypdf-ubuntu)
 just training data-pull sonar s3      # source DB + model-input files of export s3
 just training weights-pull baseline   # weights of a run, under $IFAGE_DATA_DIR/weights

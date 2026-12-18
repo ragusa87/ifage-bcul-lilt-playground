@@ -84,7 +84,9 @@ artifacts move between them as files (JSONL/HF exports, weights) rather than thr
   list buckets, so without it rclone fails on `CreateBucket`.
 - Long-running steps (harvest, download, OCR, ...) show a `rich` progress bar (done/total, elapsed). The step takes
   a `progress` argument that defaults to a no-op `NullProgress`, so tests run without a terminal.
-- Python tooling is `uv` (`uvx` for one-off tools outside a container).
+- Python tooling is `uv` (`uvx` for one-off tools outside a container). The subprojects form one uv workspace with a
+  shared root `uv.lock` and `.venv`; `dataset/ocr` is excluded and keeps its own lock for its Docker image. Add a
+  dependency to the subproject that uses it, never to the root `pyproject.toml`.
 - Write small, independently testable units with no hidden global state, and write their tests alongside them
   in each subproject's `tests/`. Tests use synthetic fixtures, never real documents.
 - Keep comments to the strict minimum.
@@ -128,7 +130,7 @@ The jury slides are built from `JOURNAL.md`. At the end of every session, add an
 
 | Area      | Recipes                                                                 |
 | --------- | ----------------------------------------------------------------------- |
-| Sync      | `db-pull` `db-push` `pdfs-push` `mount-public` (root, driven by `dataset/sources.toml`) |
+| Sync      | `sync` (uv workspace), `db-pull` `db-push` `pdfs-push` `mount-public` (root, driven by `dataset/sources.toml`) |
 | Dataset   | `fetch` `stats` (root); per source `harvest` `download` `stats`; `ocr run`, `export locate` `split` `build` `push` |
 | Training  | `data-pull` `train` `eval` `bench` `run` `weights-push` `weights-pull` `hub-export` `tensorboard` |
 | Inference | `predict` (root)                                                        |

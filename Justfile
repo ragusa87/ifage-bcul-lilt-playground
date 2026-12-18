@@ -13,6 +13,10 @@ mod portal 'portal/justfile'
 default:
     @just --list
 
+# Install every workspace member into the shared root .venv (OCR keeps its own env and image)
+sync *args:
+    uv sync --all-packages {{args}}
+
 # Run a command inside a subproject, e.g. `just in dataset ls`
 in project +cmd:
     cd {{project}} && {{cmd}}
