@@ -1,0 +1,23 @@
+[project]
+name = "ifage"
+version = "0.1.0"
+requires-python = ">=3.12"
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = [
+    "dataset/common",
+    "dataset/dashboard",
+    "dataset/doab",
+    "dataset/export",
+    "dataset/sonar.ch",
+    "training",
+    "inference",
+    "portal",
+]
+exclude = ["dataset/ocr"]
+
+[tool.uv.sources]
+ifage-common = { workspace = true }

@@ -27,9 +27,6 @@ dev = [
 [tool.uv]
 package = false
 
-[tool.uv.sources]
-ifage-common = { path = "../dataset/common", editable = true }
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

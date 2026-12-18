@@ -21,9 +21,6 @@ dev = ["pytest>=8.0"]
 [tool.uv]
 package = false
 
-[tool.uv.sources]
-ifage-common = { path = "../common", editable = true }
-
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

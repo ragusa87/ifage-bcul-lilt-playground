@@ -21,5 +21,3 @@ package = false
 testpaths = ["tests"]
 pythonpath = ["."]
 
-[tool.uv.sources]
-ifage-common = { path = "../common", editable = true }
