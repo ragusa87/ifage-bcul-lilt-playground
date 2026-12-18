@@ -119,6 +119,9 @@
   .reveal ol.timeline .base { font-size: 0.95em; color: #14213d; }
   .reveal .repo.big { flex-direction: column; gap: 0.6em; margin-top: 1em; }
   .reveal .repo.big img { width: 300px; height: 300px; }
+  .reveal .qrs { display: flex; justify-content: center; gap: 2em; }
+  .reveal .qrs .repo.big { gap: 0.3em; }
+  .reveal .qrs .repo.big img { width: 260px; height: 260px; }
   .reveal .box p.calc { font-size: 0.62em; margin: 0.15em 0; }
   .reveal .box table { font-size: 0.5em; margin: 0.2em 0 0; }
   .reveal .box table td, .reveal .box table th { padding: 0.15em 0.5em; border-color: #d7dde5; }
@@ -1193,9 +1196,17 @@ E --> W
 <section id="questions">
   <p class="kicker">8 · Le code et la suite</p>
   <h2>Questions ?</h2>
-  <div class="repo big">
-    <img src="assets/qr-repo.svg" alt="QR code du dépôt GitHub">
-    <a href="https://github.com/ragusa87/ifage-bcul-lilt-playground">github.com/ragusa87/ifage-bcul-lilt-playground</a>
+  <div class="qrs">
+    <div class="repo big">
+      <img src="assets/qr-repo.svg" alt="QR code du dépôt GitHub">
+      <span>Le code</span>
+      <a href="https://github.com/ragusa87/ifage-bcul-lilt-playground">github.com/ragusa87/ifage-bcul-lilt-playground</a>
+    </div>
+    <div class="repo big">
+      <img src="assets/qr-model.svg" alt="QR code du modèle sur Hugging Face">
+      <span>Le modèle <code>baseline</code></span>
+      <a href="https://huggingface.co/ragusa87/ifage-classify-documents">huggingface.co/ragusa87/ifage-classify-documents</a>
+    </div>
   </div>
 </section>
 
