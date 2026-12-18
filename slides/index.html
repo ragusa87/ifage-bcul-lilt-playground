@@ -702,9 +702,9 @@ trainer.save_model(out / "model")</code></pre>
       <h3>Notre métrique F1</h3>
       <ul>
         <li>Un span est juste seulement si son type et ses bornes sont exacts : TITRE « Rapport annuel » est faux</li>
-        <li>Ici : 3 spans attendus (titre, auteur, date), 4 prédits, 2 justes</li>
+        <li>Ici : 3 spans attendus, 4 prédits, 2 justes</li>
         <li><b>Précision</b> = 2 / 4 = 0,50 <span class="muted">(n'invente pas)</span></li>
-        <li><b>Rappel</b> = 2 / 3 ≈ 0,67 <span class="muted">(n'oublie pas)</span></li>
+        <li><b>Rappel</b> = 2 / 3 ≈ 0,67 : sur les 3 spans attendus, le modèle en retrouve 2 ; il a manqué le titre entier</li>
         <li><b>F1</b> = 2 × P × R / (P + R) ≈ <b>0,57</b></li>
       </ul>
       <p class="calc muted">Exemple inventé</p>
