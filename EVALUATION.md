@@ -58,8 +58,10 @@
   - Start by researching the available tools: you rarely know the right ones up front.
   - Be wary of tools and publications.
   - Establish a baseline as early as possible.
-  - Start simple: do the work by hand first and check inputs and outputs. GPT-4 is often a good
-    starting point (even for images). Use simple tools (Keras) before writing PyTorch code.
+  - Start simple!
+  - Do the work by hand first, and check inputs and outputs.
+  - GPT-4 is often a good starting point (even for images).
+  - Start with simple tools (Keras) before writing PyTorch code.
   - Don't lose anything along the way: keep clean notes, track experiments in WandB, save and back up
     the code.
 
