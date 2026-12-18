@@ -115,6 +115,7 @@
   .reveal ol.timeline .avg b { color: var(--accent); }
   .reveal ol.timeline .data { font-size: 0.95em; color: #14213d; }
   .reveal ol.timeline .data b { color: var(--good); }
+  .reveal ol.timeline .models { margin-top: auto; font-size: 0.85em; color: var(--muted); line-height: 1.5; }
   .reveal ol.timeline .base { font-size: 0.95em; color: #14213d; }
   .reveal .box p.calc { font-size: 0.62em; margin: 0.15em 0; }
   .reveal .box table { font-size: 0.5em; margin: 0.2em 0 0; }
@@ -750,6 +751,7 @@ E --> W
       <span class="why">Premier essai complet, réglages par défaut</span>
       <span class="what">11&nbsp;655 documents SONAR, 5 passages sur les données (epochs)</span>
       <span class="got">Titre juste 89&nbsp;%, auteur 91&nbsp;%, année 81&nbsp;%<br>Mais apprend par cœur : ⅔ des étiquettes marquaient des répétitions</span>
+      <span class="models">Modèles : <code>stage1</code></span>
     </li>
     <li>
       <span class="when">16 déc. · 2&nbsp;h</span>
@@ -761,10 +763,11 @@ E --> W
       <span class="why">Nettoyer les étiquettes, s'arrêter plus tôt</span>
       <span class="what">Seule la 1<sup>re</sup> occurrence étiquetée, 3 passages, 1 fenêtre vide sur 5 gardée</span>
       <span class="got">Titre 87&nbsp;%, auteur 86&nbsp;%, année 73&nbsp;%<br>5× plus rapide ; sur DOAB, titre juste 1 fois sur 3</span>
+      <span class="models">Modèles : <code>baseline</code></span>
     </li>
     <li>
       <span class="when">16 déc. · ~20&nbsp;min chacun</span>
-      <b><code>fast-baseline</code> (+ lr / empty / freeze)</b>
+      <b><code>fast-baseline</code></b>
       <span class="data">Données : <b>SONAR</b></span>
       <span class="avg">Moyenne <b>76,5&nbsp;%</b> (+ 76,4 / 74,7 / 77,4) · test SONAR <code>s3</code></span>
       <span class="base">Part de : LiLT pré-entraîné</span>
@@ -772,6 +775,7 @@ E --> W
       <span class="why">Tester un réglage à la fois, vite</span>
       <span class="what">3&nbsp;000 documents, 1 passage, un seul réglage changé</span>
       <span class="got">Garder 1 fenêtre vide sur 5 : meilleur et 2,2× plus rapide</span>
+      <span class="models">Modèles : <code>fast</code> · <code>fast-lr</code> · <code>fast-empty</code> · <code>fast-freeze</code></span>
     </li>
     <li>
       <span class="when">16 déc. · 7&nbsp;min</span>
@@ -783,18 +787,19 @@ E --> W
       <span class="why">Le modèle SONAR peut-il apprendre une autre source ?</span>
       <span class="what">435 livres DOAB, en partant du modèle SONAR ou de LiLT brut</span>
       <span class="got">Titre juste : 90&nbsp;% en partant de SONAR, 82&nbsp;% sans<br>Sur SONAR, il perd à peine 1,2 point</span>
+      <span class="models">Modèles : <code>doab-ft</code> · <code>doab-scratch</code></span>
     </li>
     <li>
       <span class="when">16 déc. · 10 runs</span>
       <b>Suivis</b>
       <span class="data">Données : <b>mix : DOAB et SONAR</b></span>
       <span class="avg">Moyenne <b>2,5 à 79,4&nbsp;%</b> · tests <code>d3</code> / <code>s3</code></span>
-      <span class="base"><code>doab-ft</code> / <code>doab-scratch</code> -50 / -100 / -200<br><code>fast-seed7</code> / <code>-seed123</code> · <code>fast-1k</code> / <code>-6k</code></span>
       <span class="base">Part de : DOAB : <code>baseline</code> (SONAR) ou LiLT ; SONAR : LiLT</span>
       <span class="gauge" title="7 à 22&nbsp;min chacun"><i style="width:3.5%"></i></span>
       <span class="why">Combien de documents faut-il ? Quelle part de hasard ?</span>
       <span class="what">50 à 200 livres DOAB, 3 tirages aléatoires (seeds), 1&nbsp;000 à 6&nbsp;000 documents SONAR</span>
       <span class="got">50 livres en partant de SONAR ≈ 435 sans<br>Le hasard seul fait varier de 1 à 4 points sur SONAR, 10 à 15 sur DOAB</span>
+      <span class="models">Modèles : <code>doab-ft</code> / <code>doab-scratch</code> -50 / -100 / -200 · <code>fast-seed7</code> / <code>-seed123</code> · <code>fast-1k</code> / <code>-6k</code></span>
     </li>
   </ol>
   <ul class="small" style="width: fit-content; margin: 0.4em auto 0">
