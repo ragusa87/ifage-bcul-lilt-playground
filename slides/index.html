@@ -1252,6 +1252,36 @@ E --> W
   </div>
   <aside class="notes">La démarche du cours (session 14) : préparer l'environnement, demander un plan avant le code, avancer par petites étapes, vérifier (tests, diff, exécution). Je n'ai pas écrit le code à la main, mais j'ai contrôlé les entrées et les sorties : contrôles ponctuels de documents contre le catalogue, comparaison visuelle des rotations, lecture des courbes TensorBoard. Les erreurs ci-dessus étaient silencieuses : le code tournait, les chiffres avaient l'air plausibles. Leçon : la baseline regex est arrivée tard, elle aurait dû venir en premier.</aside>
 </section>
+
+<section id="ce-que-j-ai-appris">
+  <p class="kicker">8 · Le code et la suite</p>
+  <h2>Ce que j'ai appris</h2>
+  <div class="cols even">
+    <div class="box">
+      <h3>Ce que j'ai fait</h3>
+      <ul>
+        <li>Premier entraînement lancé vite : savoir si ça pouvait marcher, et en combien de temps</li>
+        <li>Pendant l'entraînement : analyse du jeu de données, comprendre et remettre en question ce qui avait été fait</li>
+        <li>Après le rapport : tester le modèle pour trouver les problèmes</li>
+      </ul>
+    </div>
+    <div class="box good">
+      <h3>Avec une seconde chance</h3>
+      <ul>
+        <li>L'inverse : analyser et vérifier d'abord, entraîner ensuite</li>
+        <li>Baseline et premiers tests sur un petit jeu de données</li>
+        <li>Vérifier davantage à la main les entrées et les sorties</li>
+      </ul>
+    </div>
+  </div>
+  <div class="box group">
+    <h3>Le modèle est-il assez bon pour le client ?</h3>
+    <ul>
+      <li>Difficile à dire avec les scores seuls : il faut encore du travail, et calibrer la confiance</li>
+    </ul>
+  </div>
+  <aside class="notes">Le premier run (stage1, 5 epochs, environ 10 h sur le L4) a été lancé avant la baseline regex et avant que la règle d'étiquetage soit appliquée. Le rapport et les tests du modèle ont montré les problèmes : étiquettes copiées (en-têtes, années citées), epoch choisie sur le F1 par champ alors que l'année juste baissait, surapprentissage après l'epoch 3. Un run court sur un petit jeu de données les aurait montrés plus tôt et pour moins cher. Les scores ne disent pas encore si le modèle suffit pour la BCUL : il faut un test qui ressemble à ses documents, une confiance calibrée (temperature scaling) et des seuils de revue.</aside>
+</section>
 </section>
 </div>
 </div>
