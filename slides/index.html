@@ -1091,8 +1091,10 @@ E --> W
 <section>
 <section id="problemes">
   <p class="kicker">8 · Le code et la suite</p>
-  <h2>Problèmes</h2>
+  <h2>Problèmes et réussites</h2>
+  <div class="cols even">
   <div class="box bad">
+    <h3>Problèmes</h3>
     <ul>
       <li>Trouve souvent plus d'auteurs que ceux du catalogue (14 livres sur 118 du test DOAB)</li>
       <li>Mauvais auteur détecté avec une confiance élevée dans les dernières pages (index)</li>
@@ -1100,6 +1102,17 @@ E --> W
       <li>Dates vagues (« 2019-2020 ») : cataloguée 2019, détectée 2020</li>
       <li>Mise en page hors du domaine appris : mauvais résultats, sauf avec un entraînement supplémentaire</li>
     </ul>
+  </div>
+  <div class="box good">
+    <h3>Ce qui marche</h3>
+    <ul>
+      <li>Transfer learning efficace sur une autre source : titre juste DOAB 39&nbsp;% → 90&nbsp;% avec 435 livres</li>
+      <li>Peu de données suffisent : 50 livres en partant de SONAR font aussi bien que 435 sans</li>
+      <li>Certaines erreurs se signalent seules par une confiance basse (titre coupé 72&nbsp;%, « Franca » 65&nbsp;%) : revue automatique possible</li>
+      <li>SONAR presque pas oublié : −1,2 point sur le titre après DOAB</li>
+      <li>~10&nbsp;s par livre sur CPU, sans GPU ni service externe</li>
+    </ul>
+  </div>
   </div>
   <p class="small muted">Démos en dessous ↓</p>
 </section>
