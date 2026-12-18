@@ -480,7 +480,7 @@ class S,R,J new
       <li>Sans groupes, 15&nbsp;% des documents de test auraient un « jumeau » dans le train</li>
     </ul>
   </div>
-  <aside class="notes">Chiffres de SONAR (export s2) ; DOAB est découpé avec les mêmes règles. 14 483 documents forment 12 583 groupes : la plupart sont seuls, le plus grand compte 165 documents. Les liens s'enchaînent : si A ressemble à B et B à C, les trois forment un groupe. Gabarit : la mise en page de la première page est regroupée automatiquement (HDBSCAN sur une grille 16×16 des boîtes de mots), puis il faut aussi la même institution, la même collection et le même logiciel de PDF, par exemple des mémoires d'une même école faits avec le même modèle Word. Les 1 414 documents de validation servent aussi à choisir l'époque gardée. Le test accueillera les ~200 documents vérifiés à la main.</aside>
+  <aside class="notes">Chiffres de SONAR (export s2) ; DOAB est découpé avec les mêmes règles. 14 483 documents forment 12 583 groupes : la plupart sont seuls, le plus grand compte 165 documents. Les liens s'enchaînent : si A ressemble à B et B à C, les trois forment un groupe. Gabarit : la mise en page de la première page est regroupée automatiquement (HDBSCAN sur une grille 16×16 des boîtes de mots), puis il faut aussi la même institution, la même collection et le même logiciel de PDF, par exemple des mémoires d'une même école faits avec le même modèle Word. Les 1 414 documents de validation servent aussi à choisir l'epoch gardée. Le test accueillera les ~200 documents vérifiés à la main.</aside>
 </section>
 
 <section id="les-donnees-en-chiffres">
@@ -653,19 +653,19 @@ trainer.save_model(out / "model")</code></pre>
       <ul class="explain">
         <li><b>Transfer learning</b> : on part des poids pré-entraînés de LiLT ; seule la tête est neuve</li>
         <li><b>Warm-up</b> : le taux d'apprentissage monte de 0 sur les 10&nbsp;% premiers pas, pour ne pas abîmer l'encodeur tant que la tête est aléatoire, puis décroît linéairement</li>
-        <li><b>Une évaluation par époque</b> sur val, sauvegarde du checkpoint</li>
-        <li><b>À la fin</b>, le <code>Trainer</code> recharge le checkpoint au meilleur F1, pas la dernière époque : protection contre le surapprentissage</li>
+        <li><b>Une évaluation par epoch</b> sur val, sauvegarde du checkpoint</li>
+        <li><b>À la fin</b>, le <code>Trainer</code> recharge le checkpoint au meilleur F1, pas la dernière epoch : protection contre le surapprentissage</li>
         <li><b>Seed fixe</b> : un run se répète à l'identique</li>
-        <li><b>TensorBoard</b> : courbes de perte et de F1 par époque</li>
+        <li><b>TensorBoard</b> : courbes de perte et de F1 par epoch</li>
       </ul>
     </div>
   </div>
-  <aside class="notes">Chaque réglage est un champ de core.Config, lu dans un fichier TOML et modifiable en ligne de commande ; run.json garde la configuration complète de chaque run. La perte est l'entropie croisée sur les 7 étiquettes, calculée seulement sur le premier sous-token de chaque mot (les autres valent -100 et sont ignorés). bf16 seulement si le GPU le supporte (L4). Un arrêt anticipé (EarlyStoppingCallback) existe mais reste désactivé : en stage 1 le F1 montait jusqu'à l'époque 5, il n'aurait rien arrêté. Une phase « tête seule » (freeze_epochs) demande un second Trainer, car Hugging Face construit l'optimiseur à partir des paramètres qui demandent un gradient ; essayée dans fast-freeze, pas retenue.</aside>
+  <aside class="notes">Chaque réglage est un champ de core.Config, lu dans un fichier TOML et modifiable en ligne de commande ; run.json garde la configuration complète de chaque run. La perte est l'entropie croisée sur les 7 étiquettes, calculée seulement sur le premier sous-token de chaque mot (les autres valent -100 et sont ignorés). bf16 seulement si le GPU le supporte (L4). Un arrêt anticipé (EarlyStoppingCallback) existe mais reste désactivé : en stage 1 le F1 montait jusqu'à l'epoch 5, il n'aurait rien arrêté. Une phase « tête seule » (freeze_epochs) demande un second Trainer, car Hugging Face construit l'optimiseur à partir des paramètres qui demandent un gradient ; essayée dans fast-freeze, pas retenue.</aside>
 </section>
 
 <section id="le-f1-quelle-epoque-garder">
   <p class="kicker">5 · L'entraînement · classer 1/3</p>
-  <h2>Le F1 : quelle époque garder ?</h2>
+  <h2>Le F1 : quelle epoch garder ?</h2>
   <div class="tags">
     <span class="t"><b>Rapport</b><code>B-TITRE</code></span>
     <span class="t"><b>annuel</b><code>I-TITRE</code></span>
@@ -699,15 +699,15 @@ trainer.save_model(out / "model")</code></pre>
       <table>
         <thead><tr><th><code>stage1</code>, val</th><th>Perte</th><th>F1</th></tr></thead>
         <tbody>
-          <tr><td>Époque 1</td><td>0,0265</td><td>0,727</td></tr>
-          <tr><td>Époque 3</td><td>0,0278</td><td>0,771</td></tr>
-          <tr><td>Époque 5</td><td class="drop">0,0360</td><td class="keep">0,787</td></tr>
+          <tr><td>Epoch 1</td><td>0,0265</td><td>0,727</td></tr>
+          <tr><td>Epoch 3</td><td>0,0278</td><td>0,771</td></tr>
+          <tr><td>Epoch 5</td><td class="drop">0,0360</td><td class="keep">0,787</td></tr>
         </tbody>
       </table>
-      <p class="calc">La perte remonte, le F1 monte encore : on garde l'époque au meilleur F1</p>
+      <p class="calc">La perte remonte, le F1 monte encore : on garde l'epoch au meilleur F1</p>
     </div>
   </div>
-  <aside class="notes">Après chaque époque, le Trainer passe les 1 414 documents de validation, sauvegarde un checkpoint et calcule le F1 par span (seqeval). À la fin, il recharge le meilleur (metric_for_best_model="f1", load_best_model_at_end). La perte mesure la certitude sur chaque mot, y compris les milliers de mots O ; le F1 mesure ce qu'on veut : trouver les champs. Limite : le F1 compte des spans, le jury compte des documents. En stage 1, le F1 a gardé l'époque 5 alors que l'année par document était meilleure à l'époque 1 (0,833 contre 0,787 en val) : les étiquettes contenaient des copies d'années (en-têtes, citations) que le F1 récompensait. Corrigé par les étiquettes de l'export s3.</aside>
+  <aside class="notes">Après chaque epoch, le Trainer passe les 1 414 documents de validation, sauvegarde un checkpoint et calcule le F1 par span (seqeval). À la fin, il recharge le meilleur (metric_for_best_model="f1", load_best_model_at_end). La perte mesure la certitude sur chaque mot, y compris les milliers de mots O ; le F1 mesure ce qu'on veut : trouver les champs. Limite : le F1 compte des spans, le jury compte des documents. En stage 1, le F1 a gardé l'epoch 5 alors que l'année par document était meilleure à l'epoch 1 (0,833 contre 0,787 en val) : les étiquettes contenaient des copies d'années (en-têtes, citations) que le F1 récompensait. Corrigé par les étiquettes de l'export s3.</aside>
 </section>
 
 <section id="la-confiance-quel-passage-garder">
@@ -746,7 +746,7 @@ trainer.save_model(out / "model")</code></pre>
       <li>Limite : 0,97 ne veut pas dire « juste 97&nbsp;% du temps », la confiance n'est pas encore calibrée</li>
     </ul>
   </div>
-  <p class="punch">Pendant l'entraînement, le F1 choisit l'époque ; en production, la confiance choisit le passage.</p>
+  <p class="punch">Pendant l'entraînement, le F1 choisit l'epoch ; en production, la confiance choisit le passage.</p>
   <p class="small muted" style="font-size: 0.45em; margin: 0.2em 0 0">Valeurs illustratives</p>
   <aside class="notes">Mêmes valeurs que la slide « Des probabilités au JSON ». Plusieurs auteurs sont possibles, d'où un seuil plutôt qu'un maximum ; s'il n'y en a aucun au-dessus de 0,5, on garde le plus sûr. Une date comme « printemps » peut être étiquetée DATE sans donner d'année, d'où la règle « la plus sûre qui contient une année ». Calibrer la confiance sur les documents de validation reste du travail futur : c'est ce qui permettrait d'envoyer en relecture humaine les champs peu sûrs.</aside>
 </section>
@@ -768,7 +768,7 @@ trainer.save_model(out / "model")</code></pre>
       <ul class="explain">
         <li>Un span compte juste seulement si son type et ses bornes sont exacts</li>
         <li>F1 = 2 × précision × rappel / (précision + rappel)</li>
-        <li>Pourquoi pas la perte : en <code>stage1</code>, la perte val remontait après l'époque 1 alors que le F1 montait encore (0,727 → 0,787)</li>
+        <li>Pourquoi pas la perte : en <code>stage1</code>, la perte val remontait après l'epoch 1 alors que le F1 montait encore (0,727 → 0,787)</li>
       </ul>
     </div>
     <div>
@@ -788,7 +788,7 @@ date = next(s for s in dates_triees if year_from(s.text))</code></pre>
     </div>
   </div>
   <p class="small muted" style="font-size: 0.45em">Simplifié de <code>training/core.py</code> (<code>token_metrics</code>, <code>spans</code>, <code>pick</code>)</p>
-  <aside class="notes">Le F1 par span sert seulement à choisir le checkpoint pendant l'entraînement. Les scores du jury sont ensuite calculés par document : titre juste si similarité ≥ 90 avec le catalogue, auteur juste si un nom prédit correspond, année juste si égale. Les deux ne vont pas toujours ensemble : en stage 1, le F1 préférait l'époque 5 alors que l'année par document était meilleure à l'époque 1 (0,833 contre 0,787). La confiance d'un mot est la moyenne de ses probabilités sur les fenêtres qui le couvrent (fenêtres de 512 tokens avec chevauchement de 128). Elle n'est pas calibrée : la calibration reste du travail futur.</aside>
+  <aside class="notes">Le F1 par span sert seulement à choisir le checkpoint pendant l'entraînement. Les scores du jury sont ensuite calculés par document : titre juste si similarité ≥ 90 avec le catalogue, auteur juste si un nom prédit correspond, année juste si égale. Les deux ne vont pas toujours ensemble : en stage 1, le F1 préférait l'epoch 5 alors que l'année par document était meilleure à l'epoch 1 (0,833 contre 0,787). La confiance d'un mot est la moyenne de ses probabilités sur les fenêtres qui le couvrent (fenêtres de 512 tokens avec chevauchement de 128). Elle n'est pas calibrée : la calibration reste du travail futur.</aside>
 </section>
 
 <section id="combien-de-temps-et-le-premier">
@@ -804,7 +804,7 @@ date = next(s for s in dates_triees if year_from(s.text))</code></pre>
         <tr><td>Envoi S3 des PDF OCR (22,6&nbsp;Gio)</td><td>~1&nbsp;h</td></tr>
         <tr><td>Analyse des premières pages, split</td><td>2&nbsp;min</td></tr>
         <tr><td>Extraction des entrées du modèle</td><td>3&nbsp;min&nbsp;36&nbsp;s</td></tr>
-        <tr><td><b>Entraînement, 5 époques, GPU L4</b></td><td><b>10&nbsp;h&nbsp;25&nbsp;min</b></td></tr>
+        <tr><td><b>Entraînement, 5 epochs, GPU L4</b></td><td><b>10&nbsp;h&nbsp;25&nbsp;min</b></td></tr>
         <tr><td>Inférence, portable (CPU · GPU intégré)</td><td>10,5&nbsp;s · 1,75&nbsp;s par doc.</td></tr>
       </tbody>
     </table>
@@ -824,7 +824,7 @@ date = next(s for s in dates_triees if year_from(s.text))</code></pre>
       </ul>
     </div>
   </div>
-  <aside class="notes">Un run complet prend une nuit : impossible d'itérer souvent avant le jury, d'où les runs plus courts à venir. Titre juste = similarité ≥ 90 sur le texte normalisé (exact : 0,803 en test) ; auteur juste si un nom prédit correspond à un nom du catalogue ; année juste si égale. Inférence sans optimisation : PyTorch 4 threads sur un i7-1360P, 10,5 s par document ; OpenVINO sur le GPU intégré 1,75 s (~2 000 documents par heure). L'époque 1 seule (stage1-e1) donnait déjà en val titre 0,838, auteur 0,881, année 0,833.</aside>
+  <aside class="notes">Un run complet prend une nuit : impossible d'itérer souvent avant le jury, d'où les runs plus courts à venir. Titre juste = similarité ≥ 90 sur le texte normalisé (exact : 0,803 en test) ; auteur juste si un nom prédit correspond à un nom du catalogue ; année juste si égale. Inférence sans optimisation : PyTorch 4 threads sur un i7-1360P, 10,5 s par document ; OpenVINO sur le GPU intégré 1,75 s (~2 000 documents par heure). L'epoch 1 seule (stage1-e1) donnait déjà en val titre 0,838, auteur 0,881, année 0,833.</aside>
 </section>
 
 <section id="chronologie-des-entrainements">
@@ -836,7 +836,7 @@ date = next(s for s in dates_triees if year_from(s.text))</code></pre>
       <b><code>stage1</code></b>
       <span class="gauge" title="10&nbsp;h&nbsp;25"><i style="width:100.0%"></i></span>
       <span class="why">Premier essai complet, réglages par défaut</span>
-      <span class="what">11&nbsp;655 documents SONAR, 5 passages sur les données (époques)</span>
+      <span class="what">11&nbsp;655 documents SONAR, 5 passages sur les données (epochs)</span>
       <span class="got">Titre juste 89&nbsp;%, auteur 91&nbsp;%, année 81&nbsp;%<br>Mais apprend par cœur : ⅔ des étiquettes marquaient des répétitions</span>
     </li>
     <li>
@@ -874,35 +874,35 @@ date = next(s for s in dates_triees if year_from(s.text))</code></pre>
   </ol>
   <ul class="small" style="width: fit-content; margin: 0.8em auto 0">
     <li><b>Problème</b> (<code>stage1</code>) : 10&nbsp;h par entraînement, trop lent pour itérer</li>
-    <li><b>Solution</b> : 1<sup>re</sup> occurrence des étiquettes + moins de fenêtres vides + moins d'époques (3 au lieu de 5) → 2&nbsp;h par entraînement</li>
+    <li><b>Solution</b> : 1<sup>re</sup> occurrence des étiquettes + moins de fenêtres vides + moins d'epochs (3 au lieu de 5) → 2&nbsp;h par entraînement</li>
   </ul>
   <p class="small muted">Jauge : durée d'entraînement, pleine à 10&nbsp;h&nbsp;25 · score : % de documents de test justes · 1 point = 1&nbsp;% · détail sur les slides suivantes</p>
   <aside class="notes">Chaque étape répond à ce que la précédente a montré. stage1 : réglages standard de fine-tuning, mais 10 h et la perte val qui monte. baseline : on corrige la cause (les copies d'étiquettes) et on raccourcit. fast : runs courts pour comparer des réglages un par un. Stage 2 : transfer learning vers une nouvelle source, contre un témoin entraîné depuis LiLT brut. Suivis : courbe du nombre de documents nécessaires, bruit dû à la seed, effet de la taille du train. stage1 est mesuré sur s2 test, les autres sur s3 test : pas exactement les mêmes documents. Les scores sont l'exactitude par document : 0,871 en titre veut dire que 87,1 % des documents de test ont le bon titre ; passer de 0,871 à 0,859 fait perdre 1,2 point, soit 12 titres justes de moins sur 1 000. Répétitions : stage1 étiquetait chaque occurrence du titre, de l'auteur et de l'année, y compris dans les en-têtes et la bibliographie. Entraînements sur un GPU L4.</aside>
 </section>
 <section id="surapprentissage-apres-l-epoque-3">
   <p class="kicker">6 · Problèmes et corrections · chronologie 1/6</p>
-  <h2><code>stage1</code> : surapprentissage après l'époque 3</h2>
+  <h2><code>stage1</code> : surapprentissage après l'epoch 3</h2>
   <div class="chart">
     <div>
-      <b>Perte par époque</b><br/>
+      <b>Perte par epoch</b><br/>
       <span class="key" style="border-color: var(--good)"></span>train
       <span class="key" style="border-color: var(--bad)"></span>validation
-      <img src="assets/loss.svg" alt="Perte train et validation par époque">
+      <img src="assets/loss.svg" alt="Perte train et validation par epoch">
     </div>
     <div>
-      <b>Scores en validation par époque</b><br/>
+      <b>Scores en validation par epoch</b><br/>
       <span class="key" style="border-color: var(--accent)"></span>F1 des étiquettes
       <span class="key" style="border-color: var(--bad); border-top-style: dashed"></span>exactitude de l'année par document
-      <img src="assets/scores.svg" alt="F1 et exactitude de l'année par époque">
+      <img src="assets/scores.svg" alt="F1 et exactitude de l'année par epoch">
     </div>
   </div>
   <ul class="small">
-    <li>La perte train baisse, la perte val monte dès l'époque 2 (0,0265 → 0,0360) : le modèle mémorise</li>
+    <li>La perte train baisse, la perte val monte dès l'epoch 2 (0,0265 → 0,0360) : le modèle mémorise</li>
     <li><b>F1</b> : note des étiquettes mot à mot ; elle baisse si le modèle marque un mot à tort ou en oublie un</li>
     <li>Le F1 des étiquettes monte encore (0,727 → 0,787), mais le score de l'année par document baisse (0,833 → 0,787)</li>
-    <li>Décision : arrêter à 3 époques au plus, et choisir le checkpoint sur l'exactitude par document</li>
+    <li>Décision : arrêter à 3 epochs au plus, et choisir le checkpoint sur l'exactitude par document</li>
   </ul>
-  <aside class="notes">Axe horizontal : époques 1 à 5 ; trait pointillé vertical : époque 3. La perte train (moyenne des 1 000 derniers pas de chaque époque, journal TensorBoard du run) vaut 0,0238 / 0,0184 / 0,0123 / 0,0084 / 0,0049 aux époques 1 à 5 : l'écart avec la val passe de 1,1× à l'époque 1 à 7× à l'époque 5. Elle chute à chaque début d'époque : le modèle revoit des fenêtres déjà vues. F1, exemple : le modèle marque 10 groupes de mots, dont 8 justes (précision 80 %) ; il y avait 10 étiquettes à trouver, il en trouve 8 (rappel 80 %) ; F1 = 80 %. F1 : calculé par seqeval sur les groupes de mots (spans) ; un span compte juste seulement si ses mots et son champ sont exactement ceux de l'étiquette ; F1 = 2 × précision × rappel / (précision + rappel), une moyenne harmonique. Pourquoi le F1 monte alors que l'année se dégrade : les étiquettes contiennent des copies (années de la bibliographie, en-têtes), le modèle apprend à toutes les marquer, puis l'assemblage choisit plus souvent une mauvaise année. Le checkpoint gardé était celui du meilleur F1, donc l'époque 5. Suivi avec TensorBoard en local (W&B écarté : il envoie les journaux aux États-Unis).</aside>
+  <aside class="notes">Axe horizontal : epochs 1 à 5 ; trait pointillé vertical : epoch 3. La perte train (moyenne des 1 000 derniers pas de chaque epoch, journal TensorBoard du run) vaut 0,0238 / 0,0184 / 0,0123 / 0,0084 / 0,0049 aux epochs 1 à 5 : l'écart avec la val passe de 1,1× à l'epoch 1 à 7× à l'epoch 5. Elle chute à chaque début d'epoch : le modèle revoit des fenêtres déjà vues. F1, exemple : le modèle marque 10 groupes de mots, dont 8 justes (précision 80 %) ; il y avait 10 étiquettes à trouver, il en trouve 8 (rappel 80 %) ; F1 = 80 %. F1 : calculé par seqeval sur les groupes de mots (spans) ; un span compte juste seulement si ses mots et son champ sont exactement ceux de l'étiquette ; F1 = 2 × précision × rappel / (précision + rappel), une moyenne harmonique. Pourquoi le F1 monte alors que l'année se dégrade : les étiquettes contiennent des copies (années de la bibliographie, en-têtes), le modèle apprend à toutes les marquer, puis l'assemblage choisit plus souvent une mauvaise année. Le checkpoint gardé était celui du meilleur F1, donc l'epoch 5. Suivi avec TensorBoard en local (W&B écarté : il envoie les journaux aux États-Unis).</aside>
 </section>
 <section id="vitesse-premiere-occurrence-et-fenetres-vides">
   <p class="kicker">6 · Problèmes et corrections · chronologie 2/6</p>
@@ -925,9 +925,9 @@ date = next(s for s in dates_triees if year_from(s.text))</code></pre>
     </div>
   </div>
   <ul class="small" style="width: fit-content; margin: 0.4em auto 0">
-    <li><b>Problème</b> : ⅔ des étiquettes marquaient des copies (en-têtes, bibliographie), le modèle mémorise dès l'époque 2</li>
+    <li><b>Problème</b> : ⅔ des étiquettes marquaient des copies (en-têtes, bibliographie), le modèle mémorise dès l'epoch 2</li>
     <li><b>Changement</b> : 1<sup>re</sup> occurrence seulement, les fenêtres vides passent de 57 à 89&nbsp;% ; on n'en garde qu'1 sur 5</li>
-    <li><b>Effet</b> : avec 3 époques au lieu de 5, 5× plus rapide (10&nbsp;h&nbsp;25 → 2&nbsp;h), mais le score de l'année diminue : pas mieux que le 1<sup>er</sup> nombre à 4 chiffres</li>
+    <li><b>Effet</b> : avec 3 epochs au lieu de 5, 5× plus rapide (10&nbsp;h&nbsp;25 → 2&nbsp;h), mais le score de l'année diminue : pas mieux que le 1<sup>er</sup> nombre à 4 chiffres</li>
   </ul>
   <p class="small muted">Une fenêtre = 512 tokens ; vide = aucun mot titre, auteur ou date · un carré ≈ 1&nbsp;% des fenêtres · SONAR train</p>
   <aside class="notes">Réglages identiques sinon : taux 5e-5, échauffement 10 %, lots de 8, seed 42. stage1 est mesuré sur s2 test et baseline sur s3 test : le nouveau split déplace 4 242 documents, donc la comparaison SONAR est indicative ; DOAB est le même ensemble pour les deux. Un run complet par nuit était trop lent pour itérer : la baseline en 2 h permet de lancer des variantes dans la journée. Fenêtres d'entraînement : stage1 137 884 (57 % vides), baseline 40 153 (toutes les étiquetées et 20 % des vides). Marges : une occurrence entièrement dans les 10 % du haut ou du bas de la page est ignorée ; ensuite seule la première de chaque valeur du catalogue, dans l'ordre de lecture, est étiquetée. La règle (regex, training/tools.py) prend le premier nombre entre 1500 et 2099 dans les pages lues ; c'est notre baseline au sens du cours, à ne pas confondre avec le run nommé baseline. Titre et auteur restent presque égaux entre stage1 et baseline. Le score de l'année de baseline ne bat plus la regex sur SONAR : moins d'années étiquetées, le modèle s'abstient plus (précision 0,892). Scores, % de documents justes titre / auteur / année : test SONAR regex — / — / 73, stage1 89 / 91 / 81, baseline 87 / 86 / 73 ; DOAB regex — / — / 68, stage1 53 / 67 / 83, baseline 37 / 53 / 85. Pages du schéma inventées. Fenêtres vides : 138 907 fenêtres dont 15 465 avec au moins une étiquette et 123 442 vides. On garde toutes les fenêtres étiquetées et 20 % des vides, 24 688, tirées une fois au hasard avec la seed 42 (keep_windows dans training/core.py), soit 40 153. La part de vides a grimpé de 57 % à 89 % quand on n'a plus étiqueté que la première occurrence : la plupart des pages ne contiennent ni titre, ni auteur, ni date. Le 3,4× : nombre de pas d'entraînement avec toutes les fenêtres contre 20 % des vides, à étiquettes égales. Garder un peu de vides : le modèle doit voir des pages où il n'y a rien à trouver ; mesuré sur les runs courts, 1 sur 5 est plus rapide (18 contre 39 min) et meilleur que toutes. stage1 : export s2 ; 1re occurrence et baseline : export s3. Étiqueter moins ne supprime aucune fenêtre : les fenêtres sont découpées dans les pages avant l'étiquetage. Les 1 023 fenêtres de plus viennent du split : s3 déplace 4 242 documents, le train compte toujours 11 655 documents mais pas les mêmes.</aside>
@@ -974,7 +974,7 @@ date = next(s for s in dates_triees if year_from(s.text))</code></pre>
     <li><b>Il oublie à peine SONAR</b> : −1,2 point en titre, −2 en auteur</li>
     <li><b>Peu de données suffisent</b> : 435 livres et 7&nbsp;min pour passer de 39&nbsp;% à 90&nbsp;% de titres justes sur DOAB</li>
   </ul>
-  <aside class="notes">Réglages : 435 documents DOAB, 5 époques, pas d'apprentissage 2e-5 (plus bas, pour ne pas effacer SONAR), 7 min sur le L4. Transfert : +7,6 points en titre et en auteur contre LiLT brut. Nouvel export DOAB d3 (435 / 28 / 118, split par groupes) parce que d2 test n'avait que 22 documents. Un document de test vaut 0,85 point en titre et année, 1,5 point en auteur (66 étiquetés) : les petits écarts ne comptent pas. Score auteur strict (tous les noms justes, aucun en trop) : doab-ft 0,485, doab-scratch 0,470. Les volumes collectifs (éditeurs scientifiques) sont 297 des 435 documents de train mais 6 des 118 de test.</aside>
+  <aside class="notes">Réglages : 435 documents DOAB, 5 epochs, pas d'apprentissage 2e-5 (plus bas, pour ne pas effacer SONAR), 7 min sur le L4. Transfert : +7,6 points en titre et en auteur contre LiLT brut. Nouvel export DOAB d3 (435 / 28 / 118, split par groupes) parce que d2 test n'avait que 22 documents. Un document de test vaut 0,85 point en titre et année, 1,5 point en auteur (66 étiquetés) : les petits écarts ne comptent pas. Score auteur strict (tous les noms justes, aucun en trop) : doab-ft 0,485, doab-scratch 0,470. Les volumes collectifs (éditeurs scientifiques) sont 297 des 435 documents de train mais 6 des 118 de test.</aside>
 </section>
 <section id="combien-de-documents-doab-faut-il">
   <p class="kicker">6 · Résultats · chronologie 5/6</p>
@@ -1005,7 +1005,7 @@ date = next(s for s in dates_triees if year_from(s.text))</code></pre>
     <li><b>Avoir plus de documents SONAR aide beaucoup au début</b> : +11 points de titre de 1&nbsp;000 à 3&nbsp;000, puis ~2 par étape</li>
     <li><b>Sur DOAB, plus de documents SONAR n'aide pas</b> : titre 40, 60 puis 39&nbsp;%, sans tendance</li>
   </ul>
-  <aside class="notes">Pourquoi : savoir quels écarts entre runs sont réels avant de conclure, et si plus de données SONAR vaudrait la peine. Seeds 42 / 7 / 123, test SONAR titre / auteur / année : 0,834 / 0,813 / 0,647 ; 0,828 / 0,806 / 0,680 ; 0,820 / 0,802 / 0,644. DOAB : 0,599 / 0,889 / 0,633 ; 0,754 / 0,794 / 0,740 ; 0,635 / 0,857 / 0,608. Seeds : tout est identique sauf la seed (ordre des données, fenêtres vides tirées, initialisation de la tête). Sur SONAR (1 415 documents) le bruit est faible ; sur DOAB (581 documents, mises en page différentes) il est énorme, donc les comparaisons DOAB du premier playground (chronologie 3/6) sont à prendre avec prudence. Taille du train, test SONAR titre / auteur / année : 1 000 documents (7 min) 0,724 / 0,765 / 0,555 ; 3 000 (13 min) 0,834 / 0,813 / 0,647 ; 6 000 (22 min) 0,852 / 0,826 / 0,704 ; 11 655, 3 époques (2 h) 0,871 / 0,858 / 0,725. Sur le graphique, les tailles sont espacées régulièrement, pas à l'échelle. Durées : entraînement seul, sans les évaluations ; les runs à 1 époque sauf la baseline. Sur DOAB la taille du train SONAR ne donne pas de tendance (titre 0,399 / 0,599 / 0,389).</aside>
+  <aside class="notes">Pourquoi : savoir quels écarts entre runs sont réels avant de conclure, et si plus de données SONAR vaudrait la peine. Seeds 42 / 7 / 123, test SONAR titre / auteur / année : 0,834 / 0,813 / 0,647 ; 0,828 / 0,806 / 0,680 ; 0,820 / 0,802 / 0,644. DOAB : 0,599 / 0,889 / 0,633 ; 0,754 / 0,794 / 0,740 ; 0,635 / 0,857 / 0,608. Seeds : tout est identique sauf la seed (ordre des données, fenêtres vides tirées, initialisation de la tête). Sur SONAR (1 415 documents) le bruit est faible ; sur DOAB (581 documents, mises en page différentes) il est énorme, donc les comparaisons DOAB du premier playground (chronologie 3/6) sont à prendre avec prudence. Taille du train, test SONAR titre / auteur / année : 1 000 documents (7 min) 0,724 / 0,765 / 0,555 ; 3 000 (13 min) 0,834 / 0,813 / 0,647 ; 6 000 (22 min) 0,852 / 0,826 / 0,704 ; 11 655, 3 epochs (2 h) 0,871 / 0,858 / 0,725. Sur le graphique, les tailles sont espacées régulièrement, pas à l'échelle. Durées : entraînement seul, sans les évaluations ; les runs à 1 epoch sauf la baseline. Sur DOAB la taille du train SONAR ne donne pas de tendance (titre 0,399 / 0,599 / 0,389).</aside>
 </section>
 <section id="les-reglages-de-l-entrainement">
   <p class="kicker">6 · Résultats</p>
@@ -1039,7 +1039,7 @@ date = next(s for s in dates_triees if year_from(s.text))</code></pre>
     </div>
   </div>
   <p class="small muted">Un fichier TOML par expérience · essais et résultats par réglage : <code>training/HYPERPARAMETERS.md</code></p>
-  <aside class="notes">stage1 : 5 époques, taux 5e-5 avec 10 % d'échauffement puis décroissance linéaire, lots de 8, weight decay 0,01, bf16 sur le L4, seed 42. Lots de 8 et bf16 sont déjà en place : ce ne sont plus des leviers de vitesse. Le vrai levier : 57 % des fenêtres sont vides ; en garder 20 % divise le nombre de pas par ~1,8.</aside>
+  <aside class="notes">stage1 : 5 epochs, taux 5e-5 avec 10 % d'échauffement puis décroissance linéaire, lots de 8, weight decay 0,01, bf16 sur le L4, seed 42. Lots de 8 et bf16 sont déjà en place : ce ne sont plus des leviers de vitesse. Le vrai levier : 57 % des fenêtres sont vides ; en garder 20 % divise le nombre de pas par ~1,8.</aside>
 </section>
 
 <section id="exemple-la-page-et-la-sortie">
@@ -1115,8 +1115,8 @@ date = next(s for s in dates_triees if year_from(s.text))</code></pre>
       <h3>Itérations lentes</h3>
       <ul class="mood">
         <li>❌ 57,2&nbsp;% des fenêtres sans aucune étiquette, 10&nbsp;h par run</li>
-        <li>➖ Surapprentissage après l'époque 3</li>
-        <li>✅ Runs courts : 20&nbsp;% des fenêtres vides, sous-ensembles, 3 époques au plus</li>
+        <li>➖ Surapprentissage après l'epoch 3</li>
+        <li>✅ Runs courts : 20&nbsp;% des fenêtres vides, sous-ensembles, 3 epochs au plus</li>
       </ul>
     </div>
     <div class="box">
@@ -1191,7 +1191,7 @@ date = next(s for s in dates_triees if year_from(s.text))</code></pre>
     <li>Même livre, même code : seuls les poids changent. <code>doab-ft</code> part de <code>baseline</code> et apprend la mise en page des éditeurs DOAB</li>
     <li>Sur les 118 livres du test DOAB : titre juste 39&nbsp;% → 90&nbsp;%</li>
   </ul>
-  <aside class="notes">Livre du test DOAB d3, jamais vu par aucun des deux modèles. baseline (SONAR seul, 3 époques) : titre et auteurs non trouvés, seule la date 2022 sort, à 83,6 %, page 4. doab-ft (baseline fine-tuné 5 époques sur 435 livres DOAB, pas d'apprentissage 2e-5, 7 min sur le L4) : titre 100,0 %, deux éditeurs 99,8 et 99,5 %, date 99,9 %. Sur d3 test, titre / auteur / année : baseline 0,390 / 0,682 / 0,822, doab-ft 0,898 / 0,712 / 0,839. Les couvertures IntechOpen, titre centré sur fond rouge, ne ressemblent à rien dans SONAR.</aside>
+  <aside class="notes">Livre du test DOAB d3, jamais vu par aucun des deux modèles. baseline (SONAR seul, 3 epochs) : titre et auteurs non trouvés, seule la date 2022 sort, à 83,6 %, page 4. doab-ft (baseline fine-tuné 5 epochs sur 435 livres DOAB, pas d'apprentissage 2e-5, 7 min sur le L4) : titre 100,0 %, deux éditeurs 99,8 et 99,5 %, date 99,9 %. Sur d3 test, titre / auteur / année : baseline 0,390 / 0,682 / 0,822, doab-ft 0,898 / 0,712 / 0,839. Les couvertures IntechOpen, titre centré sur fond rouge, ne ressemblent à rien dans SONAR.</aside>
 </section>
 <section id="le-depot-et-la-suite-pour">
   <p class="kicker">8 · Le code et la suite</p>

@@ -226,7 +226,7 @@ SIZE_SCORES = {"titre": [0.724, 0.834, 0.852, 0.871], "auteur": [0.765, 0.813, 0
 def size_chart(out: Path) -> None:
     series = {field: (FIELD_COLOURS[field], values, None) for field, values in SIZE_SCORES.items()}
     (out / "size-sonar.svg").write_text(lines_svg(SIZE_DOCS, series, y_min=0.5,
-                                                  x_label="Documents SONAR d'entraînement (11 655 : 3 époques)"))
+                                                  x_label="Documents SONAR d'entraînement (11 655 : 3 epochs)"))
 
 
 SEEDS = {"SONAR": {"titre": [0.834, 0.828, 0.820], "auteur": [0.813, 0.806, 0.802], "année": [0.647, 0.680, 0.644]},
@@ -269,7 +269,7 @@ def seed_chart(out: Path) -> None:
     (out / "seeds.svg").write_text(spread_svg(rows, 0.5, 1.0))
 
 
-EPOCH_AXIS = "Époque (passage sur les données)"
+EPOCH_AXIS = "Epoch (passage sur les données)"
 
 
 def epoch_charts(out: Path) -> None:
