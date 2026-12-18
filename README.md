@@ -6,6 +6,10 @@ PDF's first and last pages and extracts its **title**, **authors** and **publica
 **Slides (French):** https://ragusa87.github.io/ifage-bcul-lilt-playground (published from `slides/` on every push to
 `main`, see [slides/README.md](slides/README.md)).
 
+**Model:** the `baseline` run is published at https://huggingface.co/ragusa87/ifage-classify-documents (MIT, with its
+training document list and scores; `just training hub-export`). A git-ignored copy in `inference/weights/baseline` lets
+`just serve` and `just predict` run it without the data drive.
+
 ## Reviewer map
 
 | Where | What |
