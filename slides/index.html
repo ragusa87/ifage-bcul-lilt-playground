@@ -727,7 +727,9 @@ trainer.save_model(out / "model")</code></pre>
           <tr><td>Epoch 5</td><td class="drop">0,0360</td><td class="keep">0,787</td></tr>
         </tbody>
       </table>
-      <p class="calc">La perte remonte, le F1 monte encore : on garde l'epoch au meilleur F1</p>
+      <p class="calc"><b>Perte</b> : mot par mot, selon la certitude ; quelques erreurs très sûres la font monter</p>
+      <p class="calc"><b>F1</b> : spans entiers, juste ou faux ; c'est le résultat qui compte</p>
+      <p class="calc">Perte plus haute et F1 meilleur : on garde l'epoch au meilleur F1</p>
     </div>
   </div>
   <aside class="notes">Après chaque epoch, le Trainer passe les 1 414 documents de validation, sauvegarde un checkpoint et calcule le F1 par span (seqeval). À la fin, il recharge le meilleur (metric_for_best_model="f1", load_best_model_at_end). La perte mesure la certitude sur chaque mot, y compris les milliers de mots O ; le F1 mesure ce qu'on veut : trouver les champs. Limite : le F1 compte des spans, le jury compte des documents. En stage 1, le F1 a gardé l'epoch 5 alors que l'année par document était meilleure à l'epoch 1 (0,833 contre 0,787 en val) : les étiquettes contenaient des copies d'années (en-têtes, citations) que le F1 récompensait. Corrigé par les étiquettes de l'export s3.</aside>
