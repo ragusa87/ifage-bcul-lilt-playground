@@ -670,7 +670,7 @@ trainer.save_model(out / "model")</code></pre>
 <section id="le-f1-quelle-epoque-garder">
   <p class="kicker">5 · L'entraînement · classer 1/3</p>
   <h2>Comment classifier la performance du modèle ?</h2>
-  <p class="subtitle">Par défaut, le <code>Trainer</code> ne mesure que la perte et garde l'epoch où elle est la plus basse ; nous avons dû ajouter notre propre métrique : le F1 par span</p>
+  <p class="subtitle">On ne peut pas évaluer le modèle avec la perte seule : nous avons dû ajouter notre propre métrique (F1)</p>
   <div class="tags">
     <span class="lbl">Attendu</span>
     <span class="t"><b>Rapport</b><code>B-TITRE</code></span>
