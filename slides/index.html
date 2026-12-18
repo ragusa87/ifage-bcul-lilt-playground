@@ -113,6 +113,8 @@
   .reveal .demo-meta b { color: var(--accent); }
   .reveal ol.timeline .avg { font-size: 0.95em; color: #14213d; background: #eef4fb; border-radius: 4px; padding: 0.1em 0.3em; }
   .reveal ol.timeline .avg b { color: var(--accent); }
+  .reveal ol.timeline .data { font-size: 0.95em; color: #14213d; }
+  .reveal ol.timeline .data b { color: var(--good); }
   .reveal ol.timeline .base { font-size: 0.95em; color: #14213d; }
   .reveal .box p.calc { font-size: 0.62em; margin: 0.15em 0; }
   .reveal .box table { font-size: 0.5em; margin: 0.2em 0 0; }
@@ -740,7 +742,8 @@ E --> W
   <ol class="timeline">
     <li>
       <span class="when">15 déc. · 10&nbsp;h&nbsp;25</span>
-      <b><code>stage1</code> (SONAR)</b>
+      <b><code>stage1</code></b>
+      <span class="data">Données : <b>SONAR</b></span>
       <span class="avg">Moyenne <b>86,7&nbsp;%</b> · test SONAR <code>s2</code></span>
       <span class="base">Part de : LiLT pré-entraîné</span>
       <span class="gauge" title="10&nbsp;h&nbsp;25"><i style="width:100.0%"></i></span>
@@ -750,7 +753,8 @@ E --> W
     </li>
     <li>
       <span class="when">16 déc. · 2&nbsp;h</span>
-      <b><code>baseline</code> (SONAR)</b>
+      <b><code>baseline</code></b>
+      <span class="data">Données : <b>SONAR</b></span>
       <span class="avg">Moyenne <b>81,8&nbsp;%</b> · test SONAR <code>s3</code></span>
       <span class="base">Part de : LiLT pré-entraîné</span>
       <span class="gauge" title="2&nbsp;h"><i style="width:19.2%"></i></span>
@@ -761,6 +765,7 @@ E --> W
     <li>
       <span class="when">16 déc. · ~20&nbsp;min chacun</span>
       <b><code>fast-baseline</code> (+ lr / empty / freeze)</b>
+      <span class="data">Données : <b>SONAR</b></span>
       <span class="avg">Moyenne <b>76,5&nbsp;%</b> (+ 76,4 / 74,7 / 77,4) · test SONAR <code>s3</code></span>
       <span class="base">Part de : LiLT pré-entraîné</span>
       <span class="gauge" title="~20&nbsp;min chacun"><i style="width:3.2%"></i></span>
@@ -771,6 +776,7 @@ E --> W
     <li>
       <span class="when">16 déc. · 7&nbsp;min</span>
       <b><code>doab-ft</code> / <code>doab-scratch</code></b>
+      <span class="data">Données : <b>DOAB</b></span>
       <span class="avg">Moyenne <b>81,6&nbsp;%</b> / 76,0&nbsp;% · test DOAB <code>d3</code></span>
       <span class="base">Part de : <code>baseline</code> (SONAR) / LiLT pré-entraîné</span>
       <span class="gauge" title="7&nbsp;min"><i style="width:1.2%"></i></span>
@@ -781,6 +787,7 @@ E --> W
     <li>
       <span class="when">16 déc. · 10 runs</span>
       <b>Suivis</b>
+      <span class="data">Données : <b>mix : DOAB et SONAR</b></span>
       <span class="avg">Moyenne <b>2,5 à 79,4&nbsp;%</b> · tests <code>d3</code> / <code>s3</code></span>
       <span class="base"><code>doab-ft</code> / <code>doab-scratch</code> -50 / -100 / -200<br><code>fast-seed7</code> / <code>-seed123</code> · <code>fast-1k</code> / <code>-6k</code></span>
       <span class="base">Part de : DOAB : <code>baseline</code> (SONAR) ou LiLT ; SONAR : LiLT</span>
