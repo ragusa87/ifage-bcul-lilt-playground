@@ -291,7 +291,7 @@ class NN black
   <ul class="small">
     <li><b>XLM-RoBERTa</b> : la partie texte. Meta (Facebook AI), 2019 ; texte du web en ~100 langues, dont le français</li>
     <li><b>LiLT</b> : la partie mise en page. Université SCUT et INTSIG (Chine), 2022 ; ~11 millions de pages scannées</li>
-    <li>Ensemble, un <b>encodeur</b> de type BERT, pas un LLM conversationnel : il lit, il n'écrit pas</li>
+    <li>Ensemble, un <b>encodeur</b> de type BERT, pas un LLM conversationnel</li>
     <li>Chaque vecteur résume le mot, son contexte (« Histoire de » ≠ « Université de ») et sa position ; pas encore de titre ni d'auteur</li>
     <li><b>Écartés</b> : LayoutLMv3 / LayoutXLM (licence non commerciale), XLM-R ou CamemBERT seuls (sans mise en page), Docling (pas d'extraction)</li>
     <li><b>Transfer learning</b> : nous partons de ces poids pré-entraînés et ajoutons la tête qui décide titre, auteur ou date</li>
