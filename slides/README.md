@@ -52,6 +52,8 @@ The IFAGE jury grades the approach: goal and problem, dataset, challenges, metri
 
 ## Layout
 
+- Links to other sites take `target="_blank" rel="noopener"`: the portal shows the deck in an iframe, and sites such as
+  GitHub and Hugging Face refuse to load inside one.
 - Classes: `.box` (`.good` green, `.bad` red), `.cols` (2 columns; add `.even` for equal widths and heights),
   `.cols3` (3 columns, or 4 with `style="grid-template-columns: repeat(4, 1fr)"`), `.group` (full-width box below the
   columns), `.legend`, `.small`, `.muted`, `.stat`.
