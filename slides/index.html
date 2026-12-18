@@ -1088,6 +1088,20 @@ E --> W
 </section>
 </section>
 
+<section>
+<section id="problemes">
+  <p class="kicker">8 · Le code et la suite</p>
+  <h2>Problèmes</h2>
+  <div class="box bad">
+    <ul>
+      <li>Mauvais auteur détecté avec une confiance élevée dans les dernières pages (index)</li>
+      <li>Titre coupé, avec la fin du titre prise pour un auteur</li>
+      <li>Mise en page hors du domaine appris : mauvais résultats, sauf avec un entraînement supplémentaire</li>
+    </ul>
+  </div>
+  <p class="small muted">Démos en dessous ↓</p>
+</section>
+
 <section id="demo-le-modele-sur-deux-livres">
   <p class="kicker">8 · Le code et la suite</p>
   <h2>Démo : le modèle sur deux livres jamais vus</h2>
@@ -1153,6 +1167,7 @@ E --> W
     <li>Même livre, même code : seuls les poids changent. <code>doab-ft</code> part de <code>baseline</code> et apprend la mise en page des éditeurs DOAB</li>
   </ul>
   <aside class="notes">Livre du test DOAB d3, jamais vu par aucun des deux modèles. baseline (SONAR seul, 3 epochs) : titre et auteurs non trouvés, seule la date 2022 sort, à 83,6 %, page 4. doab-ft (baseline fine-tuné 5 epochs sur 435 livres DOAB, pas d'apprentissage 2e-5, 7 min sur le L4) : titre 100,0 %, deux éditeurs 99,8 et 99,5 %, date 99,9 %. Sur d3 test, titre / auteur / année : baseline 0,390 / 0,682 / 0,822, doab-ft 0,898 / 0,712 / 0,839. Les couvertures IntechOpen, titre centré sur fond rouge, ne ressemblent à rien dans SONAR.</aside>
+</section>
 </section>
 
 <section id="le-depot-et-la-suite-pour">
