@@ -314,7 +314,6 @@ class H,T,J new
     <li>La tête : une seule couche linéaire, 768 → 7 étiquettes (5&nbsp;383 paramètres)</li>
     <li>Le fine-tuning entraîne la tête et ajuste tout le modèle : 283,6&nbsp;M de paramètres</li>
     <li>La probabilité (softmax) des étiquettes donne la confiance de chaque champ</li>
-    <li>B- ouvre un nouveau champ : plusieurs auteurs sortent séparés, coupés par un B- ou un mot O (« et »)</li>
   </ul>
   <p class="small muted">En vert : nos ajouts ; l'assemblage est du code</p>
   <aside class="notes">Les 7 étiquettes : O, B-TITRE, I-TITRE, B-AUTEUR, I-AUTEUR, B-DATE, I-DATE. Un mot coupé en plusieurs sous-tokens porte son étiquette sur le premier seulement. Limite : à l'export, un B- n'est posé qu'après un mot d'un autre champ ; deux auteurs collés sans mot entre eux reçoivent B- puis I- et sortent fusionnés. Paramètres : 192,0 M d'embeddings de mots (vocabulaire de 250 002 tokens), 85,5 M pour les couches texte et leurs autres embeddings, 6,1 M pour la mise en page, 5 383 pour la tête ; 283,6 M en tout. Entraîner la tête seule ne suffit pas : l'encodeur doit s'adapter à la tâche.</aside>
@@ -342,6 +341,7 @@ class W,S,R new
     <li>La même couche s'applique à chaque token, indépendamment</li>
     <li>Chaque étiquette a sa ligne de 768 poids : son score mesure à quel point le vecteur lui ressemble</li>
     <li>L'étiquette la plus probable est retenue ; sa probabilité devient la confiance</li>
+    <li>B- ouvre un nouveau champ : plusieurs auteurs sortent séparés, coupés par un B- ou un mot O (« et »)</li>
   </ul>
   <p class="small muted">Valeurs illustratives</p>
   <aside class="notes">Avant la couche linéaire, un dropout de 0,1 éteint au hasard 10 % des 768 nombres pendant l'entraînement, contre le surapprentissage. La confiance d'un champ est la moyenne, sur ses mots, de la probabilité B- + I- de ce champ.</aside>
