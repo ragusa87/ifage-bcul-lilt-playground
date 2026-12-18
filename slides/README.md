@@ -8,8 +8,9 @@ The IFAGE jury grades the approach: goal and problem, dataset, challenges, metri
 
 ## Format
 
-- `index.html` is a standalone [reveal.js](https://revealjs.com) 5.1 deck loaded from the CDN. Keep it a single file
-  the user can adapt by hand.
+- `index.html` is a standalone [reveal.js](https://revealjs.com) 5.1 deck. Keep it a single file the user can adapt
+  by hand. reveal.js 5.1.0 (with the notes plugin and the white theme's fonts) and mermaid 10.9.1 are copied in
+  `assets/vendor/`, so the deck works offline and on GitHub Pages without a CDN; never link a CDN again.
 - `.github/workflows/slides-pages.yml` publishes `index.html` and `assets/` to GitHub Pages on every push to `main`,
   so the deck must keep working on its own with paths relative to `slides/`.
 - `just serve` shows it at `/slides`. The portal sends it with `no-cache` and copies the deck's hash into the page URL,
