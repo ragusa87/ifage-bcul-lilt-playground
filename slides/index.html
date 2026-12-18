@@ -697,30 +697,20 @@ trainer.save_model(out / "model")</code></pre>
     <span class="a"><b>Martin</b><code>I-AUTEUR</code></span>
     <span class="d"><b>2020</b><code>B-DATE</code></span>
   </div>
-  <div class="cols3">
+  <div class="cols even">
     <div class="box">
-      <h3>Un span juste ?</h3>
-      <table>
-        <tbody>
-          <tr><td>TITRE « Rapport annuel »</td><td class="drop">faux : trop court</td></tr>
-          <tr><td>DATE « 2019 »</td><td class="drop">faux : type</td></tr>
-          <tr><td>« de la ville »</td><td class="drop">oublié</td></tr>
-          <tr><td>AUTEUR « Marie Martin »</td><td class="keep">juste</td></tr>
-          <tr><td>DATE « 2020 »</td><td class="keep">juste</td></tr>
-        </tbody>
-      </table>
-      <p class="calc">Titre : 2 mots justes sur 6, mais <b>span faux</b> ; type et bornes doivent être exacts</p>
-    </div>
-    <div class="box">
-      <h3>Précision, rappel, F1</h3>
-      <p class="calc">3 spans attendus (titre, auteur, date), 4 prédits, 2 justes</p>
-      <p class="calc"><b>Précision</b> = 2 / 4 = 0,50 <span class="muted">(n'invente pas)</span></p>
-      <p class="calc"><b>Rappel</b> = 2 / 3 ≈ 0,67 <span class="muted">(n'oublie pas)</span></p>
-      <p class="calc"><b>F1</b> = 2 × P × R / (P + R) ≈ <b>0,57</b></p>
+      <h3>Notre métrique F1</h3>
+      <ul>
+        <li>Un span est juste seulement si son type et ses bornes sont exacts : TITRE « Rapport annuel » est faux</li>
+        <li>Ici : 3 spans attendus (titre, auteur, date), 4 prédits, 2 justes</li>
+        <li><b>Précision</b> = 2 / 4 = 0,50 <span class="muted">(n'invente pas)</span></li>
+        <li><b>Rappel</b> = 2 / 3 ≈ 0,67 <span class="muted">(n'oublie pas)</span></li>
+        <li><b>F1</b> = 2 × P × R / (P + R) ≈ <b>0,57</b></li>
+      </ul>
       <p class="calc muted">Exemple inventé</p>
     </div>
     <div class="box">
-      <h3>Pourquoi pas la perte ?</h3>
+      <h3>Exemple</h3>
       <table>
         <thead><tr><th><code>stage1</code>, val</th><th>Perte</th><th>F1</th></tr></thead>
         <tbody>
