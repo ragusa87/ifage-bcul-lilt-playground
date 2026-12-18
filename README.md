@@ -89,3 +89,11 @@ Later runs (the `fast` variants, `doab-ft`, `doab-scratch` and the follow-ups) w
 Each subproject is self-contained (its own dependencies, tests and README). Data flows one way:
 `dataset` → `training` → `inference`, and `portal` only puts them on one server. Commands go through [just](https://github.com/casey/just) (`just` lists them).
 Agents and contributors: read [AGENTS.md](AGENTS.md) first.
+
+## Licence
+
+[MIT](LICENSE). Files copied from other projects keep their own licence: reveal.js 5.1.0 (MIT, Hakim El Hattab) and
+mermaid 10.9.1 (MIT) in `slides/assets/vendor/`, and the Source Sans Pro fonts of the reveal.js theme (SIL Open Font
+License 1.1). The published model weights carry their own `LICENSE` (MIT, with the LiLT and XLM-RoBERTa notices),
+written by `just training hub-export`. The SONAR and DOAB documents are not part of the repository and keep their own
+terms.
