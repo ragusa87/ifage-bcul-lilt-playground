@@ -716,6 +716,7 @@ trainer.save_model(out / "model")</code></pre>
       <p class="calc"><b>Rappel</b> = 2 / 3 ≈ 0,67 <span class="muted">(n'oublie pas)</span></p>
       <p class="calc"><b>F1</b> = 2 × P × R / (P + R) ≈ <b>0,57</b></p>
       <p class="calc muted">Exemple inventé</p>
+      <p class="calc">Par défaut, le <code>Trainer</code> ne calcule que la perte, mot par mot, et garde l'epoch où elle est la plus basse : il a fallu notre propre métrique, ce F1 par span</p>
     </div>
     <div class="box">
       <h3>Pourquoi pas la perte ?</h3>
