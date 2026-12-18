@@ -1225,6 +1225,33 @@ E --> W
   </div>
   <aside class="notes">Tests après le nettoyage : common 56, ocr 118, dashboard 32, export 81, sonar 34, doab 51, training 40, inference 11. La récolte, S3 et les statistiques ne servent qu'à produire le jeu de données découpé ; la partie notée est surtout training/ et inference/. La configuration GPU suisse reste prête pour que la BCUL fine-tune sur ses propres documents.</aside>
 </section>
+
+<section id="claude-a-aide">
+  <p class="kicker">8 · Le code et la suite</p>
+  <h2>Claude a aidé</h2>
+  <div class="cols even">
+    <div class="box">
+      <h3>Ce que Claude Code a fait</h3>
+      <ul>
+        <li>Écrit la plus grande partie du code et des tests</li>
+        <li>Suivi les règles d'<code>AGENTS.md</code> : sources publiques, pas de texte des documents, un commit par étape</li>
+        <li>Travaillé à partir d'un plan par chantier (<code>plan/</code>) que je relisais et corrigeais</li>
+        <li>Tenu <code>JOURNAL.md</code> à jour, base de ces slides</li>
+      </ul>
+    </div>
+    <div class="box good">
+      <h3>Ce que j'ai repéré</h3>
+      <ul>
+        <li>Rotation : 877 pages comptées tournées d'après le drapeau PDF, 550 en vérifiant à l'œil</li>
+        <li>Split à 92/4/4 au lieu de 80/10/10 : des documents sans lien regroupés</li>
+        <li>Une décision d'étiquetage jamais appliquée : ~2/3 des étiquettes étaient des copies (en-têtes, années citées)</li>
+        <li>Le F1 gardait l'epoch 5 alors que l'année juste baissait (83,3 → 78,7&nbsp;%)</li>
+        <li>Dates manquantes : échantillon vérifié à la main, années non imprimées, pas des erreurs d'OCR</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">La démarche du cours (session 14) : préparer l'environnement, demander un plan avant le code, avancer par petites étapes, vérifier (tests, diff, exécution). Je n'ai pas écrit le code à la main, mais j'ai contrôlé les entrées et les sorties : contrôles ponctuels de documents contre le catalogue, comparaison visuelle des rotations, lecture des courbes TensorBoard. Les erreurs ci-dessus étaient silencieuses : le code tournait, les chiffres avaient l'air plausibles. Leçon : la baseline regex est arrivée tard, elle aurait dû venir en premier.</aside>
+</section>
 </section>
 </div>
 </div>
