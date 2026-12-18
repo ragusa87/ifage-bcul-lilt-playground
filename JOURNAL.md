@@ -313,3 +313,10 @@
 - **Code** (follow-up): `des-probabilites-au-json` merged into `la-confiance-quel-passage-garder` (now "La confiance : des probabilités au JSON", 4 steps mot → champ trouvé → document → JSON); LiLT series is now 1/4 → 4/4
 - **Code** (follow-up): `sa-sortie-initiale-un-vecteur-par` merged into `qu-est-ce-que-lilt` (word + box → model split into XLM-RoBERTa and LiLT → 768 numbers per token); LiLT series is now 1/3 → 3/3
 - **Code** (follow-up): `modeles-existants` removed; `qu-est-ce-que-lilt` lists the discarded models with the reason (LayoutLMv3 / LayoutXLM licence, XLM-R or CamemBERT alone without layout, Docling no extraction)
+
+## 2026-12-18: Hugging Face export and offline slides
+
+- **Problem**: publish the `baseline` model with the list of documents it was trained and scored on; make the jury deck run without a network
+- **Dataset**: SONAR `s3`, 14,483 built documents (train 11,655 / val 1,413 / test 1,415) in `documents.csv` (`id`, `url`, `model`, `split`); 55 of them are duplicate PDFs missing from `ocr_documents` (which keeps the lowest id per sha256) and take their twin's URL; the 122 duplicate pairs of `s3` all sit in the same split
+- **Difficulties**: `baseline` is a custom `LiltTagger`; its `linear` head has the same shape as the Hugging Face one, so the export renames `head.layers.1.*` to `classifier.*` and drops `tagger_head`, and anyone loads it with `AutoModelForTokenClassification`. The staged model gives the same logits as the run (max gap 0.0). `training_args.bin` (pickle) and the per-document eval CSVs are not published
+- **Code**: `training/hub.py`, `just training hub-export <run> <repo> [--public] [--no-upload]` (stages under `$IFAGE_DATA_DIR/hub/<run>`, private by default, `HF_TOKEN` in `.env`), tests `training/tests/test_hub.py` (2f3964a); reveal.js 5.1.0, its notes plugin and fonts, and mermaid 10.9.1 copied to `slides/assets/vendor/`, checked in headless Chromium with every outside request blocked: 0 requests, 6 mermaid diagrams drawn (b073b61)
