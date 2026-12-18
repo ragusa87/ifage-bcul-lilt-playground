@@ -216,6 +216,7 @@
       <li>La BCUL souhaitait automatiser ce catalogage avec l'IA</li>
     </ul>
   </div>
+  <aside class="notes"><ul><li>Aujourd'hui, catalogage à la main</li><li>Objectif : le faire avec l'IA</li></ul></aside>
 </section>
 
 <section id="concept-avec-un-llm-generaliste">
@@ -250,6 +251,7 @@ flowchart LR
       </ul>
     </div>
   </div>
+  <aside class="notes"><ul><li>Pas de notion de mise en page, confond les termes</li><li>Pas d'apprentissage ni d'évolution : on peut seulement adapter le prompt ou changer de modèle</li></ul></aside>
 </section>
 
 <section id="le-pipeline">
@@ -276,7 +278,7 @@ flowchart LR
       <li>Abandon définitif le 15 décembre</li>
     </ul>
   </div>
-  <aside class="notes">Les périodiques (1 404 notices, chacune couvrant de nombreux numéros) ont été écartés au profit des monographies : une notice = un livre = un titre, une date, des auteurs. Patrinum : 7 380 notices DNLBooks ; avec la clé API, les fichiers « Limité » répondent 403 et les « restreint » 401, seuls ~100 fichiers publics passent ; l'instance de test n'a pas de fichiers. Pas de NDA signé à temps. Reporté le 14 décembre, abandonné pour de bon le 15.</aside>
+  <aside class="notes"><ul><li>Même approche, avec un réseau de neurones et de l'OCR</li><li>Le 15 décembre, dataset BCUL impossible pour raisons légales : utiliser un autre jeu de données</li></ul><hr>Les périodiques (1 404 notices, chacune couvrant de nombreux numéros) ont été écartés au profit des monographies : une notice = un livre = un titre, une date, des auteurs. Patrinum : 7 380 notices DNLBooks ; avec la clé API, les fichiers « Limité » répondent 403 et les « restreint » 401, seuls ~100 fichiers publics passent ; l'instance de test n'a pas de fichiers. Pas de NDA signé à temps. Reporté le 14 décembre, abandonné pour de bon le 15.</aside>
 </section>
 
 <section>
@@ -313,7 +315,7 @@ class NN black
     <li><b>Écartés</b> : LayoutLMv3 / LayoutXLM (licence non commerciale), XLM-R ou CamemBERT seuls (sans mise en page), Docling (trop gros)</li>
     <li><b>Transfer learning</b> : nous partons de ces poids pré-entraînés et ajoutons la tête qui décide titre, auteur ou date</li>
   </ul>
-  <aside class="notes">LiLT : Language-independent Layout Transformer (ACL 2022), South China University of Technology et INTSIG (éditeur de CamScanner). BERT : Google 2018. Encodeur seul : lit tout le texte d'un coup, dans les deux sens ; chaque mot voit ce qui précède et ce qui suit. Ne génère pas de texte, contrairement à GPT ou Claude, qui écrivent un token après l'autre. Pré-entraîné en devinant ~15 % de mots masqués, donc sans étiquettes, sur d'énormes volumes de texte brut. LiLT ajoute une seconde branche qui lit les boîtes. XLM-RoBERTa apprend la langue en devinant des mots masqués (CommonCrawl). Les auteurs de LiLT ont pré-entraîné la partie mise en page avec une partie texte anglaise, puis l'ont branchée sur XLM-RoBERTa sans réentraînement : c'est le sens de « language-independent ». Le point de départ est le modèle public nielsr/lilt-xlm-roberta-base. IIT-CDIP : documents scannés de procès du tabac, 11 millions de pages. La mise en page est apprise séparément de la langue : elle se transfère au français. Le vecteur, ce sont des coordonnées dans un espace à 768 dimensions : les tokens qui jouent un rôle semblable sont proches. Le modèle d'origine s'arrête là : il ne sait pas ce qu'est un titre. La partie mise en page a 192 nombres par token ; à chaque couche, ses scores d'attention s'ajoutent à ceux du texte, puis elle est laissée de côté en sortie (LiltModel de transformers renvoie la partie texte, la tête lit donc 768 nombres).</aside>
+  <aside class="notes"><ul><li>En entrée : le mot + les coordonnées de sa boîte (taille, emplacement)</li><li>Le vecteur de sortie n'est pas classifié, on doit ajouter une tête</li></ul><hr>LiLT : Language-independent Layout Transformer (ACL 2022), South China University of Technology et INTSIG (éditeur de CamScanner). BERT : Google 2018. Encodeur seul : lit tout le texte d'un coup, dans les deux sens ; chaque mot voit ce qui précède et ce qui suit. Ne génère pas de texte, contrairement à GPT ou Claude, qui écrivent un token après l'autre. Pré-entraîné en devinant ~15 % de mots masqués, donc sans étiquettes, sur d'énormes volumes de texte brut. LiLT ajoute une seconde branche qui lit les boîtes. XLM-RoBERTa apprend la langue en devinant des mots masqués (CommonCrawl). Les auteurs de LiLT ont pré-entraîné la partie mise en page avec une partie texte anglaise, puis l'ont branchée sur XLM-RoBERTa sans réentraînement : c'est le sens de « language-independent ». Le point de départ est le modèle public nielsr/lilt-xlm-roberta-base. IIT-CDIP : documents scannés de procès du tabac, 11 millions de pages. La mise en page est apprise séparément de la langue : elle se transfère au français. Le vecteur, ce sont des coordonnées dans un espace à 768 dimensions : les tokens qui jouent un rôle semblable sont proches. Le modèle d'origine s'arrête là : il ne sait pas ce qu'est un titre. La partie mise en page a 192 nombres par token ; à chaque couche, ses scores d'attention s'ajoutent à ceux du texte, puis elle est laissée de côté en sortie (LiltModel de transformers renvoie la partie texte, la tête lit donc 768 nombres).</aside>
 </section>
 
 <section id="ce-que-nous-ajoutons">
@@ -431,7 +433,7 @@ class W,S,R new
       <p class="calc">Perte plus haute et F1 meilleur : on garde l'epoch au meilleur F1</p>
     </div>
   </div>
-  <aside class="notes">Après chaque epoch, le Trainer passe les 1 414 documents de validation, sauvegarde un checkpoint et calcule le F1 par champ (seqeval). À la fin, il recharge le meilleur (metric_for_best_model="f1", load_best_model_at_end). La perte mesure la certitude sur chaque mot, y compris les milliers de mots O ; le F1 mesure ce qu'on veut : trouver les champs. Limite : le F1 compte des champs, le jury compte des documents. En stage 1, le F1 a gardé l'epoch 5 alors que l'année par document était meilleure à l'epoch 1 (0,833 contre 0,787 en val) : les étiquettes contenaient des copies d'années (en-têtes, citations) que le F1 récompensait. Corrigé par les étiquettes de l'export s3.</aside>
+  <aside class="notes"><ul><li>Softmax pour chaque sortie, donc on a la confiance pour chaque token</li><li>Pas de vision de la phrase entière ni de l'ordre des tokens : d'où une métrique dédiée</li></ul><hr>Après chaque epoch, le Trainer passe les 1 414 documents de validation, sauvegarde un checkpoint et calcule le F1 par champ (seqeval). À la fin, il recharge le meilleur (metric_for_best_model="f1", load_best_model_at_end). La perte mesure la certitude sur chaque mot, y compris les milliers de mots O ; le F1 mesure ce qu'on veut : trouver les champs. Limite : le F1 compte des champs, le jury compte des documents. En stage 1, le F1 a gardé l'epoch 5 alors que l'année par document était meilleure à l'epoch 1 (0,833 contre 0,787 en val) : les étiquettes contenaient des copies d'années (en-têtes, citations) que le F1 récompensait. Corrigé par les étiquettes de l'export s3.</aside>
 </section>
 
 <section id="la-confiance-quel-passage-garder">
@@ -480,7 +482,7 @@ class W,S,R new
   </div>
   <p class="punch">Pendant l'entraînement, le F1 choisit l'epoch ; en production, la confiance choisit le passage.</p>
   <p class="small muted" style="font-size: 0.45em; margin: 0.2em 0 0">Valeurs illustratives</p>
-  <aside class="notes">Un mot coupé en sous-tokens garde la probabilité de son premier sous-token ; un mot vu par deux fenêtres qui se chevauchent prend la moyenne des deux. La moyenne n'est pas pondérée : un champ d'un seul mot très sûr peut battre le vrai titre. Toutes les pages lues donnent des candidats ; on garde le meilleur, on n'additionne pas. Plusieurs auteurs sont possibles, d'où un seuil plutôt qu'un maximum ; s'il n'y en a aucun au-dessus de 0,5, on garde le plus sûr. Une date comme « printemps » peut être étiquetée DATE sans donner d'année, d'où la règle « la plus sûre qui contient une année ». Calibrer la confiance sur les documents de validation reste du travail futur : c'est ce qui permettrait d'envoyer en relecture humaine les champs peu sûrs. Code : spans() et pick() dans training/core.py.</aside>
+  <aside class="notes"><ul><li>À partir des tokens, calculer la probabilité du champ entier</li></ul><hr>Un mot coupé en sous-tokens garde la probabilité de son premier sous-token ; un mot vu par deux fenêtres qui se chevauchent prend la moyenne des deux. La moyenne n'est pas pondérée : un champ d'un seul mot très sûr peut battre le vrai titre. Toutes les pages lues donnent des candidats ; on garde le meilleur, on n'additionne pas. Plusieurs auteurs sont possibles, d'où un seuil plutôt qu'un maximum ; s'il n'y en a aucun au-dessus de 0,5, on garde le plus sûr. Une date comme « printemps » peut être étiquetée DATE sans donner d'année, d'où la règle « la plus sûre qui contient une année ». Calibrer la confiance sur les documents de validation reste du travail futur : c'est ce qui permettrait d'envoyer en relecture humaine les champs peu sûrs. Code : spans() et pick() dans training/core.py.</aside>
 </section>
 </section>
 
@@ -557,7 +559,7 @@ class W,S,R new
       <li>Sans groupes, 15&nbsp;% des documents de test auraient un « jumeau » dans le train</li>
     </ul>
   </div>
-  <aside class="notes">Chiffres de SONAR (export s2) ; DOAB est découpé avec les mêmes règles. 14 483 documents forment 12 583 groupes : la plupart sont seuls, le plus grand compte 165 documents. Les liens s'enchaînent : si A ressemble à B et B à C, les trois forment un groupe. Gabarit : la mise en page de la première page est regroupée automatiquement (HDBSCAN sur une grille 16×16 des boîtes de mots), puis il faut aussi la même institution, la même collection et le même logiciel de PDF, par exemple des mémoires d'une même école faits avec le même modèle Word. Les 1 414 documents de validation servent aussi à choisir l'epoch gardée. Le test accueillera les ~200 documents vérifiés à la main.</aside>
+  <aside class="notes"><ul><li>Doublons dans les sources, documents avec des pages de titre très proches : ça fausse le résultat</li></ul><hr>Chiffres de SONAR (export s2) ; DOAB est découpé avec les mêmes règles. 14 483 documents forment 12 583 groupes : la plupart sont seuls, le plus grand compte 165 documents. Les liens s'enchaînent : si A ressemble à B et B à C, les trois forment un groupe. Gabarit : la mise en page de la première page est regroupée automatiquement (HDBSCAN sur une grille 16×16 des boîtes de mots), puis il faut aussi la même institution, la même collection et le même logiciel de PDF, par exemple des mémoires d'une même école faits avec le même modèle Word. Les 1 414 documents de validation servent aussi à choisir l'epoch gardée. Le test accueillera les ~200 documents vérifiés à la main.</aside>
 </section>
 
 <section id="les-donnees-en-chiffres">
@@ -735,7 +737,7 @@ E --> W
       </ul>
     </div>
   </div>
-  <aside class="notes">Un run complet prend une nuit : impossible d'itérer souvent avant le jury, d'où les runs plus courts à venir. Titre juste = similarité ≥ 90 sur le texte normalisé (exact : 0,803 en test) ; auteur juste si un nom prédit correspond à un nom du catalogue ; année juste si égale. Inférence sans optimisation : PyTorch 4 threads sur un i7-1360P, 10,5 s par document ; OpenVINO sur le GPU intégré 1,75 s (~2 000 documents par heure). L'epoch 1 seule (stage1-e1) donnait déjà en val titre 0,838, auteur 0,881, année 0,833.</aside>
+  <aside class="notes"><ul><li>10&nbsp;h pour le 1<sup>er</sup> entraînement, passé à 2&nbsp;h</li><li>10&nbsp;h d'OCR</li></ul><hr>Un run complet prend une nuit : impossible d'itérer souvent avant le jury, d'où les runs plus courts à venir. Titre juste = similarité ≥ 90 sur le texte normalisé (exact : 0,803 en test) ; auteur juste si un nom prédit correspond à un nom du catalogue ; année juste si égale. Inférence sans optimisation : PyTorch 4 threads sur un i7-1360P, 10,5 s par document ; OpenVINO sur le GPU intégré 1,75 s (~2 000 documents par heure). L'epoch 1 seule (stage1-e1) donnait déjà en val titre 0,838, auteur 0,881, année 0,833.</aside>
 </section>
 
 <section id="chronologie-des-entrainements">
@@ -1025,7 +1027,7 @@ E --> W
     </div>
   </div>
   <p class="small muted">Page et noms inventés ; format réel de la sortie</p>
-  <aside class="notes">Catalogue attendu pour cet exemple : titre « Les rivières du Jura », sous-titre « histoire d'un paysage », auteurs Marie Martin et Paul Durand, 2019. La date garde le texte de la page (2019-2020) ; year prend la première année trouvée, par règle (year_from), pas par le modèle. 1 : le modèle n'a qu'une étiquette TITRE ; à l'export, titre + sous-titre, titre seul ou sous-titre seul sont étiquetés, et le score accepte titre + sous-titre ou titre seul (training/core.py, title_score). Séparer les deux demanderait une étiquette SOUS-TITRE. 2 : restore_case (inference/recase.py) ne touche qu'un texte à 80 % en capitales et cherche la même suite de mots en casse mixte dans les pages lues ; sans copie, display reste en capitales. Le score ignore la casse et les accents. 3 : le score et la recherche des étiquettes acceptent les deux ordres (name_variants, inverted) ; produire « Nom, Prénom » reste à faire, par règles ou par une étiquette de plus. 4 : un B- n'est posé qu'après un mot d'un autre champ ; deux auteurs sur deux lignes sans « et » ni virgule reçoivent B- puis I- et fusionnent. Volumes collectifs : les modèles SONAR seuls ont rendu les auteurs de chapitres, ceux entraînés sur DOAB l'éditeur. Les auteurs gardés : tous les spans auteur à 0.5 ou plus, sans doublon.</aside>
+  <aside class="notes"><ul><li>Casse des champs</li><li>Auteur répété, ou auteur manquant mais éditeur en repli</li></ul><hr>Catalogue attendu pour cet exemple : titre « Les rivières du Jura », sous-titre « histoire d'un paysage », auteurs Marie Martin et Paul Durand, 2019. La date garde le texte de la page (2019-2020) ; year prend la première année trouvée, par règle (year_from), pas par le modèle. 1 : le modèle n'a qu'une étiquette TITRE ; à l'export, titre + sous-titre, titre seul ou sous-titre seul sont étiquetés, et le score accepte titre + sous-titre ou titre seul (training/core.py, title_score). Séparer les deux demanderait une étiquette SOUS-TITRE. 2 : restore_case (inference/recase.py) ne touche qu'un texte à 80 % en capitales et cherche la même suite de mots en casse mixte dans les pages lues ; sans copie, display reste en capitales. Le score ignore la casse et les accents. 3 : le score et la recherche des étiquettes acceptent les deux ordres (name_variants, inverted) ; produire « Nom, Prénom » reste à faire, par règles ou par une étiquette de plus. 4 : un B- n'est posé qu'après un mot d'un autre champ ; deux auteurs sur deux lignes sans « et » ni virgule reçoivent B- puis I- et fusionnent. Volumes collectifs : les modèles SONAR seuls ont rendu les auteurs de chapitres, ceux entraînés sur DOAB l'éditeur. Les auteurs gardés : tous les spans auteur à 0.5 ou plus, sans doublon.</aside>
 </section>
 
 <section id="donnees-et-pipeline">
