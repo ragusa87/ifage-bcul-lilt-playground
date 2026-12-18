@@ -40,6 +40,8 @@ def client(tmp_path, results=None, curves=lambda run: None, status=STATUS):
     slides = tmp_path / "slides"
     slides.mkdir()
     (slides / "index.html").write_text("<html>deck</html>")
+    (slides / "assets").mkdir()
+    (slides / "assets" / "favicon.svg").write_text("<svg/>")
     results = results or (lambda: {"records": [], "baselines": [], "error": None})
     app = server.create_app(flask_app(), model_app(), slides, results, lambda: status, curves)
     return TestClient(app)
@@ -120,6 +122,13 @@ def test_home_notice_names_the_inaccessible_path(tmp_path):
 
 def test_theme_is_served(tmp_path):
     assert client(tmp_path).get("/theme.css").headers["content-type"].startswith("text/css")
+
+
+def test_favicon_is_served_and_linked(tmp_path):
+    app = client(tmp_path)
+    for path in ("/favicon.svg", "/favicon.ico"):
+        assert app.get(path).headers["content-type"] == "image/svg+xml"
+    assert '<link rel="icon" type="image/svg+xml" href="/favicon.svg"' in app.get("/").text
 
 
 def test_dashboard_sources_module_wins_over_export(tmp_path):

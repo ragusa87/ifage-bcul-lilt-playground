@@ -47,6 +47,11 @@ def create_app(dashboard, model_app, slides_dir: Path, results: Callable[[], dic
     def theme() -> Response:
         return Response(css, media_type="text/css")
 
+    @app.get("/favicon.svg")
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon() -> FileResponse:
+        return FileResponse(slides_dir / "assets" / "favicon.svg", media_type="image/svg+xml")
+
     @app.get("/", response_class=HTMLResponse)
     def home(request: Request):
         return page(request, "home.html", None, status=status())
