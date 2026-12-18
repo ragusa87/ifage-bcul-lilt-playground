@@ -311,7 +311,7 @@ fetch("runs").then(r => r.json()).then(info => {
   runSelect.value = runs.includes(info.default) ? info.default : runs[0];
   defaultRun = info.default;
   showLoaded(info.loaded);
-  if (!info.runs.length) $("loaded").textContent = "no weights found under $IFAGE_DATA_DIR/weights";
+  if (!info.runs.length) $("loaded").textContent = "no weights found under $IFAGE_DATA_DIR/weights or inference/weights";
 }).catch(() => showLoaded(null));
 
 input.addEventListener("change", () => send(input.files[0]));

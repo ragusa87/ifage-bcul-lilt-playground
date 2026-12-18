@@ -4,3 +4,4 @@
 dataset/*/enriched/
 mnt/
 __pycache__/
+inference/weights/

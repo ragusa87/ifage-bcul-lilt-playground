@@ -115,9 +115,15 @@ def test_results_error_carries_the_problem():
 
 
 def test_home_notice_names_the_inaccessible_path(tmp_path):
-    status = {**STATUS, "data_dir": False, "data_dir_problem": "$IFAGE_DATA_DIR is not set or /mnt/drive is not accessible"}
+    status = {**STATUS, "data_dir": False, "runs": [],
+              "data_dir_problem": "$IFAGE_DATA_DIR is not set or /mnt/drive is not accessible"}
     html = client(tmp_path, status=status).get("/").text
     assert "/mnt/drive is not accessible: PDF links, results and the model are unavailable." in html
+
+
+def test_home_notice_names_the_local_model_without_the_drive(tmp_path):
+    html = client(tmp_path, status={**STATUS, "data_dir": False, "runs": ["baseline"]}).get("/").text
+    assert "the drive models are unavailable; the local copy of baseline still runs." in html
 
 
 def test_theme_is_served(tmp_path):

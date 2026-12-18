@@ -14,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 from ifage_common import ui
 from pydantic import BaseModel
 
-from models import MissingWeights, Models
+from models import MissingWeights, Models, pick_default, runs
 
 TEMPLATES = Jinja2Templates(Path(__file__).resolve().parent / "templates")
 ROOT = Path(__file__).resolve().parent.parent
@@ -154,19 +154,12 @@ def create_app(models: Models, ocr: Ocr = just_ocr, nav: Sequence[ui.Link] = STA
     return app
 
 
-def weights_dir() -> Path | None:
-    from predict import core
-
-    try:
-        return core.data_dir() / "weights"
-    except core.ConfigError:
-        return None
-
-
 def make_models(run: str, tokenizer: str, device: str | None, threads: int) -> Models:
     import predict
 
-    return Models(weights_dir(), run, lambda name: predict.load(name, tokenizer, device, threads))
+    roots = predict.weight_roots()
+    return Models(roots, pick_default(run, runs(roots)),
+                  lambda name: predict.load(name, tokenizer, device, threads))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -180,7 +173,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--port", type=int, default=8000)
     args = p.parse_args(argv)
     models = make_models(args.run, args.tokenizer, args.device, args.threads)
-    problem = None if models.weights else "$IFAGE_DATA_DIR is not set or not accessible"
+    problem = None if len(models.weights) > 1 else "$IFAGE_DATA_DIR is not set or not accessible"
     uvicorn.run(create_app(models, data_problem=problem), host=args.host, port=args.port)
     return 0
 

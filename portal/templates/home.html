@@ -9,7 +9,7 @@
 {% block content %}
 <h1>IFAGE metadata extraction</h1>
 <p class="lead">A LiLT model fine-tuned to find the title, authors and publication date on the first and last pages of a PDF, trained on SONAR and tested on DOAB.</p>
-{% if not status.data_dir %}<p class="notice">{{ status.data_dir_problem or "$IFAGE_DATA_DIR is not set" }}: PDF links, results and the model are unavailable.</p>{% endif %}
+{% if not status.data_dir %}<p class="notice">{{ status.data_dir_problem or "$IFAGE_DATA_DIR is not set" }}: PDF links, results and {% if status.runs %}the drive models are unavailable; the local copy of {{ status.runs|join(", ") }} still runs{% else %}the model are unavailable{% endif %}.</p>{% endif %}
 <div class="cards">
   <a class="card" href="/data/">
     <h2>Dataset</h2>

@@ -80,9 +80,37 @@ def test_load_runs_old_and_new_heads_on_a_synthetic_pdf(tmp_path, monkeypatch, h
 
 
 def test_load_explains_missing_setup(tmp_path, monkeypatch):
+    local = tmp_path / "local"
     monkeypatch.delenv("IFAGE_DATA_DIR", raising=False)
     with pytest.raises(predict.SetupError, match="just serve"):
-        predict.load("r")
+        predict.load("r", local=local)
     monkeypatch.setenv("IFAGE_DATA_DIR", str(tmp_path))
     with pytest.raises(predict.SetupError, match="weights-pull r"):
-        predict.load("r")
+        predict.load("r", local=local)
+
+
+def test_load_falls_back_to_the_local_copy_with_its_tokenizer(tmp_path, monkeypatch):
+    local = tmp_path / "local"
+    tiny = training_fixtures.tiny_model(tmp_path / "tiny")
+    core.LiltForTokenClassification.from_pretrained(tiny).save_pretrained(local / "r" / "model")
+    (local / "r" / "model" / "tokenizer.json").write_text("{}")
+    names = []
+    monkeypatch.delenv("IFAGE_DATA_DIR", raising=False)
+    monkeypatch.setattr(predict, "load_tokenizer", lambda name: names.append(name) or OneTokenPerWord())
+    assert predict.load("r", device="cpu", local=local).run == "r"
+    assert names == [str(local / "r" / "model")]
+
+
+def test_weight_roots_put_the_drive_before_the_local_copy(tmp_path, monkeypatch):
+    monkeypatch.delenv("IFAGE_DATA_DIR", raising=False)
+    assert predict.weight_roots(tmp_path / "local") == [tmp_path / "local"]
+    monkeypatch.setenv("IFAGE_DATA_DIR", str(tmp_path))
+    assert predict.weight_roots(tmp_path / "local") == [tmp_path / "weights", tmp_path / "local"]
+
+
+def test_bundled_tokenizer_only_replaces_the_default(tmp_path):
+    (tmp_path / "model").mkdir()
+    assert predict.bundled_tokenizer(tmp_path, core.BASE_MODEL) == core.BASE_MODEL
+    (tmp_path / "model" / "tokenizer.json").write_text("{}")
+    assert predict.bundled_tokenizer(tmp_path, core.BASE_MODEL) == str(tmp_path / "model")
+    assert predict.bundled_tokenizer(tmp_path, "other/tokenizer") == "other/tokenizer"

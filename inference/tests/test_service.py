@@ -15,7 +15,7 @@ SKIPPED = {"classification": None, "ocr": False, "ocr_seconds": 0}
 
 class OneRun(Models):
     def __init__(self, predictor):
-        super().__init__(None, "r", lambda run: predictor)
+        super().__init__([], "r", lambda run: predictor)
 
     def available(self) -> list[str]:
         return ["r"]
@@ -103,7 +103,7 @@ def test_just_ocr_reads_the_last_stdout_line(monkeypatch, tmp_path):
 
 def test_runs_lists_runs_with_weights_and_loads_lazily(tmp_path):
     loads = []
-    models = Models(weights(tmp_path, "a", "b"), "a", lambda run: loads.append(run) or (lambda pdf: {**FIELDS, "run": run}))
+    models = Models([weights(tmp_path, "a", "b")], "a", lambda run: loads.append(run) or (lambda pdf: {**FIELDS, "run": run}))
     (tmp_path / "empty").mkdir()
     c = client(models=models)
     assert c.get("/runs").json() == {"runs": ["a", "b"], "default": "a", "loaded": None} and loads == []
@@ -115,7 +115,7 @@ def test_runs_lists_runs_with_weights_and_loads_lazily(tmp_path):
 
 
 def test_missing_weights_is_409_with_the_pull_hint(tmp_path):
-    c = client(models=Models(weights(tmp_path, "a"), "a", lambda run: lambda pdf: FIELDS))
+    c = client(models=Models([weights(tmp_path, "a")], "a", lambda run: lambda pdf: FIELDS))
     response = c.post("/predict", files={"file": ("d.pdf", PDF, "application/pdf")}, data={"run": "nope"})
     assert response.status_code == 409 and "just training weights-pull nope" in response.json()["detail"]
 
@@ -123,18 +123,18 @@ def test_missing_weights_is_409_with_the_pull_hint(tmp_path):
 def test_portal_nav_marks_the_model_page():
     from ifage_common import ui
 
-    app = service.create_app(Models(None, "r", lambda run: None), nav=ui.portal_links(), home="/")
+    app = service.create_app(Models([], "r", lambda run: None), nav=ui.portal_links(), home="/")
     assert 'href="/model/" class="active"' in TestClient(app).get("/").text
 
 
 def test_page_warns_when_the_data_dir_is_unreachable():
     problem = "$IFAGE_DATA_DIR is not set or /mnt/drive is not accessible"
-    html = TestClient(service.create_app(Models(None, "r", lambda run: None), data_problem=problem)).get("/").text
+    html = TestClient(service.create_app(Models([], "r", lambda run: None), data_problem=problem)).get("/").text
     assert problem + ": only the models whose weights can be reached are listed" in html
 
 
 def test_page_has_no_warning_when_the_data_dir_is_fine():
-    html = TestClient(service.create_app(Models(None, "r", lambda run: None))).get("/").text
+    html = TestClient(service.create_app(Models([], "r", lambda run: None))).get("/").text
     assert "whose weights can be reached" not in html
 
 
@@ -162,7 +162,7 @@ def test_samples_list_serve_and_predict(tmp_path):
 
 
 def test_runs_info_adds_the_provider_card_to_each_run(tmp_path):
-    models = Models(weights(tmp_path, "a", "b"), "a", lambda run: None)
+    models = Models([weights(tmp_path, "a", "b")], "a", lambda run: None)
     app = service.create_app(models, samples=None, run_info=lambda run: {"epochs": 3} if run == "a" else None)
     assert TestClient(app).get("/runs/info").json() == {"runs": [{"run": "a", "epochs": 3}, {"run": "b"}]}
     assert client().get("/runs/info").json() == {"runs": [{"run": "r"}]}

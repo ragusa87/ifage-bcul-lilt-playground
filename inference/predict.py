@@ -14,11 +14,13 @@ from ifage_common.window import PageWindow
 
 import build
 import core
+from models import pick_default, run_path, runs
 from recase import restore_case
 from windows import load_tokenizer, windows
 
 DEFAULT_RUN = "stage1-e1"
 DEFAULT_THREADS = 4
+LOCAL_WEIGHTS = Path(__file__).resolve().parent / "weights"
 
 
 class SetupError(RuntimeError):
@@ -72,27 +74,38 @@ class Loaded:
 
 
 def add_model_options(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--run", default=DEFAULT_RUN, help="run name under $IFAGE_DATA_DIR/weights")
+    p.add_argument("--run", default=DEFAULT_RUN, help="run name under $IFAGE_DATA_DIR/weights or inference/weights")
     p.add_argument("--tokenizer", default=core.BASE_MODEL)
     p.add_argument("--device", choices=("cpu", "cuda"))
     p.add_argument("--threads", type=int, default=DEFAULT_THREADS, help="CPU threads (4: fastest on the laptop)")
 
 
+def weight_roots(local: Path = LOCAL_WEIGHTS) -> list[Path]:
+    try:
+        return [core.data_dir() / "weights", local]
+    except core.ConfigError:
+        return [local]
+
+
+def bundled_tokenizer(weights: Path, tokenizer: str) -> str:
+    bundled = weights / "model" / "tokenizer.json"
+    return str(bundled.parent) if tokenizer == core.BASE_MODEL and bundled.exists() else tokenizer
+
+
 def load(run: str, tokenizer: str = core.BASE_MODEL, device: str | None = None,
-         threads: int = DEFAULT_THREADS) -> Loaded:
+         threads: int = DEFAULT_THREADS, local: Path = LOCAL_WEIGHTS) -> Loaded:
     import torch
 
-    try:
-        weights = core.run_dir(core.data_dir(), run)
-    except core.ConfigError as error:
-        raise SetupError(f"{error}; start it with `just predict` or `just serve`, which load .env") from error
-    if not (weights / "model").is_dir():
-        raise SetupError(f"no weights for {run} in {weights}; run `just training weights-pull {run}`")
+    roots = weight_roots(local)
+    weights = run_path(roots, run)
+    if weights is None:
+        hint = "" if len(roots) > 1 else "; $IFAGE_DATA_DIR is not set or not accessible, start it with `just predict` or `just serve`, which load .env"
+        raise SetupError(f"no weights for {run} in {', '.join(map(str, roots))}; run `just training weights-pull {run}`{hint}")
     torch.set_num_threads(threads)
     target = torch.device(device or ("cuda" if torch.cuda.is_available() else "cpu"))
     start = time.perf_counter()
     model = core.load_model(weights).to(target).eval()
-    return Loaded(model, load_tokenizer(tokenizer), run, round(time.perf_counter() - start, 3))
+    return Loaded(model, load_tokenizer(bundled_tokenizer(weights, tokenizer)), run, round(time.perf_counter() - start, 3))
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -101,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     add_model_options(p)
     args = p.parse_args(argv)
     try:
-        loaded = load(args.run, args.tokenizer, args.device, args.threads)
+        loaded = load(pick_default(args.run, runs(weight_roots())), args.tokenizer, args.device, args.threads)
     except SetupError as error:
         print(f"error: {error}", file=sys.stderr)
         return 2
