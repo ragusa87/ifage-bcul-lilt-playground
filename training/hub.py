@@ -13,6 +13,28 @@ CSV_NAME = "documents.csv"
 CSV_COLUMNS = ("id", "url", "model", "split")
 SPLIT_ORDER = {"train": 0, "val": 1, "test": 2}
 REPO_URL = "https://github.com/ragusa87/ifage-bcul-lilt-playground"
+LICENSE_HOLDER = "Laurent Constantin"
+MIT_TERMS = """Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+"""
+UPSTREAM = (("LiLT (https://github.com/jpWang/LiLT)", "Copyright (c) 2022 Jiapeng Wang"),
+            ("XLM-RoBERTa (https://github.com/facebookresearch/fairseq)",
+             "Copyright (c) Facebook, Inc. and its affiliates."))
 
 
 def document_rows(conn: sqlite3.Connection, source: str, export: str, model: str) -> list[dict]:
@@ -70,6 +92,13 @@ def score_table(evals: Sequence[dict]) -> str:
     return "\n".join(lines)
 
 
+def license_text(year: int, holder: str = LICENSE_HOLDER) -> str:
+    upstream = "\n".join(f"- {name}: MIT License, {notice}" for name, notice in UPSTREAM)
+    return (f"MIT License\n\nCopyright (c) {year} {holder}\n\n{MIT_TERMS}\n"
+            f"The weights are fine-tuned from nielsr/lilt-xlm-roberta-base (MIT), which combines:\n{upstream}\n"
+            "Both are released under the MIT License above.\n")
+
+
 def model_card(meta: dict, rows: Sequence[Mapping], evals: Sequence[dict], repo: str) -> str:
     cfg, counts = meta.get("config", {}), split_counts(rows)
     split_text = ", ".join(f"{s} {counts[s]:,}" for s in sorted(counts, key=lambda s: SPLIT_ORDER.get(s, 9)))
@@ -113,6 +142,11 @@ Document accuracy (precision in brackets) per field:
 
 {score_table(evals)}
 
+## Licence
+
+MIT, see `LICENSE`, which also carries the notices of LiLT and XLM-RoBERTa (both MIT). The licence covers the weights,
+not the training documents: the PDFs listed in `{CSV_NAME}` keep their own terms on SONAR.
+
 ## Use
 
 Each 512-token window takes `input_ids`, `bbox` (each sub-token gets its word's box) and `attention_mask`. Only the
@@ -127,7 +161,10 @@ tokenizer = AutoTokenizer.from_pretrained("{repo}")
 """
 
 
-def stage(run_folder: Path, out: Path, rows: Sequence[Mapping], tokenizer_name: str | None, repo: str) -> Path:
+def stage(run_folder: Path, out: Path, rows: Sequence[Mapping], tokenizer_name: str | None, repo: str,
+          year: int | None = None) -> Path:
+    from datetime import date
+
     from safetensors.torch import load_file, save_file
     from transformers import AutoTokenizer
 
@@ -147,6 +184,7 @@ def stage(run_folder: Path, out: Path, rows: Sequence[Mapping], tokenizer_name: 
     for path in sorted(run_folder.glob("eval-*.json")):
         shutil.copy(path, out / path.name)
     (out / "README.md").write_text(model_card(meta, rows, evals, repo))
+    (out / "LICENSE").write_text(license_text(year or date.today().year))
     return out
 
 

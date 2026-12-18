@@ -78,13 +78,21 @@ def test_model_card_names_repo_counts_and_scores():
     assert "| sonar `s1` | test | 1 | 0.500 (0.750) | - | - |" in card
 
 
+def test_license_carries_the_holder_and_the_upstream_notices():
+    text = hub.license_text(2026, "Ada")
+    assert text.startswith("MIT License\n\nCopyright (c) 2026 Ada\n")
+    assert "Copyright (c) 2022 Jiapeng Wang" in text and "Copyright (c) Facebook, Inc. and its affiliates." in text
+    assert "shall be included in all" in text
+
+
 def test_stage_gives_a_standard_model_with_the_same_logits(tmp_path):
     run = tmp_path / "weights" / "r"
     build_tagger(str(tiny_model(tmp_path / "init")), tiny_config(tmp_path / "init")).save_pretrained(run / "model")
     (run / "run.json").write_text(json.dumps({"run": "r", "init": "base", "export": "s1", "config": {}}))
     (run / "eval-sonar-s1-test.json").write_text(json.dumps({"source": "sonar", "export": "s1", "split": "test"}))
     rows = [{"id": "1", "url": "u", "model": "r", "split": "train"}]
-    staged = hub.stage(run, tmp_path / "hub" / "r", rows, None, "me/r")
+    staged = hub.stage(run, tmp_path / "hub" / "r", rows, None, "me/r", year=2026)
     assert json.loads((staged / "config.json").read_text())["architectures"] == ["LiltForTokenClassification"]
-    assert {p.name for p in staged.iterdir()} >= {"README.md", "documents.csv", "run.json", "eval-sonar-s1-test.json"}
+    assert {p.name for p in staged.iterdir()} >= {"README.md", "LICENSE", "documents.csv", "run.json",
+                                                    "eval-sonar-s1-test.json"}
     assert hub.check_same_logits(run, staged) < 1e-4
