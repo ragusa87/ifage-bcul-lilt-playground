@@ -117,6 +117,8 @@
   .reveal ol.timeline .data b { color: var(--good); }
   .reveal ol.timeline .models { font-size: 0.85em; color: var(--muted); line-height: 1.5; }
   .reveal ol.timeline .base { font-size: 0.95em; color: #14213d; }
+  .reveal .repo.big { flex-direction: column; gap: 0.6em; margin-top: 1em; }
+  .reveal .repo.big img { width: 300px; height: 300px; }
   .reveal .box p.calc { font-size: 0.62em; margin: 0.15em 0; }
   .reveal .box table { font-size: 0.5em; margin: 0.2em 0 0; }
   .reveal .box table td, .reveal .box table th { padding: 0.15em 0.5em; border-color: #d7dde5; }
@@ -1185,6 +1187,16 @@ E --> W
 </section>
 </section>
 
+<section>
+<section id="questions">
+  <p class="kicker">8 · Le code et la suite</p>
+  <h2>Questions ?</h2>
+  <div class="repo big">
+    <img src="assets/qr-repo.svg" alt="QR code du dépôt GitHub">
+    <a href="https://github.com/ragusa87/ifage-bcul-lilt-playground">github.com/ragusa87/ifage-bcul-lilt-playground</a>
+  </div>
+</section>
+
 <section id="le-depot-et-la-suite-pour">
   <p class="kicker">8 · Le code et la suite</p>
   <h2>Le dépôt et la suite pour la BCUL</h2>
@@ -1209,11 +1221,8 @@ E --> W
       </ul>
     </div>
   </div>
-  <div class="repo">
-    <img src="assets/qr-repo.svg" alt="QR code du dépôt GitHub">
-    <a href="https://github.com/ragusa87/ifage-bcul-lilt-playground">github.com/ragusa87/ifage-bcul-lilt-playground</a>
-  </div>
   <aside class="notes">Tests après le nettoyage : common 56, ocr 118, dashboard 32, export 81, sonar 34, doab 51, training 40, inference 11. La récolte, S3 et les statistiques ne servent qu'à produire le jeu de données découpé ; la partie notée est surtout training/ et inference/. La configuration GPU suisse reste prête pour que la BCUL fine-tune sur ses propres documents.</aside>
+</section>
 </section>
 </div>
 </div>
