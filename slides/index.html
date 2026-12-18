@@ -115,7 +115,7 @@
   .reveal ol.timeline .avg b { color: var(--accent); }
   .reveal ol.timeline .data { font-size: 0.95em; color: #14213d; }
   .reveal ol.timeline .data b { color: var(--good); }
-  .reveal ol.timeline .models { margin-top: auto; font-size: 0.85em; color: var(--muted); line-height: 1.5; }
+  .reveal ol.timeline .models { font-size: 0.85em; color: var(--muted); line-height: 1.5; }
   .reveal ol.timeline .base { font-size: 0.95em; color: #14213d; }
   .reveal .box p.calc { font-size: 0.62em; margin: 0.15em 0; }
   .reveal .box table { font-size: 0.5em; margin: 0.2em 0 0; }
@@ -174,9 +174,10 @@
   .reveal .chart { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2em; text-align: center; font-size: 0.6em; }
   .reveal .chart img { width: 100%; margin: 0.2em 0; border: none; box-shadow: none; }
   .reveal .key { display: inline-block; width: 1.6em; height: 0; border-top: 4px solid; vertical-align: middle; margin: 0 0.3em 0 0.8em; }
-  .reveal ol.timeline { list-style: none; margin: 0.4em 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5em; font-size: 0.5em; text-align: left; position: relative; }
+  .reveal ol.timeline { list-style: none; margin: 0.4em 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(10, auto); gap: 0.35em 0.5em; font-size: 0.5em; text-align: left; position: relative; }
   .reveal ol.timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 0.55em; border-top: 3px solid #d7dde5; }
-  .reveal ol.timeline li { position: relative; padding-top: 1.6em; display: flex; flex-direction: column; gap: 0.35em; }
+  .reveal ol.timeline li { position: relative; padding-top: 1.6em; display: grid; grid-row: span 10; grid-template-rows: subgrid; align-items: start; }
+  .reveal ol.timeline li > .gauge { align-self: center; }
   .reveal ol.timeline li::before { content: ""; position: absolute; top: 0; left: 0; width: 1.1em; height: 1.1em; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px #fff; }
   .reveal ol.timeline .when { color: var(--accent); font-weight: 600; }
   .reveal ol.timeline b { font-size: 1.25em; color: #14213d; }
