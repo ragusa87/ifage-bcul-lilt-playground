@@ -66,6 +66,7 @@ A run is named after its config unless `--run` is given; any knob can be overrid
 | `just training plot <run>` | train/val loss and val span F1 per epoch from `trainer_state.json`, saved as `curves.png` |
 | `just training experiments` | write `EXPERIMENTS.md`: one row per local run (config, changes against `baseline`, val, test and outside scores, duration) plus the regex baseline |
 | `just training weights-push <run>` / `weights-pull <run>` | rclone a run to / from `ifage_public:<bucket>/weights/<run>` |
+| `just training hub-export <run> <user/repo> [--public] [--no-upload]` | stage the run under `$IFAGE_DATA_DIR/hub/<run>` as a standard `LiltForTokenClassification` (logits checked against the run), with tokenizer, `documents.csv` (`id`, `url`, `model`, `split`; a duplicate PDF takes its twin's URL), eval files and model card, then upload it to Hugging Face (private by default, needs `HF_TOKEN`); only the `linear` head converts |
 | `just training tensorboard` | TensorBoard on port 6006 over every run's `logs/` (scalars and hyperparameters only) |
 | `just training test` | unit tests with synthetic files and a tiny LiLT |
 

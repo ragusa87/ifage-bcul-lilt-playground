@@ -93,6 +93,11 @@ weights-push run:
 weights-pull run:
     uv run python cli.py weights-pull {{run}}
 
+# Publish a run on Hugging Face as a standard LiLT token classifier, with documents.csv (id, url, model, split) and a
+# model card; private unless --public, e.g. `just training hub-export baseline user/ifage-lilt-baseline [--no-upload]`
+hub-export run repo *args:
+    uv run python cli.py hub-export {{run}} {{repo}} {{args}}
+
 # Live training curves of every run under $IFAGE_DATA_DIR/weights; from the laptop: ssh -L 6006:localhost:6006 <vm>
 tensorboard *args:
     uv run tensorboard --logdir "$IFAGE_DATA_DIR/weights" --port 6006 {{args}}

@@ -1,11 +1,13 @@
 """One sub-command per `just training` recipe."""
 import argparse
 import json
+import sqlite3
 
 from rich.console import Console
 from rich.progress import track
 
 import core
+import hub
 import storage
 import tools
 import train
@@ -84,6 +86,11 @@ def parser(sources: list[str]) -> argparse.ArgumentParser:
     w.add_argument("run")
     w = sub.add_parser("weights-pull", help="download a run")
     w.add_argument("run")
+    h = sub.add_parser("hub-export", help="stage a run as a Hugging Face repo with documents.csv, then upload it")
+    h.add_argument("run")
+    h.add_argument("repo", help="Hugging Face repo id, e.g. user/ifage-lilt-baseline")
+    h.add_argument("--public", action="store_true", help="create the repo public (default private)")
+    h.add_argument("--no-upload", action="store_true", help="stage and check only, under $IFAGE_DATA_DIR/hub/<run>")
     return p
 
 
@@ -174,10 +181,25 @@ def cmd_weights_pull(args, sources, root, console):
     console.print(f"pulled {args.run} to {storage.pull_weights(args.run, root)}")
 
 
+def cmd_hub_export(args, sources, root, console):
+    folder = core.run_dir(root, args.run)
+    meta = core.read_run(folder)
+    source = sources[meta["source"]]
+    with sqlite3.connect(f"file:{core.db_path(root, source)}?mode=ro", uri=True) as conn:
+        rows = hub.document_rows(conn, source.name, meta["export"], args.run)
+        tokenizer = json.loads(conn.execute("SELECT params FROM exports WHERE source = ? AND name = ?",
+                                            (source.name, meta["export"])).fetchone()[0])["tokenizer"]
+    staged = hub.stage(folder, root / "hub" / args.run, rows, tokenizer, args.repo)
+    console.print(f"staged {staged}: {len(rows)} documents {hub.split_counts(rows)}, "
+                  f"logit gap {hub.check_same_logits(folder, staged):.1e}")
+    if not args.no_upload:
+        console.print(f"uploaded to {hub.hub_upload(staged, args.repo, private=not args.public)}")
+
+
 COMMANDS = {"data-pull": cmd_data_pull, "db-local": cmd_db_local, "train": cmd_train, "run": cmd_run,
             "eval": cmd_eval, "bench": cmd_bench, "baseline": cmd_baseline, "label-noise": cmd_label_noise, "snapshot": cmd_snapshot, "plot": cmd_plot,
             "experiments": cmd_experiments, "rescore": cmd_rescore, "weights-push": cmd_weights_push,
-            "weights-pull": cmd_weights_pull}
+            "weights-pull": cmd_weights_pull, "hub-export": cmd_hub_export}
 
 
 def main(argv: list[str] | None = None) -> int:
