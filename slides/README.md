@@ -38,7 +38,7 @@ The IFAGE jury grades the approach: goal and problem, dataset, challenges, metri
 
 - Every slide text and note is in French. Use French typography: a space before `:`, `;`, `?` and `%`, guillemets
   `« »`, and `&nbsp;` between a number and its unit (`76&nbsp;Go`). Prefer plain French words ("mentions d'édition", not
-  "impressum").
+  "impressum"). Keep the course term "epoch" (plural "epochs"), never "époque".
 - Numbers come from [JOURNAL.md](../JOURNAL.md), the code or counts on the source DBs. Check each claim against the code
   before writing it, and say on the slide when it only holds in part.
 - Never put document text, titles or names on a slide or in its notes, not even a fragment. Examples are invented and
