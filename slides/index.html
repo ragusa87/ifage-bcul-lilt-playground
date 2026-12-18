@@ -283,7 +283,7 @@ flowchart LR
   <p class="small muted">Ensuite : comment fonctionne LiLT, en 5 étapes</p>
 </section>
 <section id="qu-est-ce-que-lilt">
-  <p class="kicker">2 · Comment fonctionne LiLT · 1/5</p>
+  <p class="kicker">2 · Comment fonctionne LiLT · 1/4</p>
   <h2>Qu'est-ce que LiLT + XLM-RoBERTa ?</h2>
   <pre class="mermaid">
 flowchart LR
@@ -310,7 +310,7 @@ class M black
   <aside class="notes">BERT : Google 2018. Encodeur seul : lit tout le texte d'un coup, dans les deux sens ; chaque mot voit ce qui précède et ce qui suit. Ne génère pas de texte, contrairement à GPT ou Claude, qui écrivent un token après l'autre. Pré-entraîné en devinant ~15 % de mots masqués, donc sans étiquettes, sur d'énormes volumes de texte brut. LiLT ajoute une seconde branche qui lit les boîtes. XLM-RoBERTa apprend la langue en devinant des mots masqués (CommonCrawl). Les auteurs de LiLT ont pré-entraîné la partie mise en page avec une partie texte anglaise, puis l'ont branchée sur XLM-RoBERTa sans réentraînement : c'est le sens de « language-independent ». Le point de départ est le modèle public nielsr/lilt-xlm-roberta-base. IIT-CDIP : documents scannés de procès du tabac, 11 millions de pages. La mise en page est apprise séparément de la langue : elle se transfère au français.</aside>
 </section>
 <section id="sa-sortie-initiale-un-vecteur-par">
-  <p class="kicker">2 · Comment fonctionne LiLT · 2/5</p>
+  <p class="kicker">2 · Comment fonctionne LiLT · 2/4</p>
   <h2>Sa sortie initiale : un vecteur par token</h2>
   <pre class="mermaid">
 flowchart LR
@@ -344,7 +344,7 @@ class NN black
   <aside class="notes">Le vecteur, ce sont des coordonnées dans un espace à 768 dimensions : les tokens qui jouent un rôle semblable sont proches. Le modèle d'origine s'arrête là : il ne sait pas ce qu'est un titre. La partie mise en page a 192 nombres par token ; à chaque couche, ses scores d'attention s'ajoutent à ceux du texte, puis elle est laissée de côté en sortie (LiltModel de transformers renvoie la partie texte, la tête lit donc 768 nombres).</aside>
 </section>
 <section id="ce-que-nous-ajoutons">
-  <p class="kicker">2 · Comment fonctionne LiLT · 3/5</p>
+  <p class="kicker">2 · Comment fonctionne LiLT · 3/4</p>
   <h2>Ce que nous ajoutons</h2>
   <pre class="mermaid">
 flowchart LR
@@ -369,7 +369,7 @@ class H,T,J new
   <aside class="notes">Les 7 étiquettes : O, B-TITRE, I-TITRE, B-AUTEUR, I-AUTEUR, B-DATE, I-DATE. Un mot coupé en plusieurs sous-tokens porte son étiquette sur le premier seulement. Limite : à l'export, un B- n'est posé qu'après un mot d'un autre champ ; deux auteurs collés sans mot entre eux reçoivent B- puis I- et sortent fusionnés. Paramètres : 192,0 M d'embeddings de mots (vocabulaire de 250 002 tokens), 85,5 M pour les couches texte et leurs autres embeddings, 6,1 M pour la mise en page, 5 383 pour la tête ; 283,6 M en tout. Entraîner la tête seule ne suffit pas : l'encodeur doit s'adapter à la tâche.</aside>
 </section>
 <section id="la-tete-de-classification">
-  <p class="kicker">2 · Comment fonctionne LiLT · 4/5</p>
+  <p class="kicker">2 · Comment fonctionne LiLT · 4/4</p>
   <h2>La tête de classification</h2>
   <pre class="mermaid">
 flowchart LR
@@ -391,28 +391,6 @@ class W,S,R new
   <p class="small muted">Valeurs illustratives</p>
   <aside class="notes">Avant la couche linéaire, un dropout de 0,1 éteint au hasard 10 % des 768 nombres pendant l'entraînement, contre le surapprentissage. La confiance d'un champ est la moyenne, sur ses mots, de la probabilité B- + I- de ce champ.</aside>
 </section>
-<section id="des-probabilites-au-json">
-  <p class="kicker">2 · Comment fonctionne LiLT · 5/5</p>
-  <h2>Des probabilités au JSON</h2>
-  <pre class="mermaid">
-flowchart LR
-W["<b>1 · Par mot</b><br/>P(B-) + P(I-) du champ<br/><code>Rapport&nbsp; titre&nbsp; 0.98</code><br/><code>annuel&nbsp;&nbsp; titre&nbsp; 0.96</code><br/><code>Marie&nbsp;&nbsp;&nbsp; auteur 0.91</code><br/><code>Martin&nbsp;&nbsp; auteur 0.87</code><br/><code>2019&nbsp;&nbsp;&nbsp;&nbsp; date&nbsp;&nbsp; 0.93</code>"]
-S["<b>2 · Par span</b><br/>moyenne de ses mots<br/><code>titre&nbsp; Rapport annuel 0.97 p.1</code><br/><code>titre&nbsp; Rapport annuel 0.64 p.3</code><br/><code>auteur Marie Martin&nbsp;&nbsp; 0.89 p.1</code><br/><code>auteur Lausanne&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 0.31 p.1</code><br/><code>date&nbsp;&nbsp; 2019&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; 0.93 p.1</code>"]
-R["<b>3 · Par champ</b><br/>Titre : le span le plus sûr<br/>Auteurs : tous ≥ 0.5, sans doublon<br/>Date : le plus sûr qui contient une année"]
-J["<b>JSON</b><br/><code>title&nbsp;&nbsp; Rapport annuel 0.97</code><br/><code>authors [Marie Martin 0.89]</code><br/><code>date&nbsp;&nbsp;&nbsp; 2019 0.93&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</code><br/><code>year&nbsp;&nbsp;&nbsp; 2019&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</code>"]
-W --> S --> R --> J
-classDef new fill:#e6f4ea,stroke:#1e7b34,color:#14213d
-class S,R,J new
-  </pre>
-  <ul class="small">
-    <li>Un span s'arrête sur un mot O, un autre champ ou un nouveau B-</li>
-    <li>Toutes les pages lues (5 premières, 3 dernières) donnent des candidats ; on garde le meilleur, on n'additionne pas</li>
-    <li>La confiance n'est pas encore calibrée : 0.97 ne veut pas dire « juste 97 fois sur 100 »</li>
-  </ul>
-  <p class="small muted">Valeurs illustratives ; l'assemblage est du code, pas le modèle</p>
-  <aside class="notes">Un mot coupé en sous-tokens garde la probabilité de son premier sous-token ; un mot vu par deux fenêtres qui se chevauchent prend la moyenne des deux. La moyenne n'est pas pondérée : un span d'un seul mot très sûr peut battre le vrai titre. Si aucun auteur n'atteint 0.5, le meilleur est gardé quand même. L'année est tirée du texte de la date par des règles. Code : spans() et pick() dans training/core.py.</aside>
-</section>
-
 <section id="deux-sources-un-seul-entrainement">
   <p class="kicker">3 · Constitution du dataset</p>
   <h2>Deux sources, une seule pour l'entraînement</h2>
@@ -687,8 +665,8 @@ E --> W
 
 <section id="la-confiance-quel-passage-garder">
   <p class="kicker">5 · L'entraînement · mesurer 2/3</p>
-  <h2>La confiance : quel passage garder ?</h2>
-  <div class="cols3">
+  <h2>La confiance : des probabilités au JSON</h2>
+  <div class="cols3" style="grid-template-columns: repeat(4, 1fr)">
     <div class="box">
       <h3>1 · Un mot</h3>
       <p class="calc">7 probabilités, somme 1</p>
@@ -697,10 +675,10 @@ E --> W
       <p class="calc muted">B ou I, peu importe : il fait partie du titre</p>
     </div>
     <div class="box">
-      <h3>2 · Un span</h3>
+      <h3>2 · Un champ trouvé</h3>
       <p class="calc">Moyenne de ses mots</p>
       <p class="calc">« Rapport annuel »<br/>(0,98 + 0,96) / 2 = <b>0,97</b></p>
-      <p class="calc muted">Un mot vu dans deux fenêtres : moyenne des deux</p>
+      <p class="calc muted">S'arrête sur un mot O, un autre champ ou un nouveau B-</p>
     </div>
     <div class="box">
       <h3>3 · Le document</h3>
@@ -708,22 +686,30 @@ E --> W
       <table>
         <tbody>
           <tr><td>titre p.1</td><td>0,97</td><td class="keep">gardé</td></tr>
-          <tr><td>titre p.3 (en-tête)</td><td>0,64</td><td class="drop">écarté</td></tr>
-          <tr><td>auteur « Marie Martin »</td><td>0,89</td><td class="keep">gardé</td></tr>
-          <tr><td>auteur « Lausanne »</td><td>0,31</td><td class="drop">&lt; 0,5</td></tr>
+          <tr><td>titre p.3</td><td>0,64</td><td class="drop">écarté</td></tr>
+          <tr><td>« Marie Martin »</td><td>0,89</td><td class="keep">gardé</td></tr>
+          <tr><td>« Lausanne »</td><td>0,31</td><td class="drop">&lt; 0,5</td></tr>
         </tbody>
       </table>
+    </div>
+    <div class="box good">
+      <h3>4 · Le JSON</h3>
+      <p class="calc"><code>title</code> Rapport annuel 0,97</p>
+      <p class="calc"><code>authors</code> [Marie Martin 0,89]</p>
+      <p class="calc"><code>date</code> 2019 0,93</p>
+      <p class="calc"><code>year</code> 2019</p>
+      <p class="calc muted">Assemblé par du code, pas par le modèle</p>
     </div>
   </div>
   <div class="box group">
     <ul>
-      <li><b>Titre</b> : le span le plus sûr de toutes les pages lues ; <b>auteurs</b> : tous à 0,5 ou plus, au moins un ; <b>date</b> : la plus sûre qui contient une année, extraite par règle</li>
+      <li><b>Titre</b> : le plus sûr de toutes les pages lues (5 premières, 3 dernières) ; <b>auteurs</b> : tous à 0,5 ou plus, au moins un ; <b>date</b> : la plus sûre qui contient une année, extraite par règle</li>
       <li>Limite : 0,97 ne veut pas dire « juste 97&nbsp;% du temps », la confiance n'est pas encore calibrée</li>
     </ul>
   </div>
   <p class="punch">Pendant l'entraînement, le F1 choisit l'epoch ; en production, la confiance choisit le passage.</p>
   <p class="small muted" style="font-size: 0.45em; margin: 0.2em 0 0">Valeurs illustratives</p>
-  <aside class="notes">Mêmes valeurs que la slide « Des probabilités au JSON ». Plusieurs auteurs sont possibles, d'où un seuil plutôt qu'un maximum ; s'il n'y en a aucun au-dessus de 0,5, on garde le plus sûr. Une date comme « printemps » peut être étiquetée DATE sans donner d'année, d'où la règle « la plus sûre qui contient une année ». Calibrer la confiance sur les documents de validation reste du travail futur : c'est ce qui permettrait d'envoyer en relecture humaine les champs peu sûrs.</aside>
+  <aside class="notes">Un mot coupé en sous-tokens garde la probabilité de son premier sous-token ; un mot vu par deux fenêtres qui se chevauchent prend la moyenne des deux. La moyenne n'est pas pondérée : un champ d'un seul mot très sûr peut battre le vrai titre. Toutes les pages lues donnent des candidats ; on garde le meilleur, on n'additionne pas. Plusieurs auteurs sont possibles, d'où un seuil plutôt qu'un maximum ; s'il n'y en a aucun au-dessus de 0,5, on garde le plus sûr. Une date comme « printemps » peut être étiquetée DATE sans donner d'année, d'où la règle « la plus sûre qui contient une année ». Calibrer la confiance sur les documents de validation reste du travail futur : c'est ce qui permettrait d'envoyer en relecture humaine les champs peu sûrs. Code : spans() et pick() dans training/core.py.</aside>
 </section>
 
 <section id="classer-les-resultats-f1-et-confiance">
