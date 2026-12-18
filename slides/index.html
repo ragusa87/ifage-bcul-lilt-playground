@@ -311,6 +311,7 @@ classDef new fill:#e6f4ea,stroke:#1e7b34,color:#14213d
 class H,T,J new
   </pre>
   <ul class="small">
+    <li>LiLT + XLM-RoBERTa est un modèle généraliste, publié sans tête : il est fait pour recevoir une tête propre à chaque tâche</li>
     <li>La tête : une seule couche linéaire, 768 → 7 étiquettes (5&nbsp;383 paramètres)</li>
     <li>Le fine-tuning entraîne la tête et ajuste tout le modèle : 283,6&nbsp;M de paramètres</li>
     <li>La probabilité (softmax) des étiquettes donne la confiance de chaque champ</li>
