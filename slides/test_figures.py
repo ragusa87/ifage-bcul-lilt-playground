@@ -96,7 +96,7 @@ def test_segments_split_on_missing_values():
 
 def test_model_lines_svg_draws_one_line_per_panel_and_lone_points():
     models = {"a": ("#000", "info a", [0.5, 1.0], [None, 0.8]), "regex": ("#111", "info r", [None, 0.6], [None, None])}
-    svg = model_lines_svg(["x", "y"], ["P1", "P2"], models, width=800, height=300)
+    svg = model_lines_svg(["x", "y"], ["P1", "P2"], models, width=800, height=300, y_min=0.3)
     assert svg.count('stroke="#000" stroke-width="3"/>') == 2
     assert svg.count("<title>") == 4
     assert svg.count('r="10" fill="none" stroke="#111"') == 1

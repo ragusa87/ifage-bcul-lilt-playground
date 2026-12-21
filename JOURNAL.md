@@ -353,3 +353,4 @@
 ## 2026-12-21: Less slides, add missing metrics
 
 - **Problem**: less slides, add missing metrics
+- **Metrics**: `doab-scratch` (LiLT trained on DOAB `d3` only) on SONAR `s3` test, 1,415 documents: title 10.5 %, author 11.7 % lenient / 7.3 % exact, year 35.1 %, against 85.9 / 83.8 / 61.3 / 72.5 % for `doab-ft`; added to the results chart (y axis now from 0 %)

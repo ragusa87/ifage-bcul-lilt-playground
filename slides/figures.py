@@ -217,7 +217,7 @@ MODEL_LINES = {
     "regex": ("#8a94a3", "règle, sans entraînement", [None, None, 0.725], [None, None, 0.676]),
     "stage1": ("#7b61c9", "LiLT · SONAR · 5 epochs · 10 h 25", [0.886, 0.907, 0.807], [0.527, 0.672, 0.830]),
     "baseline": ("#0b5cad", "LiLT · SONAR · 3 epochs · 2 h", [0.871, 0.858, 0.725], [0.390, 0.682, 0.822]),
-    "doab-scratch": ("#c46d14", "LiLT · DOAB · 5 epochs · 7 min", [None, None, None], [0.822, 0.636, 0.822]),
+    "doab-scratch": ("#c46d14", "LiLT · DOAB · 5 epochs · 7 min", [0.105, 0.117, 0.351], [0.822, 0.636, 0.822]),
     "doab-ft": ("#1e7b34", "baseline · DOAB · 5 epochs · 7 min", [0.859, 0.838, 0.725], [0.898, 0.712, 0.839]),
 }
 
@@ -236,8 +236,8 @@ def segments(values: list) -> list[list[tuple[int, float]]]:
     return runs
 
 
-def model_lines_svg(axis: list[str], panels: list[str], models: dict, width: int = 1180, height: int = 360,
-                    y_min: float = 0.3) -> str:
+def model_lines_svg(axis: list[str], panels: list[str], models: dict, width: int = 1180, height: int = 400,
+                    y_min: float = 0.0) -> str:
     left, legend_w, top, bottom, gap = 52, 330, 40, 30, 70
     plot_w = width - left - legend_w
     panel_w = (plot_w - gap) / len(panels)
@@ -253,7 +253,7 @@ def model_lines_svg(axis: list[str], panels: list[str], models: dict, width: int
     for p, title in enumerate(panels):
         x0 = left + p * (panel_w + gap)
         parts.append(f'<text x="{x0 + panel_w / 2:.1f}" y="20" text-anchor="middle" fill="#14213d" font-weight="600">{title}</text>')
-        for tick in (0.4, 0.6, 0.8, 1.0):
+        for tick in [t / 10 for t in range(0, 11, 2) if t / 10 >= y_min]:
             parts.append(f'<line x1="{x0:.1f}" x2="{x0 + panel_w:.1f}" y1="{y(tick):.1f}" y2="{y(tick):.1f}" stroke="#e3e7ee"/>')
             parts.append(f'<text x="{x0 - 8:.1f}" y="{y(tick) + 5:.1f}" text-anchor="end">{percent(tick)}%</text>')
         for i, name in enumerate(axis):
