@@ -10,6 +10,21 @@ PDF's first and last pages and extracts its **title**, **authors** and **publica
 training document list and scores; `just training hub-export`). A git-ignored copy in `inference/weights/baseline` lets
 `just serve` and `just predict` run it without the data drive.
 
+## Quick start
+
+1. Install [uv](https://docs.astral.sh/uv/getting-started/installation/).
+2. Clone the repository and run, from its root:
+
+   ```sh
+   uvx --from rust-just just serve
+   ```
+
+   or `just serve` if [just](https://github.com/casey/just) is installed.
+3. Open http://127.0.0.1:8000 for the slides, dataset, results and the model test page.
+
+No `.env` is needed to start the site. The results and the model only show once `IFAGE_DATA_DIR` points to the data
+and the weights are pulled (see [Setup](#setup)).
+
 ## Reviewer map
 
 | Where | What |
