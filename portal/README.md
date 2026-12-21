@@ -8,7 +8,7 @@
 | `/` | one card per section, documents per source, runs with weights | `server.py` |
 | `/data/` | pipeline, `/data/labels`, `/data/sources/<name>` with the PDFs | `dataset/dashboard`, mounted through `a2wsgi` |
 | `/slides` | the jury deck in a frame; `/slides/deck/` opens it alone. The frame URL carries the deck file date and the files are sent with `no-cache`, so a refresh shows the latest edit. The URL hash follows the current slide, so a refresh stays on it | `slides/` |
-| `/results` | finished runs under `$IFAGE_DATA_DIR/weights`: changes vs `configs/baseline.toml`, val / test / outside accuracy per field, train time, `curves.png`, regex baseline | `training/tools.py` |
+| `/results` | finished runs under `$IFAGE_DATA_DIR/weights`: changes vs `configs/baseline.toml`, val / test / outside accuracy per field, train time, `curves.png`, regex baseline; a compare card overlays the runs (val span F1 per epoch for all fields or one, document accuracy per field on val or test) with a checkbox per run, smoke runs unchecked | `training/tools.py`, chart data from `comparison.py`, drawn by `static/compare.js` |
 | `/model/` | upload a PDF, or click a document of an export split (val by default) to compare the prediction with its expected labels, with a run picked from those with weights; API at `/model/predict`, `/model/samples`, `/model/runs`, `/model/docs` | `inference/service.py`, split documents from `samples.py`, model cards from `runcards.py` |
 
 `just serve [--port 8000 --host 0.0.0.0 --run stage1-e1 --threads 4]`. No model is loaded at start: the first upload
