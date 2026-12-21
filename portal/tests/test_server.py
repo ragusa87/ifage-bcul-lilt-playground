@@ -107,6 +107,15 @@ def test_results_without_data_dir(tmp_path):
     assert "IFAGE_DATA_DIR is not set" in c.get("/results").text
 
 
+def test_results_root_falls_back_to_the_snapshot(tmp_path):
+    drive, snapshot = tmp_path / "drive", tmp_path / "results"
+    assert server.results_root(drive, None, snapshot) == (drive, None)
+    assert server.results_root(None, "gone", snapshot) == (None, None)
+    (snapshot / "weights").mkdir(parents=True)
+    root, notice = server.results_root(None, "gone", snapshot)
+    assert root == snapshot and notice.startswith("gone: showing the snapshot")
+
+
 def test_unavailable_names_the_path_when_set():
     assert server.unavailable(None) == "$IFAGE_DATA_DIR is not set"
     assert server.unavailable("") == "$IFAGE_DATA_DIR is not set"

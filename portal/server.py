@@ -16,6 +16,7 @@ DASHBOARD = ROOT / "dataset" / "dashboard"
 SLIDES = ROOT / "slides"
 TEMPLATES = Jinja2Templates(Path(__file__).resolve().parent / "templates")
 STATIC = Path(__file__).resolve().parent / "static"
+SNAPSHOT = ROOT / "training" / "results"
 
 
 def add_paths() -> None:
@@ -95,8 +96,17 @@ def data_dir(value: str | None) -> tuple[Path | None, str | None]:
         return None, unavailable(value)
 
 
-def results_provider(root: Path | None, problem: str | None = None) -> tuple[Callable[[], dict],
-                                                                            Callable[[str], Path | None]]:
+def results_root(root: Path | None, problem: str | None, snapshot: Path) -> tuple[Path | None, str | None]:
+    """The data drive, else the committed snapshot of the score files (`just training results-snapshot`)."""
+    if root is not None:
+        return root, None
+    if (snapshot / "weights").is_dir():
+        return snapshot, f"{problem or unavailable(None)}: showing the snapshot committed in training/results"
+    return None, None
+
+
+def results_provider(root: Path | None, problem: str | None = None,
+                     snapshot: Path = SNAPSHOT) -> tuple[Callable[[], dict], Callable[[str], Path | None]]:
     from predict import core
     import comparison
     import tools
@@ -107,6 +117,8 @@ def results_provider(root: Path | None, problem: str | None = None) -> tuple[Cal
         except FileNotFoundError:
             return []
 
+    root, notice = results_root(root, problem, snapshot)
+
     def results() -> dict:
         if root is None:
             return {"records": [], "baselines": [], "error": problem or unavailable(None)}
@@ -115,7 +127,7 @@ def results_provider(root: Path | None, problem: str | None = None) -> tuple[Cal
         records = [tools.experiment_record(run, reference) for run in found]
         chart = comparison.chart_data([comparison.series(r, history(run), tools.field_scores)
                                        for r, run in zip(records, found)])
-        return {"records": records, "baselines": tools.baseline_records(root), "error": None, "chart": chart,
+        return {"records": records, "baselines": tools.baseline_records(root), "error": None, "chart": chart, "notice": notice,
                 "field_scores": tools.field_scores, "duration": tools.duration}
 
     def curves(run: str) -> Path | None:

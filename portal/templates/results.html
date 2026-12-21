@@ -5,6 +5,7 @@
 {% block content %}
 <h1>Results</h1>
 <p class="lead">Finished runs found under $IFAGE_DATA_DIR/weights. Document-level accuracy per field. Author counts a document when one predicted name matches a labelled one; exact needs every labelled name and no extra name. Changes are against <code>configs/baseline.toml</code>.</p>
+{% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
 {% if error %}<p class="notice">{{ error }}</p>{% elif not records %}<p class="notice">No finished run yet: pull one with <code>just training weights-pull &lt;run&gt;</code>.</p>{% else %}
 <div class="card">
 <table>
