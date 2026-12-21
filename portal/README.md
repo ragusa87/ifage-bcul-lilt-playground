@@ -13,7 +13,8 @@
 
 `just serve [--port 8000 --host 0.0.0.0 --run stage1-e1 --threads 4]`. No model is loaded at start: the first upload
 for a run loads it (a few seconds) and only the last loaded run stays in memory. Without `$IFAGE_DATA_DIR`, PDF
-links, results and the model show as unavailable and the rest works. The label page is fast only once
+links and the model show as unavailable, results come from the committed `training/results/` snapshot
+(`just training results-snapshot`), and the rest works. The label page is fast only once
 `just dashboard cache` has stored its stats (see `dataset/dashboard/README.md`).
 
 `dataset/dashboard` and `dataset/export` both have a `sources.py`, so `server.py` puts the dashboard first on

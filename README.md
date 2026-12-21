@@ -22,8 +22,8 @@ training document list and scores; `just training hub-export`). A git-ignored co
    or `just serve` if [just](https://github.com/casey/just) is installed.
 3. Open http://127.0.0.1:8000 for the slides, dataset, results and the model test page.
 
-No `.env` is needed to start the site. The results and the model only show once `IFAGE_DATA_DIR` points to the data
-and the weights are pulled (see [Setup](#setup)).
+No `.env` is needed to start the site. Results then come from the snapshot committed in `training/results/`. The
+model only shows once `IFAGE_DATA_DIR` points to the data and the weights are pulled (see [Setup](#setup)).
 
 ## Reviewer map
 
