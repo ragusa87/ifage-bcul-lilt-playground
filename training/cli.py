@@ -80,6 +80,7 @@ def parser(sources: list[str]) -> argparse.ArgumentParser:
     pl = sub.add_parser("plot", help="save train/val loss and span F1 curves of a run as curves.png")
     pl.add_argument("run")
     sub.add_parser("experiments", help="write training/EXPERIMENTS.md from every local run.json")
+    sub.add_parser("results-snapshot", help="copy the score files of every non-smoke run to training/results")
     rs = sub.add_parser("rescore", help="recompute eval files from their per-document CSVs (adds the strict author score)")
     rs.add_argument("runs", nargs="*", help="default: every local run")
     w = sub.add_parser("weights-push", help="upload a run to the public remote")
@@ -161,6 +162,11 @@ def cmd_experiments(args, sources, root, console):
     console.print(f"wrote {path}")
 
 
+def cmd_results_snapshot(args, sources, root, console):
+    copied = tools.results_snapshot(root, core.ROOT / "training" / "results")
+    console.print(f"copied {len(copied)} files to {core.ROOT / 'training' / 'results'}")
+
+
 def cmd_rescore(args, sources, root, console):
     folders = [core.run_dir(root, r) for r in args.runs] or tools.runs(root)
     for folder in folders:
@@ -198,7 +204,7 @@ def cmd_hub_export(args, sources, root, console):
 
 COMMANDS = {"data-pull": cmd_data_pull, "db-local": cmd_db_local, "train": cmd_train, "run": cmd_run,
             "eval": cmd_eval, "bench": cmd_bench, "baseline": cmd_baseline, "label-noise": cmd_label_noise, "snapshot": cmd_snapshot, "plot": cmd_plot,
-            "experiments": cmd_experiments, "rescore": cmd_rescore, "weights-push": cmd_weights_push,
+            "experiments": cmd_experiments, "results-snapshot": cmd_results_snapshot, "rescore": cmd_rescore, "weights-push": cmd_weights_push,
             "weights-pull": cmd_weights_pull, "hub-export": cmd_hub_export}
 
 

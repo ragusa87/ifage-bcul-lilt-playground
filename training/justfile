@@ -85,6 +85,11 @@ rescore *runs:
 experiments:
     uv run python cli.py experiments
 
+# Copy the score files of every non-smoke run (run.json, trainer_state.json, curves.png, eval-*.json, no per-document CSV)
+# and of the baselines to training/results, read by the portal when $IFAGE_DATA_DIR is missing
+results-snapshot:
+    uv run python cli.py results-snapshot
+
 # Upload a run's weights to the public bucket, e.g. `just training weights-push stage1`
 weights-push run:
     uv run python cli.py weights-push {{run}}

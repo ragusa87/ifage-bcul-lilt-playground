@@ -91,6 +91,25 @@ def test_experiments_table(tmp_path):
     assert "| sonar/s1 | test | 1.000 |" in table
 
 
+def test_results_snapshot_skips_smoke_runs_and_document_csvs(tmp_path):
+    root, dest = tmp_path / "data", tmp_path / "results"
+    for run, config in (("fast", "fast"), ("smoke", "smoke"), ("tiny", "smoke")):
+        folder = root / "weights" / run
+        folder.mkdir(parents=True)
+        (folder / "run.json").write_text(json.dumps({"config": {"config": config}}))
+        (folder / "trainer_state.json").write_text("{}")
+        (folder / "eval-sonar-s3-val.json").write_text("{}")
+        (folder / "eval-sonar-s3-val-documents.csv").write_text("id\n")
+    baseline = root / "baselines" / "regex-year"
+    baseline.mkdir(parents=True)
+    (baseline / "eval-sonar-s3-test.json").write_text("{}")
+    (baseline / "eval-sonar-s3-test-documents.csv").write_text("id\n")
+    copied = tools.results_snapshot(root, dest)
+    assert sorted(str(p.relative_to(dest)) for p in copied) == [
+        "baselines/regex-year/eval-sonar-s3-test.json", "weights/fast/eval-sonar-s3-val.json",
+        "weights/fast/run.json", "weights/fast/trainer_state.json"]
+
+
 def test_write_doc_fixture_has_no_labels(tmp_path):
     write_doc(tmp_path / "x.parquet", "x", [(["a"], ["O"])])
     assert core.read_words(tmp_path / "x.parquet") == {1: ["a"]}

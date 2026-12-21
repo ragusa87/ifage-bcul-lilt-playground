@@ -263,6 +263,26 @@ def experiments(root: Path, reference: Config) -> str:
     return "\n".join(lines) + "\n"
 
 
+RUN_FILES = ("run.json", "trainer_state.json", "curves.png")
+
+
+def is_smoke(run: Path) -> bool:
+    return run.name.startswith("smoke") or (core.read_run(run).get("config") or {}).get("config") == "smoke"
+
+
+def results_snapshot(root: Path, dest: Path) -> list[Path]:
+    """Score files of every non-smoke run and of the baselines, without the per-document CSVs, for the offline portal."""
+    copies = [(run / name, dest / "weights" / run.name / name) for run in runs(root) if not is_smoke(run)
+              for name in RUN_FILES if (run / name).exists()]
+    copies += [(p, dest / "weights" / p.parent.name / p.name) for run in runs(root) if not is_smoke(run)
+               for p in run.glob("eval-*.json")]
+    copies += [(p, dest / "baselines" / p.parent.name / p.name) for p in (root / "baselines").glob("*/eval-*.json")]
+    for src, target in copies:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, target)
+    return [target for _, target in copies]
+
+
 CHECKPOINT_FILES = ("config.json", "model.safetensors")
 
 
