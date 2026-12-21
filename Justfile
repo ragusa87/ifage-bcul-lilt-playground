@@ -80,6 +80,11 @@ fetch source *args:
 stats source *args:
     just {{source}} stats {{args}}
 
+# Download the published baseline from Hugging Face into inference/weights/baseline (no data drive or key needed)
+model-pull:
+    cd inference && uv run --quiet hf download ragusa87/ifage-classify-documents --local-dir weights/baseline/model
+    cp inference/weights/baseline/model/run.json inference/weights/baseline/run.json
+
 # Title, authors and date of one PDF as JSON on stdout, OCR first when pages lack text, e.g. `just predict doc.pdf [--run stage1-e1 --threads 4]`
 predict pdf *args:
     #!/usr/bin/env bash

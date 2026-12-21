@@ -93,6 +93,11 @@ main.with-cards { max-width: 1800px; }
 .bar span { display: block; height: 100%; }
 .review { color: var(--warn); font-weight: 600; }
 .page-link { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; text-decoration: underline; }
+#help { max-width: min(560px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--fg); padding: 18px 20px; }
+#help::backdrop { background: rgba(0, 0, 0, .45); }
+#help h2 { margin: 0 0 8px; font-size: 18px; }
+#help pre { background: var(--code); padding: 8px 10px; border-radius: 6px; overflow-x: auto; margin: 4px 0 12px; }
+#help form { text-align: right; margin: 0; }
 .meta { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 16px 0; color: var(--muted); font-size: 13px; }
 details { margin-top: 12px; }
 summary { cursor: pointer; color: var(--muted); }
@@ -104,7 +109,18 @@ summary { cursor: pointer; color: var(--muted); }
   <h1>Try the model</h1>
   <p class="lead">Title, authors and publication date of a PDF, each with a confidence score. The PDF stays on this machine.</p>
   {% if data_problem %}<p class="notice">{{ data_problem }}: only the models whose weights can be reached are listed, so the list may be short or empty.</p>{% endif %}
-  <p class="model"><label for="run">Model</label> <select id="run"></select> <span id="loaded"></span></p>
+  <p class="model"><label for="run">Model</label> <select id="run"></select> <span id="loaded"></span> <button type="button" class="page-link" id="help-open" hidden>How to get a model</button></p>
+  <dialog id="help">
+    <h2>No model found</h2>
+    <p>The page lists the runs with weights under <code>$IFAGE_DATA_DIR/weights</code> or <code>inference/weights</code>, and found none.</p>
+    <p>The <code>baseline</code> run is published on <a href="{{ hub_url }}" target="_blank" rel="noopener">Hugging Face</a>. Download it into <code>inference/weights/baseline</code>, no data drive or key needed:</p>
+    <pre>just model-pull</pre>
+    <p>Without <code>just</code>: <code>uvx --from rust-just just model-pull</code>.</p>
+    <p>Or, with the bucket keys in <code>.env</code> and <code>IFAGE_DATA_DIR</code> set, pull any run from the bucket:</p>
+    <pre>just training weights-pull baseline</pre>
+    <p>Then reload this page; the server picks the weights up without a restart.</p>
+    <form method="dialog"><button autofocus>Close</button></form>
+  </dialog>
   <p class="model"><label><input type="checkbox" id="ocr"> Run OCR first</label> <span>slow; only needed for an uploaded scan without text. Split documents already use the OCR'd copy when the dataset has one</span></p>
   <div class="page">
   <aside id="models" hidden><h2>Models</h2><div id="cards"></div></aside>
@@ -311,9 +327,14 @@ fetch("runs").then(r => r.json()).then(info => {
   runSelect.value = runs.includes(info.default) ? info.default : runs[0];
   defaultRun = info.default;
   showLoaded(info.loaded);
-  if (!info.runs.length) $("loaded").textContent = "no weights found under $IFAGE_DATA_DIR/weights or inference/weights";
+  if (!info.runs.length) {
+    $("loaded").textContent = "no weights found under $IFAGE_DATA_DIR/weights or inference/weights";
+    $("help-open").hidden = false;
+    $("help").showModal();
+  }
 }).catch(() => showLoaded(null));
 
+$("help-open").addEventListener("click", () => $("help").showModal());
 input.addEventListener("change", () => send(input.files[0]));
 ["dragenter", "dragover"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add("over"); }));
 ["dragleave", "drop"].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove("over"); }));

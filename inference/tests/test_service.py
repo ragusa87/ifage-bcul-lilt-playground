@@ -133,6 +133,11 @@ def test_page_warns_when_the_data_dir_is_unreachable():
     assert problem + ": only the models whose weights can be reached are listed" in html
 
 
+def test_page_has_the_no_model_help_with_the_hub_link():
+    html = TestClient(service.create_app(Models([], "r", lambda run: None))).get("/").text
+    assert '<dialog id="help">' in html and f'href="{service.HUB_URL}"' in html and "just model-pull" in html
+
+
 def test_page_has_no_warning_when_the_data_dir_is_fine():
     html = TestClient(service.create_app(Models([], "r", lambda run: None))).get("/").text
     assert "whose weights can be reached" not in html

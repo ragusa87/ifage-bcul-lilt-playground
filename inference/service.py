@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 Ocr = Callable[[Path, Path], dict]
 RunInfo = Callable[[str], dict | None]
 STANDALONE = (ui.Link("model", "Try the model", "./"), ui.Link("docs", "API docs", "docs"))
+HUB_URL = "https://huggingface.co/ragusa87/ifage-classify-documents"
 
 
 class Samples(Protocol):
@@ -78,7 +79,8 @@ def create_app(models: Models, ocr: Ocr = just_ocr, nav: Sequence[ui.Link] = STA
 
     @app.get("/", include_in_schema=False, response_class=HTMLResponse)
     def page(request: Request):
-        return TEMPLATES.TemplateResponse(request, "index.html", {"header": header, "data_problem": data_problem})
+        return TEMPLATES.TemplateResponse(request, "index.html", {"header": header, "data_problem": data_problem,
+                                                                  "hub_url": HUB_URL})
 
     @app.get("/theme.css", include_in_schema=False)
     def theme() -> Response:
