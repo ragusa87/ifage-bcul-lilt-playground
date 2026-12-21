@@ -18,7 +18,8 @@ The IFAGE jury grades the approach: goal and problem, dataset, challenges, metri
 - Figures live in `assets/` as static SVG. Regenerate them with `uv run --no-project python slides/figures.py` from the
   repo root (reads `dataset/sonar.ch/sonar.db` read-only). Its tests run with `cd slides && uvx pytest test_figures.py`.
 - Demo clips live in `assets/` as silent MP4: recorded with Playwright on the model page of `just serve` (1280×720,
-  page zoom 1.25, model cards and split list hidden), sped up 3× with ffmpeg, last frame held 2 s. They play once with
+  page zoom 1.25, model cards hidden, split list hidden or filtered to the shown document before it appears, so no other
+  title is ever on screen), sped up 3× with ffmpeg, last frame held 2 s. They play once with
   `controls` (pause, restart), never `loop`.
 
 ## Structure
@@ -46,9 +47,9 @@ The IFAGE jury grades the approach: goal and problem, dataset, challenges, metri
 - Numbers come from [JOURNAL.md](../JOURNAL.md), the code or counts on the source DBs. Check each claim against the code
   before writing it, and say on the slide when it only holds in part.
 - Never put document text, titles or names on a slide or in its notes, not even a fragment. Examples are invented and
-  marked "Valeurs illustratives". Numbers not known yet are marked "à compléter". One exception: the demo slide may
-  show a DOAB book under CC BY or CC BY-SA, credited on the slide with title, authors or editors, publisher, year and
-  licence.
+  marked "Valeurs illustratives". Numbers not known yet are marked "à compléter". One exception: the demo slides may
+  show DOAB books or SONAR documents under CC BY or CC BY-SA, each credited on the slide with title, authors or editors,
+  publisher or institution, year and licence.
 
 ## Layout
 

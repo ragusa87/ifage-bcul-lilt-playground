@@ -141,6 +141,13 @@
   .reveal .demo .warn h3 { color: #b8862b; }
   .reveal .demo .good h3 { color: var(--good); }
   .reveal .demo .miss video { border-color: var(--bad); }
+  .reveal .demo-one { display: grid; grid-template-columns: 1.75fr 1fr; gap: 0.8em; align-items: center; text-align: left; }
+  .reveal .demo-one video { display: block; width: 100%; border: 2px solid #d7dde5; border-radius: 8px; }
+  .reveal .demo-one ol { margin: 0; padding-left: 1.2em; font-size: 0.5em; }
+  .reveal .demo-one li { margin: 0 0 0.9em; }
+  .reveal .demo-one li.good b { color: var(--good); }
+  .reveal .demo-one li.warn b { color: #b8862b; }
+  .reveal .demo-one .credit { display: block; margin-top: 0.25em; color: #5a6475; font-size: 0.9em; }
   .reveal .demo .miss h3 { color: var(--bad); }
   .reveal .credit-one { font-size: 0.42em; color: var(--muted); margin: 0.4em 0 0; text-align: center; }
   .reveal .demo .credit { font-size: 0.42em; color: var(--muted); margin: 0.3em 0 0; line-height: 1.35; }
@@ -1190,6 +1197,22 @@ E --> W
     <li>~10&nbsp;s par livre sur CPU · vidéo accélérée 3×</li>
   </ul>
   <aside class="notes">Page « Try the model » du portail (just serve), PDF envoyés tels quels, sans OCR. Livre 1 (doab97043) : titre 100,0 %, deux éditeurs 99,8 et 99,5 %, date 2022 à 99,9 %, 8 fenêtres, 9,4 s. Livre 2 (doab97273) : titre « Intelligence » à 72,2 % au lieu de « Artificial Intelligence Annual Volume 2022 », éditeurs et date justes à 98,7-99,8 %, 9,2 s. Choisis parmi les 118 livres de d3 test : 21 sont entièrement justes, celui-ci a une seule erreur. Le seuil de revue reste à calibrer ; ici une confiance sous ~90 % aurait envoyé le titre en revue.</aside>
+</section>
+
+<section id="demo-trois-documents-sonar-du-test">
+  <p class="kicker">8 · Le code et la suite</p>
+  <h2>Démo : trois documents SONAR du test</h2>
+  <p class="demo-meta"><span><b>Modèle</b> <code>baseline</code> (SONAR <code>s3</code>)</span><span><b>Source</b> SONAR, test <code>s3</code> : 1&nbsp;415 documents jamais vus</span><span><b>Scores test</b> titre 87&nbsp;% · auteur 86&nbsp;% · année 72&nbsp;%</span></p>
+  <div class="demo-one">
+    <video src="assets/demo-sonar-test.mp4" data-autoplay controls muted playsinline preload="auto"></video>
+    <ol>
+      <li class="good"><b>Scan, tout juste</b>, confiance 95 à 100&nbsp;%<span class="credit">« Benthic foraminifera associated to cold-water coral ecosystems », Stephan Margreth, thèse de doctorat, Université de Fribourg, 2010, licence CC BY</span></li>
+      <li class="good"><b>PDF natif en allemand, tout juste</b>, confiance 98 à 99&nbsp;%<span class="credit">« Wie demokratisch ist die EU? », Thea Bächler, IFF Working Paper, Université de Fribourg, 2015, licence CC BY</span></li>
+      <li class="warn"><b>Scan : titre coupé (« The »), confiance 59&nbsp;%</b>, auteurs non trouvés, année juste<span class="credit">« The Future of Reality », Flavia Mazzarino, Kevin Ben Lee et Marine De Dardel, diaphanes, Zurich, 2026, licence CC BY</span></li>
+    </ol>
+  </div>
+  <p class="small muted" style="margin: 0.3em 0 0; font-size: 0.45em">Documents choisis parmi les 54 du test sous CC BY ou CC BY-SA · via <a href="https://sonar.ch" target="_blank" rel="noopener">sonar.ch</a> · ~9&nbsp;s par document sur CPU · vidéo accélérée 3×</p>
+  <aside class="notes">Page « Try the model » du portail (just serve), document choisi dans le split test de l'export s3, donc la copie du jeu de données : déjà passée par l'OCR pour les scans, texte d'origine pour le PDF natif. Document 1 (sonar 303231, scan) : titre 99,8 %, auteur 95,3 %, date 97,7 %, 12 fenêtres, 8,1 s. Document 2 (sonar 324071, PDF natif) : titre 99,2 %, auteur 98,8 %, date « April 2015 » ramenée à 2015 par règle, 98,1 %, 13 fenêtres, 8,9 s. Document 3 (sonar 336580, livre scanné) : le titre s'arrête au premier mot, 59,0 %, aucun auteur trouvé, année 2026 juste à 94,7 % lue en page 320 ; seulement 4 fenêtres, le scan a peu de texte. Comme pour DOAB, l'erreur de titre se voit dans la confiance : un seuil de revue l'aurait envoyé en relecture. Choisis parmi les 54 documents du test sous CC BY ou CC BY-SA pour pouvoir les citer.</aside>
 </section>
 
 <section id="demo-quand-le-modele-ajoute-des">
