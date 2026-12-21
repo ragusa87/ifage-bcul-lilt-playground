@@ -106,7 +106,7 @@ def curves_svg(curves: dict, y_min: float, y_max: float, y_ticks: list[float], f
     for colour, dash, points in curves.values():
         path = " ".join(f"{x(e):.1f},{y(v):.1f}" for e, v in points)
         parts.append(f'<polyline points="{path}" fill="none" stroke="{colour}" stroke-width="3" '
-                     f'stroke-dasharray="{dash}"/>')
+                     f'stroke-dasharray=""/>')
         parts.extend(f'<circle cx="{x(e):.1f}" cy="{y(v):.1f}" r="4.5" fill="{colour}"/>' for e, v in points)
     return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
             f'font-family="Source Sans Pro, Helvetica, sans-serif" font-size="15" fill="#5f6b7a">'
@@ -212,6 +212,83 @@ def run_charts(out: Path) -> None:
         (out / f"runs-{source}.svg").write_text(bars_svg(RUNS, series))
 
 
+MODEL_AXIS = ["titre", "auteur", "année"]
+MODEL_LINES = {
+    "regex": ("#8a94a3", "règle, sans entraînement", [None, None, 0.725], [None, None, 0.676]),
+    "stage1": ("#7b61c9", "LiLT · SONAR · 5 epochs · 10 h 25", [0.886, 0.907, 0.807], [0.527, 0.672, 0.830]),
+    "baseline": ("#0b5cad", "LiLT · SONAR · 3 epochs · 2 h", [0.871, 0.858, 0.725], [0.390, 0.682, 0.822]),
+    "doab-scratch": ("#c46d14", "LiLT · DOAB · 5 epochs · 7 min", [None, None, None], [0.822, 0.636, 0.822]),
+    "doab-ft": ("#1e7b34", "baseline · DOAB · 5 epochs · 7 min", [0.859, 0.838, 0.725], [0.898, 0.712, 0.839]),
+}
+
+
+def segments(values: list) -> list[list[tuple[int, float]]]:
+    runs, current = [], []
+    for i, v in enumerate(values):
+        if v is None:
+            if current:
+                runs.append(current)
+            current = []
+        else:
+            current.append((i, v))
+    if current:
+        runs.append(current)
+    return runs
+
+
+def model_lines_svg(axis: list[str], panels: list[str], models: dict, width: int = 1180, height: int = 360,
+                    y_min: float = 0.3) -> str:
+    left, legend_w, top, bottom, gap = 52, 330, 40, 30, 70
+    plot_w = width - left - legend_w
+    panel_w = (plot_w - gap) / len(panels)
+    plot_h = height - top - bottom
+
+    def x(p: int, i: int) -> float:
+        return left + p * (panel_w + gap) + 20 + i * (panel_w - 40) / (len(axis) - 1)
+
+    def y(value: float) -> float:
+        return top + (1 - value) / (1 - y_min) * plot_h
+
+    parts = [f'<rect width="{width}" height="{height}" fill="#ffffff"/>']
+    for p, title in enumerate(panels):
+        x0 = left + p * (panel_w + gap)
+        parts.append(f'<text x="{x0 + panel_w / 2:.1f}" y="20" text-anchor="middle" fill="#14213d" font-weight="600">{title}</text>')
+        for tick in (0.4, 0.6, 0.8, 1.0):
+            parts.append(f'<line x1="{x0:.1f}" x2="{x0 + panel_w:.1f}" y1="{y(tick):.1f}" y2="{y(tick):.1f}" stroke="#e3e7ee"/>')
+            parts.append(f'<text x="{x0 - 8:.1f}" y="{y(tick) + 5:.1f}" text-anchor="end">{percent(tick)}%</text>')
+        for i, name in enumerate(axis):
+            parts.append(f'<text x="{x(p, i):.1f}" y="{height - 8}" text-anchor="middle" fill="#14213d">{name}</text>')
+    for m, (name, (colour, info, *panel_values)) in enumerate(models.items()):
+        if name == "regex":
+            parts.extend(f'<circle cx="{x(p, i):.1f}" cy="{y(v):.1f}" r="10" fill="none" stroke="{colour}" '
+                         f'stroke-width="3"><title>{name} {percent(v)} %</title></circle>'
+                         for p, values in enumerate(panel_values) for i, v in enumerate(values) if v is not None)
+            ly, lx = top + 18, width - legend_w + 24
+            parts.append(f'<circle cx="{lx + 15}" cy="{ly}" r="8" fill="none" stroke="{colour}" stroke-width="3"/>')
+            parts.append(f'<text x="{lx + 42}" y="{ly + 5}" fill="#14213d" font-weight="600" font-size="17">{name}</text>')
+            parts.append(f'<text x="{lx + 42}" y="{ly + 25}" font-size="14">{info}</text>')
+            continue
+        for p, values in enumerate(panel_values):
+            for run in segments(values):
+                if len(run) > 1:
+                    path = " ".join(f"{x(p, i):.1f},{y(v):.1f}" for i, v in run)
+                    parts.append(f'<polyline points="{path}" fill="none" stroke="{colour}" stroke-width="3"/>')
+                parts.extend(f'<circle cx="{x(p, i):.1f}" cy="{y(v):.1f}" r="5.5" fill="{colour}" stroke="#ffffff" '
+                             f'stroke-width="2"><title>{name} {percent(v)} %</title></circle>' for i, v in run)
+        ly = top + 18 + m * 52
+        lx = width - legend_w + 24
+        parts.append(f'<line x1="{lx}" x2="{lx + 30}" y1="{ly}" y2="{ly}" stroke="{colour}" stroke-width="3"/>')
+        parts.append(f'<circle cx="{lx + 15}" cy="{ly}" r="5.5" fill="{colour}" stroke="#ffffff" stroke-width="2"/>')
+        parts.append(f'<text x="{lx + 42}" y="{ly + 5}" fill="#14213d" font-weight="600" font-size="17">{name}</text>')
+        parts.append(f'<text x="{lx + 42}" y="{ly + 25}" font-size="14">{info}</text>')
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" '
+            f'font-family="Source Sans Pro, Helvetica, sans-serif" font-size="15" fill="#5f6b7a">'
+            f'{"".join(parts)}</svg>\n')
+
+
+def model_chart(out: Path) -> None:
+    (out / "models.svg").write_text(model_lines_svg(MODEL_AXIS, ["Test SONAR", "Test DOAB"], MODEL_LINES))
+
 def transfer_charts(out: Path) -> None:
     for field, runs in TRANSFER.items():
         series = {"ft": (FT, runs["ft"], False), "scratch": (SCRATCH, runs["scratch"], True)}
@@ -297,6 +374,7 @@ def main() -> None:
     seed_chart(out)
     epoch_charts(out)
     run_charts(out)
+    model_chart(out)
 
 
 if __name__ == "__main__":

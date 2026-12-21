@@ -1,6 +1,6 @@
 import sqlite3
 
-from figures import bars_svg, percent, spread_svg, curves_svg, lines_svg, first_match_cells, first_page_table, heatmap_svg
+from figures import bars_svg, model_lines_svg, segments, percent, spread_svg, curves_svg, lines_svg, first_match_cells, first_page_table, heatmap_svg
 
 
 def test_curves_svg_places_points_on_axes():
@@ -86,3 +86,18 @@ def test_spread_svg_draws_each_seed_and_the_gap():
     assert svg.count('fill="#000"') == 3
     assert ">15,0 pts<" in svg
     assert ">50%<" in svg and ">100%<" in svg
+
+
+
+def test_segments_split_on_missing_values():
+    assert segments([None, 0.5, 0.6, None, 0.7]) == [[(1, 0.5), (2, 0.6)], [(4, 0.7)]]
+    assert segments([None, None]) == []
+
+
+def test_model_lines_svg_draws_one_line_per_panel_and_lone_points():
+    models = {"a": ("#000", "info a", [0.5, 1.0], [None, 0.8]), "regex": ("#111", "info r", [None, 0.6], [None, None])}
+    svg = model_lines_svg(["x", "y"], ["P1", "P2"], models, width=800, height=300)
+    assert svg.count('stroke="#000" stroke-width="3"/>') == 2
+    assert svg.count("<title>") == 4
+    assert svg.count('r="10" fill="none" stroke="#111"') == 1
+    assert ">info a<" in svg and ">P2<" in svg and ">40%<" in svg
