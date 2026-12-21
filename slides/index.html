@@ -143,11 +143,14 @@
   .reveal .demo .miss video { border-color: var(--bad); }
   .reveal .demo-one { display: grid; grid-template-columns: 1.75fr 1fr; gap: 0.8em; align-items: center; text-align: left; }
   .reveal .demo-one video { display: block; width: 100%; border: 2px solid #d7dde5; border-radius: 8px; }
-  .reveal .demo-one ol { margin: 0; padding-left: 1.2em; font-size: 0.5em; }
+  .reveal .demo-one ol { margin: 0; padding-left: 1.2em; font-size: 0.56em; }
   .reveal .demo-one li { margin: 0 0 0.9em; }
-  .reveal .demo-one li.good b { color: var(--good); }
-  .reveal .demo-one li.warn b { color: #b8862b; }
-  .reveal .demo-one .credit { display: block; margin-top: 0.25em; color: #5a6475; font-size: 0.9em; }
+  .reveal .demo-one .book { display: block; font-weight: 600; color: #14213d; line-height: 1.25; }
+  .reveal .demo-one .by { display: block; margin-top: 0.15em; color: #14213d; }
+  .reveal .demo-one .lic { font-weight: 600; font-size: 0.85em; padding: 0 0.35em; border: 1px solid currentColor; border-radius: 4px; color: #14213d; }
+  .reveal .demo-one .res { display: block; margin-top: 0.2em; font-size: 0.9em; }
+  .reveal .demo-one li.good .res { color: var(--good); }
+  .reveal .demo-one li.warn .res { color: #b8862b; }
   .reveal .demo .miss h3 { color: var(--bad); }
   .reveal .credit-one { font-size: 0.42em; color: var(--muted); margin: 0.4em 0 0; text-align: center; }
   .reveal .demo .credit { font-size: 0.42em; color: var(--muted); margin: 0.3em 0 0; line-height: 1.35; }
@@ -1207,9 +1210,9 @@ E --> W
   <div class="demo-one">
     <video src="assets/demo-sonar-test.mp4" data-autoplay controls muted playsinline preload="auto"></video>
     <ol>
-      <li class="good"><b>Scan, tout juste</b>, confiance 95 à 100&nbsp;%<span class="credit">« Benthic foraminifera associated to cold-water coral ecosystems », Stephan Margreth, thèse de doctorat, Université de Fribourg, 2010, licence CC BY</span></li>
-      <li class="good"><b>PDF natif en allemand, tout juste</b>, confiance 98 à 99&nbsp;%<span class="credit">« Wie demokratisch ist die EU? », Thea Bächler, IFF Working Paper, Université de Fribourg, 2015, licence CC BY</span></li>
-      <li class="warn"><b>Scan : titre coupé (« The »), confiance 59&nbsp;%</b>, auteurs non trouvés, année juste<span class="credit">« The Future of Reality », Flavia Mazzarino, Kevin Ben Lee et Marine De Dardel, diaphanes, Zurich, 2026, licence CC BY</span></li>
+      <li class="good"><span class="book">« Benthic foraminifera associated to cold-water coral ecosystems »</span><span class="by">Stephan Margreth · thèse de doctorat, Université de Fribourg, 2010&nbsp;·&nbsp;<b class="lic">CC&nbsp;BY</b></span><span class="res">Scan : tout juste, confiance 95 à 100&nbsp;%</span></li>
+      <li class="good"><span class="book">« Wie demokratisch ist die EU? »</span><span class="by">Thea Bächler · IFF Working Paper, Université de Fribourg, 2015&nbsp;·&nbsp;<b class="lic">CC&nbsp;BY</b></span><span class="res">PDF natif en allemand : tout juste, confiance 98 à 99&nbsp;%</span></li>
+      <li class="warn"><span class="book">« The Future of Reality »</span><span class="by">Flavia Mazzarino, Kevin Ben Lee et Marine De Dardel · diaphanes, Zurich, 2026&nbsp;·&nbsp;<b class="lic">CC&nbsp;BY</b></span><span class="res">Scan : titre coupé (« The », 59&nbsp;%), auteurs non trouvés, année juste</span></li>
     </ol>
   </div>
   <p class="small muted" style="margin: 0.3em 0 0; font-size: 0.45em">Documents choisis parmi les 54 du test sous CC BY ou CC BY-SA · via <a href="https://sonar.ch" target="_blank" rel="noopener">sonar.ch</a> · ~9&nbsp;s par document sur CPU · vidéo accélérée 3×</p>
