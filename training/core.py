@@ -286,6 +286,13 @@ class Head(nn.Module):
 
 
 def init_head(head: Head, how: str, std: float = 0.02) -> None:
+    """Starting weights of a new head; biases always start at zero.
+
+    - normal: each weight drawn from N(0, std), std 0.02 as in the LiLT checkpoint; Hugging Face default.
+    - xavier: uniform in ±sqrt(6 / (fan_in + fan_out)), so the output variance matches the input's whatever the layer size.
+    - zeros: normal for the hidden layer of an MLP head, but the last layer at zero, so every tag gets the same logit and
+      the model starts from a uniform guess; gradients still flow because the encoder output is not zero.
+    """
     linears = [m for m in head.modules() if isinstance(m, nn.Linear)]
     for layer in linears:
         if how == "xavier":
