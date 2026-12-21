@@ -1,0 +1,38 @@
+{
+  "all": {
+    "author": {
+      "accuracy": 0.8,
+      "correct": 8,
+      "documents": 10,
+      "exact": 0.8,
+      "labelled": 10,
+      "name_precision": 0.9,
+      "name_recall": 0.8181818181818182,
+      "precision": 0.8888888888888888,
+      "predicted": 9
+    },
+    "title": {
+      "accuracy": 0.9,
+      "correct": 9,
+      "documents": 10,
+      "exact": 0.8,
+      "labelled": 10,
+      "precision": 0.9,
+      "predicted": 10
+    },
+    "year": {
+      "accuracy": 0.7,
+      "correct": 7,
+      "documents": 10,
+      "labelled": 10,
+      "precision": 0.7777777777777778,
+      "predicted": 9
+    }
+  },
+  "export": "s2",
+  "limit": 10,
+  "pinned": {},
+  "run": "stage1-e1",
+  "source": "sonar",
+  "split": "val"
+}

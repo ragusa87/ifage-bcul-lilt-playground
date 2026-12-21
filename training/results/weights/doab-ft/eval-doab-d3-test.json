@@ -1,0 +1,39 @@
+{
+  "all": {
+    "author": {
+      "accuracy": 0.7121212121212122,
+      "correct": 47,
+      "documents": 118,
+      "exact": 0.48484848484848486,
+      "labelled": 66,
+      "name_precision": 0.6,
+      "name_recall": 0.6333333333333333,
+      "precision": 0.6911764705882353,
+      "predicted": 68
+    },
+    "title": {
+      "accuracy": 0.8983050847457628,
+      "correct": 106,
+      "documents": 118,
+      "exact": 0.8135593220338984,
+      "labelled": 118,
+      "precision": 0.9217391304347826,
+      "predicted": 115
+    },
+    "year": {
+      "accuracy": 0.8389830508474576,
+      "correct": 99,
+      "documents": 118,
+      "labelled": 118,
+      "precision": 0.9801980198019802,
+      "predicted": 101
+    }
+  },
+  "export": "d3",
+  "labels": "catalogue",
+  "limit": null,
+  "pinned": {},
+  "run": "doab-ft",
+  "source": "doab",
+  "split": "test"
+}

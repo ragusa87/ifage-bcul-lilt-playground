@@ -1,0 +1,60 @@
+{
+  "all": {
+    "author": {
+      "accuracy": 0.9072237960339944,
+      "correct": 1281,
+      "documents": 1414,
+      "labelled": 1412,
+      "precision": 0.935036496350365,
+      "predicted": 1370
+    },
+    "title": {
+      "accuracy": 0.8861386138613861,
+      "correct": 1253,
+      "documents": 1414,
+      "exact": 0.8033946251768034,
+      "labelled": 1414,
+      "precision": 0.9126001456664239,
+      "predicted": 1373
+    },
+    "year": {
+      "accuracy": 0.8068181818181818,
+      "correct": 1136,
+      "documents": 1414,
+      "labelled": 1408,
+      "precision": 0.8944881889763779,
+      "predicted": 1270
+    }
+  },
+  "export": "s2",
+  "pinned": {
+    "author": {
+      "accuracy": null,
+      "correct": 0,
+      "documents": 0,
+      "labelled": 0,
+      "precision": null,
+      "predicted": 0
+    },
+    "title": {
+      "accuracy": null,
+      "correct": 0,
+      "documents": 0,
+      "exact": null,
+      "labelled": 0,
+      "precision": null,
+      "predicted": 0
+    },
+    "year": {
+      "accuracy": null,
+      "correct": 0,
+      "documents": 0,
+      "labelled": 0,
+      "precision": null,
+      "predicted": 0
+    }
+  },
+  "run": "stage1",
+  "source": "sonar",
+  "split": "test"
+}

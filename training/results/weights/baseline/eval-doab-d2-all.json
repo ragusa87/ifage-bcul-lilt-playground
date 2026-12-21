@@ -1,0 +1,38 @@
+{
+  "all": {
+    "author": {
+      "accuracy": 0.5273109243697479,
+      "correct": 251,
+      "documents": 581,
+      "exact": 0.3004201680672269,
+      "labelled": 476,
+      "name_precision": 0.5060240963855421,
+      "name_recall": 0.44410876132930516,
+      "precision": 0.5756880733944955,
+      "predicted": 436
+    },
+    "title": {
+      "accuracy": 0.3648881239242685,
+      "correct": 212,
+      "documents": 581,
+      "exact": 0.31841652323580033,
+      "labelled": 581,
+      "precision": 0.6235294117647059,
+      "predicted": 340
+    },
+    "year": {
+      "accuracy": 0.846815834767642,
+      "correct": 492,
+      "documents": 581,
+      "labelled": 581,
+      "precision": 0.9761904761904762,
+      "predicted": 504
+    }
+  },
+  "export": "d2",
+  "limit": null,
+  "pinned": {},
+  "run": "baseline",
+  "source": "doab",
+  "split": "all"
+}

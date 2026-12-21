@@ -1,0 +1,96 @@
+{
+  "config": {
+    "batch_size": 8,
+    "config": "doab-ft",
+    "early_stopping_patience": 0,
+    "empty_window_ratio": 0.2,
+    "epochs": 5,
+    "export": "d3",
+    "freeze_epochs": 0.0,
+    "grad_accum": 1,
+    "head": "linear",
+    "head_activation": "gelu",
+    "head_dropout": 0.1,
+    "head_hidden": 256,
+    "head_init": "normal",
+    "head_lr": 0.001,
+    "hidden_dropout": 0.1,
+    "init": "baseline",
+    "learning_rate": 2e-05,
+    "lr_scheduler": "linear",
+    "max_docs": 0,
+    "max_eval_docs": 0,
+    "max_steps": -1,
+    "outside": [],
+    "run": "doab-ft",
+    "seed": 42,
+    "source": "doab",
+    "warmup_ratio": 0.1,
+    "weight_decay": 0.01,
+    "workers": 2
+  },
+  "device": "NVIDIA L4",
+  "durations": {
+    "data": 7,
+    "evaluate": 19,
+    "train": 426
+  },
+  "export": "d3",
+  "git_commit": "42ddd211c81f658aa137b9cbce01a2ee7ffcdc89",
+  "head": {
+    "activation": "gelu",
+    "dropout": 0.1,
+    "hidden": 256,
+    "init": "normal",
+    "kind": "linear"
+  },
+  "init": "baseline",
+  "init_run": {
+    "export": "s3",
+    "run": "baseline",
+    "source": "sonar"
+  },
+  "input_version": "p5-3-t512-s128-96219f",
+  "labels": [
+    "O",
+    "B-TITLE",
+    "I-TITLE",
+    "B-AUTHOR",
+    "I-AUTHOR",
+    "B-DATE",
+    "I-DATE"
+  ],
+  "run": "doab-ft",
+  "scores": {
+    "doab:d3:test": {
+      "author": 0.7121212121212122,
+      "title": 0.8983050847457628,
+      "year": 0.8389830508474576
+    },
+    "doab:d3:val": {
+      "author": 0.8947368421052632,
+      "title": 0.9642857142857143,
+      "year": 0.7857142857142857
+    }
+  },
+  "seconds": 426,
+  "source": "doab",
+  "train": {
+    "documents": 435,
+    "windows": 1422,
+    "windows_total": 3556
+  },
+  "val": {
+    "documents": 28,
+    "epoch": 5.0,
+    "eval_f1": 0.683937823834197,
+    "eval_f1_author": 0.5588235294117647,
+    "eval_f1_date": 0.8070175438596493,
+    "eval_f1_title": 0.7058823529411765,
+    "eval_loss": 0.021763211116194725,
+    "eval_runtime": 4.1727,
+    "eval_samples_per_second": 62.31,
+    "eval_steps_per_second": 4.074,
+    "windows": 260
+  }
+}

@@ -1,0 +1,99 @@
+{
+  "config": {
+    "batch_size": 8,
+    "config": "fast-empty",
+    "early_stopping_patience": 0,
+    "empty_window_ratio": 1.0,
+    "epochs": 1,
+    "export": "s3",
+    "freeze_epochs": 0.0,
+    "grad_accum": 1,
+    "head": "linear",
+    "head_activation": "gelu",
+    "head_dropout": 0.1,
+    "head_hidden": 256,
+    "head_init": "normal",
+    "head_lr": 0.001,
+    "hidden_dropout": 0.1,
+    "init": "nielsr/lilt-xlm-roberta-base",
+    "learning_rate": 5e-05,
+    "lr_scheduler": "linear",
+    "max_docs": 3000,
+    "max_eval_docs": 0,
+    "max_steps": -1,
+    "outside": [
+      "doab:d2"
+    ],
+    "run": "fast-empty",
+    "seed": 42,
+    "source": "sonar",
+    "warmup_ratio": 0.1,
+    "weight_decay": 0.01,
+    "workers": 2
+  },
+  "device": "NVIDIA L4",
+  "durations": {
+    "data": 92,
+    "evaluate": 596,
+    "train": 2368
+  },
+  "export": "s3",
+  "git_commit": "53f2aece5fa392b2bc3dd0e9637a2bba0bb8f7d9",
+  "head": {
+    "activation": "gelu",
+    "dropout": 0.1,
+    "hidden": 256,
+    "init": "normal",
+    "kind": "linear"
+  },
+  "init": "nielsr/lilt-xlm-roberta-base",
+  "init_run": null,
+  "input_version": "p5-3-t512-s128-96219f",
+  "labels": [
+    "O",
+    "B-TITLE",
+    "I-TITLE",
+    "B-AUTHOR",
+    "I-AUTHOR",
+    "B-DATE",
+    "I-DATE"
+  ],
+  "run": "fast-empty",
+  "scores": {
+    "doab:d2:all": {
+      "author": 0.6995798319327731,
+      "title": 0.2977624784853701,
+      "year": 0.4079173838209983
+    },
+    "sonar:s3:test": {
+      "author": 0.7768301350390903,
+      "title": 0.7915194346289752,
+      "year": 0.6706884315117104
+    },
+    "sonar:s3:val": {
+      "author": 0.7709219858156028,
+      "title": 0.7975937721160651,
+      "year": 0.6266002844950214
+    }
+  },
+  "seconds": 2368,
+  "source": "sonar",
+  "train": {
+    "documents": 3000,
+    "windows": 35875,
+    "windows_total": 35875
+  },
+  "val": {
+    "documents": 1413,
+    "epoch": 1.0,
+    "eval_f1": 0.6778137736440589,
+    "eval_f1_author": 0.6849382716049383,
+    "eval_f1_date": 0.7168251343530383,
+    "eval_f1_title": 0.6380645161290323,
+    "eval_loss": 0.009737467393279076,
+    "eval_runtime": 265.0522,
+    "eval_samples_per_second": 62.391,
+    "eval_steps_per_second": 3.901,
+    "windows": 16537
+  }
+}

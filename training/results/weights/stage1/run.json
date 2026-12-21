@@ -1,0 +1,55 @@
+{
+  "config": {
+    "batch_size": 8,
+    "epochs": 5,
+    "export": "s2",
+    "freeze_epochs": 0,
+    "grad_accum": 1,
+    "head_lr": 0.001,
+    "init": "nielsr/lilt-xlm-roberta-base",
+    "learning_rate": 5e-05,
+    "max_steps": -1,
+    "run": "stage1",
+    "seed": 42,
+    "source": "sonar",
+    "warmup_ratio": 0.1,
+    "weight_decay": 0.01,
+    "workers": 2
+  },
+  "device": "NVIDIA L4",
+  "export": "s2",
+  "git_commit": "172c73acd8f8f27b792ed3f12cf2d314619b381c",
+  "init": "nielsr/lilt-xlm-roberta-base",
+  "init_run": null,
+  "input_version": "p5-3-t512-s128-f3bf36",
+  "labels": [
+    "O",
+    "B-TITLE",
+    "I-TITLE",
+    "B-AUTHOR",
+    "I-AUTHOR",
+    "B-DATE",
+    "I-DATE"
+  ],
+  "private": false,
+  "run": "stage1",
+  "seconds": 37750,
+  "source": "sonar",
+  "train": {
+    "documents": 11655,
+    "windows": 137884
+  },
+  "val": {
+    "documents": 1414,
+    "epoch": 5.0,
+    "eval_f1": 0.7866068109684613,
+    "eval_f1_author": 0.8687093189395143,
+    "eval_f1_date": 0.8236799999999999,
+    "eval_f1_title": 0.6349367088607595,
+    "eval_loss": 0.03596298396587372,
+    "eval_runtime": 275.629,
+    "eval_samples_per_second": 62.221,
+    "eval_steps_per_second": 3.889,
+    "windows": 17150
+  }
+}

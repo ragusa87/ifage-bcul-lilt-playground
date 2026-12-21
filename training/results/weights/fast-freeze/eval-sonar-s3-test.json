@@ -1,0 +1,39 @@
+{
+  "all": {
+    "author": {
+      "accuracy": 0.8216062544420754,
+      "correct": 1156,
+      "documents": 1415,
+      "exact": 0.5884861407249466,
+      "labelled": 1407,
+      "name_precision": 0.6545454545454545,
+      "name_recall": 0.6938962826984856,
+      "precision": 0.8744326777609682,
+      "predicted": 1322
+    },
+    "title": {
+      "accuracy": 0.8325088339222615,
+      "correct": 1178,
+      "documents": 1415,
+      "exact": 0.7378091872791519,
+      "labelled": 1415,
+      "precision": 0.871301775147929,
+      "predicted": 1352
+    },
+    "year": {
+      "accuracy": 0.6671398154719659,
+      "correct": 940,
+      "documents": 1415,
+      "labelled": 1409,
+      "precision": 0.888468809073724,
+      "predicted": 1058
+    }
+  },
+  "export": "s3",
+  "labels": "catalogue",
+  "limit": null,
+  "pinned": {},
+  "run": "fast-freeze",
+  "source": "sonar",
+  "split": "test"
+}

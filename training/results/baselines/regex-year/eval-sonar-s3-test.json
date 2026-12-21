@@ -1,0 +1,18 @@
+{
+  "all": {
+    "year": {
+      "accuracy": 0.7253371185237757,
+      "correct": 1022,
+      "documents": 1415,
+      "labelled": 1409,
+      "precision": 0.7279202279202279,
+      "predicted": 1404
+    }
+  },
+  "export": "s3",
+  "limit": null,
+  "pinned": {},
+  "run": "regex-year",
+  "source": "sonar",
+  "split": "test"
+}

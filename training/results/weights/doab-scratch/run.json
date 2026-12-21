@@ -1,0 +1,92 @@
+{
+  "config": {
+    "batch_size": 8,
+    "config": "doab-scratch",
+    "early_stopping_patience": 0,
+    "empty_window_ratio": 0.2,
+    "epochs": 5,
+    "export": "d3",
+    "freeze_epochs": 0.0,
+    "grad_accum": 1,
+    "head": "linear",
+    "head_activation": "gelu",
+    "head_dropout": 0.1,
+    "head_hidden": 256,
+    "head_init": "normal",
+    "head_lr": 0.001,
+    "hidden_dropout": 0.1,
+    "init": "nielsr/lilt-xlm-roberta-base",
+    "learning_rate": 2e-05,
+    "lr_scheduler": "linear",
+    "max_docs": 0,
+    "max_eval_docs": 0,
+    "max_steps": -1,
+    "outside": [],
+    "run": "doab-scratch",
+    "seed": 42,
+    "source": "doab",
+    "warmup_ratio": 0.1,
+    "weight_decay": 0.01,
+    "workers": 2
+  },
+  "device": "NVIDIA L4",
+  "durations": {
+    "data": 7,
+    "evaluate": 19,
+    "train": 416
+  },
+  "export": "d3",
+  "git_commit": "42ddd211c81f658aa137b9cbce01a2ee7ffcdc89",
+  "head": {
+    "activation": "gelu",
+    "dropout": 0.1,
+    "hidden": 256,
+    "init": "normal",
+    "kind": "linear"
+  },
+  "init": "nielsr/lilt-xlm-roberta-base",
+  "init_run": null,
+  "input_version": "p5-3-t512-s128-96219f",
+  "labels": [
+    "O",
+    "B-TITLE",
+    "I-TITLE",
+    "B-AUTHOR",
+    "I-AUTHOR",
+    "B-DATE",
+    "I-DATE"
+  ],
+  "run": "doab-scratch",
+  "scores": {
+    "doab:d3:test": {
+      "author": 0.6363636363636364,
+      "title": 0.8220338983050848,
+      "year": 0.8220338983050848
+    },
+    "doab:d3:val": {
+      "author": 0.6842105263157895,
+      "title": 0.7857142857142857,
+      "year": 0.7857142857142857
+    }
+  },
+  "seconds": 416,
+  "source": "doab",
+  "train": {
+    "documents": 435,
+    "windows": 1422,
+    "windows_total": 3556
+  },
+  "val": {
+    "documents": 28,
+    "epoch": 5.0,
+    "eval_f1": 0.7341772151898733,
+    "eval_f1_author": 0.6666666666666666,
+    "eval_f1_date": 0.7999999999999999,
+    "eval_f1_title": 0.7213114754098361,
+    "eval_loss": 0.02440663054585457,
+    "eval_runtime": 4.1844,
+    "eval_samples_per_second": 62.136,
+    "eval_steps_per_second": 4.063,
+    "windows": 260
+  }
+}

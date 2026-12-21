@@ -1,0 +1,18 @@
+{
+  "all": {
+    "year": {
+      "accuracy": 0.6764199655765921,
+      "correct": 393,
+      "documents": 581,
+      "labelled": 581,
+      "precision": 0.6870629370629371,
+      "predicted": 572
+    }
+  },
+  "export": "d2",
+  "limit": null,
+  "pinned": {},
+  "run": "regex-year",
+  "source": "doab",
+  "split": "all"
+}
