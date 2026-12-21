@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Results{% endblock %}
 {% macro scores(m) %}{% if m %}{% for f, v in field_scores(m).items() %}<td class="num">{{ "%.3f"|format(v) if v is not none else "–" }}</td>{% endfor %}{% else %}<td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">–</td>{% endif %}{% endmacro %}
+{% block head %}<link rel="stylesheet" href="/static/compare.css">{% endblock %}
 {% block content %}
 <h1>Results</h1>
 <p class="lead">Finished runs found under $IFAGE_DATA_DIR/weights. Document-level accuracy per field. Author counts a document when one predicted name matches a labelled one; exact needs every labelled name and no extra name. Changes are against <code>configs/baseline.toml</code>.</p>
@@ -20,6 +21,33 @@
   {% endfor %}
 </table>
 </div>
+{% if chart %}
+<div class="card compare" id="compare">
+<h2>Compare runs</h2>
+<div class="runs" id="run-toggles"></div>
+<div class="chart-head">
+  <h3>Val span F1 per epoch</h3>
+  <div class="seg" id="f1-pick">
+    <label><input type="radio" name="f1" value="all" checked>all fields</label>
+    <label><input type="radio" name="f1" value="title">title</label>
+    <label><input type="radio" name="f1" value="author">author</label>
+    <label><input type="radio" name="f1" value="date">date</label>
+  </div>
+</div>
+<div class="plot" id="f1-chart"></div>
+<div class="chart-head">
+  <h3>Document accuracy per field</h3>
+  <div class="seg" id="split-pick">
+    <label><input type="radio" name="split" value="val" checked>val</label>
+    <label><input type="radio" name="split" value="test">test</label>
+  </div>
+</div>
+<div class="plot" id="score-chart"></div>
+<div class="tip" id="tip" hidden></div>
+</div>
+<script type="application/json" id="chart-data">{{ chart|tojson }}</script>
+<script src="/static/compare.js"></script>
+{% endif %}
 {% set outside = records|selectattr("outside")|list %}
 {% if outside %}
 <div class="card">

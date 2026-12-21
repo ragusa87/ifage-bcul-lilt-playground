@@ -1,0 +1,32 @@
+.compare {
+  --c1: #2a78d6; --c2: #eb6834; --c3: #1baf7a; --c4: #eda100; --c5: #e87ba4; --c6: #008300; --c7: #6250d6; --c8: #e34948;
+  position: relative;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .compare {
+    --c1: #3987e5; --c2: #d95926; --c3: #199e70; --c4: #c98500; --c5: #d55181; --c6: #0ca30c; --c7: #9085e9; --c8: #e66767;
+  }
+}
+:root[data-theme="dark"] .compare {
+  --c1: #3987e5; --c2: #d95926; --c3: #199e70; --c4: #c98500; --c5: #d55181; --c6: #0ca30c; --c7: #9085e9; --c8: #e66767;
+}
+.compare .runs { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 12px; font-size: 13px; }
+.compare .runs label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.compare .runs svg { flex: none; }
+.compare .runs .bulk { color: var(--muted); }
+.compare .runs button { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; }
+.compare .chart-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-top: 14px; }
+.compare h3 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.compare .seg { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+.compare .seg label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.compare .plot svg { display: block; width: 100%; height: auto; }
+.compare .plot text { font-size: 11px; fill: var(--muted); }
+.compare .plot .grid { stroke: var(--line); stroke-width: 1; }
+.compare .plot .axis { stroke: var(--muted); stroke-width: 1; }
+.compare .plot .hair { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 3 3; }
+.compare .plot .empty { font-size: 13px; }
+.compare .tip { position: absolute; pointer-events: none; background: var(--card); color: var(--fg); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); white-space: nowrap; z-index: 2; }
+.compare .tip i { display: inline-block; width: 10px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.compare .tip .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.compare .tip .head { color: var(--muted); margin-bottom: 2px; }

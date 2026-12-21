@@ -89,6 +89,17 @@ def test_results_page(tmp_path):
     assert "0.900" in html and "doab/d2" in html and "0.420" in html and "epochs=1" in html and "6120 s" in html
     assert c.get("/results/baseline/curves.png").status_code == 200
     assert c.get("/results/other/curves.png").status_code == 404
+    assert 'id="compare"' not in html
+
+
+def test_results_compare_charts(tmp_path):
+    chart = [{"run": "fast", "f1": {"all": [[1.0, 0.7]]}, "scores": {"val": {"title": 0.9}}, "checked": True}]
+    results = {"records": [], "baselines": [], "error": None, "chart": chart}
+    c = client(tmp_path, lambda: {**results, "records": [{"run": "fast", "own": {}, "outside": [], "changes": None}],
+                                  "field_scores": lambda m: {}, "duration": lambda s: ""})
+    html = c.get("/results").text
+    assert 'id="compare"' in html and '"run": "fast"' in html and 'src="/static/compare.js"' in html
+    assert c.get("/static/compare.js").status_code == 200 and c.get("/static/compare.css").status_code == 200
 
 
 def test_results_without_data_dir(tmp_path):

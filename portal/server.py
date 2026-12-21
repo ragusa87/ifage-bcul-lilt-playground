@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DASHBOARD = ROOT / "dataset" / "dashboard"
 SLIDES = ROOT / "slides"
 TEMPLATES = Jinja2Templates(Path(__file__).resolve().parent / "templates")
+STATIC = Path(__file__).resolve().parent / "static"
 
 
 def add_paths() -> None:
@@ -72,6 +73,7 @@ def create_app(dashboard, model_app, slides_dir: Path, results: Callable[[], dic
             raise HTTPException(404)
         return FileResponse(path, media_type="image/png")
 
+    app.mount("/static", FreshFiles(directory=STATIC), name="static")
     app.mount("/slides/deck", FreshFiles(directory=slides_dir, html=True), name="deck")
     app.mount("/data", WSGIMiddleware(dashboard), name="data")
     app.mount("/model", model_app, name="model")
@@ -96,14 +98,24 @@ def data_dir(value: str | None) -> tuple[Path | None, str | None]:
 def results_provider(root: Path | None, problem: str | None = None) -> tuple[Callable[[], dict],
                                                                             Callable[[str], Path | None]]:
     from predict import core
+    import comparison
     import tools
+
+    def history(run: Path) -> list[dict]:
+        try:
+            return tools.log_history(run)
+        except FileNotFoundError:
+            return []
 
     def results() -> dict:
         if root is None:
             return {"records": [], "baselines": [], "error": problem or unavailable(None)}
         reference = core.load_config("baseline")
-        return {"records": [tools.experiment_record(run, reference) for run in tools.runs(root)],
-                "baselines": tools.baseline_records(root), "error": None,
+        found = tools.runs(root)
+        records = [tools.experiment_record(run, reference) for run in found]
+        chart = comparison.chart_data([comparison.series(r, history(run), tools.field_scores)
+                                       for r, run in zip(records, found)])
+        return {"records": records, "baselines": tools.baseline_records(root), "error": None, "chart": chart,
                 "field_scores": tools.field_scores, "duration": tools.duration}
 
     def curves(run: str) -> Path | None:
