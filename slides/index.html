@@ -377,7 +377,7 @@ class W,S,R new
 
 <section>
 <section id="le-f1-quelle-epoque-garder">
-  <p class="kicker">3 · Mesurer la performance · 1/2</p>
+  <p class="kicker">3 · Mesurer la performance · 1/3</p>
   <h2>Comment mesurer la performance du modèle ?</h2>
   <p class="subtitle">On ne peut pas évaluer le modèle avec la perte seule : nous avons dû ajouter notre propre métrique (F1)</p>
   <div class="box labels">
@@ -442,7 +442,7 @@ class W,S,R new
 </section>
 
 <section id="la-confiance-quel-passage-garder">
-  <p class="kicker">3 · Mesurer la performance · 2/2</p>
+  <p class="kicker">3 · Mesurer la performance · 2/3</p>
   <h2>La confiance : des probabilités au JSON</h2>
   <div class="cols3" style="grid-template-columns: repeat(4, 1fr)">
     <div class="box">
@@ -488,6 +488,51 @@ class W,S,R new
   <p class="punch">Pendant l'entraînement, le F1 choisit l'epoch ; en production, la confiance choisit le passage.</p>
   <p class="small muted" style="font-size: 0.45em; margin: 0.2em 0 0">Valeurs illustratives</p>
   <aside class="notes"><ul><li>À partir des tokens, calculer la probabilité du champ entier</li></ul><hr>Un mot coupé en sous-tokens garde la probabilité de son premier sous-token ; un mot vu par deux fenêtres qui se chevauchent prend la moyenne des deux. La moyenne n'est pas pondérée : un champ d'un seul mot très sûr peut battre le vrai titre. Toutes les pages lues donnent des candidats ; on garde le meilleur, on n'additionne pas. Plusieurs auteurs sont possibles, d'où un seuil plutôt qu'un maximum ; s'il n'y en a aucun au-dessus de 0,5, on garde le plus sûr. Une date comme « printemps » peut être étiquetée DATE sans donner d'année, d'où la règle « la plus sûre qui contient une année ». Calibrer la confiance sur les documents de validation reste du travail futur : c'est ce qui permettrait d'envoyer en relecture humaine les champs peu sûrs. Code : spans() et pick() dans training/core.py.</aside>
+</section>
+
+<section id="mieux-choisir-parmi-les-candidats">
+  <p class="kicker">3 · Mesurer la performance · 3/3</p>
+  <h2>Mieux choisir parmi les candidats</h2>
+  <p class="subtitle">Le modèle propose plusieurs passages par champ ; des règles choisissent. Ces règles peuvent être améliorées sans réentraîner.</p>
+  <div class="cols3 small">
+    <div class="box">
+      <h3>Titre</h3>
+      <p class="calc muted">Aujourd'hui : le plus sûr (moyenne de ses mots)</p>
+      <ul>
+        <li>Le plus sûr, le plus long, ou la meilleure somme ?</li>
+        <li>Réunir titre et sous-titre voisins</li>
+        <li>Favoriser la page 1 et le grand texte (hauteur des boîtes)</li>
+        <li>Bonus si le même texte revient (couverture, page de titre)</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Auteurs</h3>
+      <p class="calc muted">Aujourd'hui : tous à 0,5 ou plus, au moins un, sans limite de nombre</p>
+      <ul>
+        <li>Seuil choisi sur la validation, pas fixé à 0,5</li>
+        <li>Au plus N auteurs ?</li>
+        <li>Seulement près du titre ?</li>
+        <li>Réunir les variantes d'un même nom</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Calibration</h3>
+      <p class="calc muted">Aujourd'hui : 0,97 ne veut pas dire « juste 97&nbsp;% du temps »</p>
+      <ul>
+        <li>Temperature scaling sur la validation : un seul paramètre</li>
+        <li>Courbe de fiabilité : confiance annoncée contre taux de réussite</li>
+        <li>Seuil de revue : sous ce seuil, relecture humaine</li>
+      </ul>
+    </div>
+  </div>
+  <div class="box group small">
+    <ul>
+      <li><b>Mesurer chaque règle comme un modèle</b> : exactitude par document et par champ sur la validation (titre, auteurs exacts, précision et rappel des noms), test une seule fois à la fin</li>
+      <li><b>Plafond</b> : part des documents où le bon titre est parmi les candidats ; l'écart avec le score actuel est le gain maximal d'une meilleure règle</li>
+    </ul>
+  </div>
+  <p class="punch">Le modèle propose, des règles mesurées choisissent.</p>
+  <aside class="notes"><ul><li>Travail futur : rien de cela n'est encore mesuré</li></ul><hr>Aujourd'hui, pick() dans training/core.py garde le titre de plus forte confiance moyenne sur toutes les pages lues. La moyenne favorise un court fragment très sûr face au titre complet dont quelques mots sont moins sûrs ; un titre sur deux lignes ou suivi d'un sous-titre peut sortir en deux candidats, et on n'en garde qu'un. Les auteurs : tous les candidats à 0,5 ou plus, au moins un, doublons exacts écartés, sans nombre maximum. La date : la plus sûre qui contient une année. Chaque piste est une règle à comparer sur la validation, comme la baseline regex ; on garde la meilleure et on mesure le test une seule fois. Le plafond se calcule sans GPU : si le bon titre est presque toujours parmi les candidats, le gain vient du choix ; sinon il vient du modèle. La calibration (temperature scaling) divise les logits par une température apprise sur la validation : l'ordre des candidats ne change pas, mais la confiance annoncée correspond au taux de réussite, ce qui permet un seuil de revue humaine.</aside>
 </section>
 </section>
 
