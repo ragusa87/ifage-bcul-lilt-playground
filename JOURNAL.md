@@ -342,3 +342,10 @@
 - **Difficulties**: `doab` was locked on `huggingface-hub` 2.7.0 while `transformers<5` caps it below 1.0, so it drops to 0.36.2 (it only uses `HfFileSystem`); `scikit-learn` kept on 1.9.1 so the export split stays reproducible; `dataset/ocr` excluded because its Docker image builds from its own lock
 - **Metrics**: 8 members, 445 tests pass in the shared `.venv` (6.0 GB), OCR 118 tests pass in its own env
 - **Code**: root `pyproject.toml` (workspace) and `uv.lock`, `just sync`, branch `uv-workspace`
+
+## 2026-12-21: where each run's metrics and curves live
+
+- **Problem**: metrics and graphs of each run were hard to find; only `smoke-epic-c` had a `curves.png`, so the portal results page linked almost no curves
+- **Difficulties**: `stage1`, `stage1-e1` and `stage1-e3` have no `trainer_state.json`, so no `curves.png`; `stage1` keeps its TensorBoard `logs/`
+- **Metrics**: none new; 13 local runs summarised in `training/EXPERIMENTS.md` (val, test, outside, regex year baseline)
+- **Code**: `just training plot` run for 8 runs (`curves.png` written locally, not pushed to S3); `just training experiments` committed as `training/EXPERIMENTS.md`
