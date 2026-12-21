@@ -22,8 +22,9 @@ training document list and scores; `just training hub-export`). A git-ignored co
    or `just serve` if [just](https://github.com/casey/just) is installed.
 3. Open http://127.0.0.1:8000 for the slides, dataset, results and the model test page.
 
-No `.env` is needed to start the site. Results then come from the snapshot committed in `training/results/`. The
-model only shows once `IFAGE_DATA_DIR` points to the data and the weights are pulled (see [Setup](#setup)).
+No `.env` is needed to start the site. Results then come from the snapshot committed in `training/results/`. To
+try the model, `just model-pull` (or `uvx --from rust-just just model-pull`) downloads the published `baseline` from
+Hugging Face into `inference/weights/baseline` (1.1 GB); the model page explains this when it finds no weights.
 
 ## Reviewer map
 

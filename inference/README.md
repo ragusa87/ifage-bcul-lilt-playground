@@ -19,7 +19,8 @@ just predict doc.pdf [--run stage1-e1 --threads 4 --device cpu]
 Weights come from `$IFAGE_DATA_DIR/weights/<run>` (`just training weights-pull <run>`), then from
 `inference/weights/<run>` (git-ignored), so a model runs without the drive. That folder holds the Hugging Face export of
 `baseline` (`$IFAGE_DATA_DIR/hub/baseline` copied to `inference/weights/baseline/model`, plus `run.json` and
-`README.md`). When the default run has no weights, the first available run is used. The tokenizer is the run's own
+`README.md`); `just model-pull` downloads the same files from Hugging Face. With no weights at all, the page opens a
+help dialog with both ways to get them. When the default run has no weights, the first available run is used. The tokenizer is the run's own
 copy when `model/tokenizer.json` exists, else `nielsr/lilt-xlm-roberta-base` from the Hugging Face cache. `core.load_model` reads older runs (`stage1`, `stage1-e1`,
 `stage1-e3`, saved as `LiltForTokenClassification`) and newer runs with a configurable head (named in `run.json`).
 PyTorch uses 4 CPU threads by default, the fastest setting on the laptop's 4 performance cores (journal, 2026-12-15).

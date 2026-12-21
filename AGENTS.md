@@ -133,6 +133,6 @@ The jury slides are built from `JOURNAL.md`. At the end of every session, add an
 | Sync      | `sync` (uv workspace), `db-pull` `db-push` `pdfs-push` `mount-public` (root, driven by `dataset/sources.toml`) |
 | Dataset   | `fetch` `stats` (root); per source `harvest` `download` `stats`; `ocr run`, `export locate` `split` `build` `push` |
 | Training  | `data-pull` `train` `eval` `bench` `run` `weights-push` `weights-pull` `hub-export` `tensorboard` |
-| Inference | `predict` (root)                                                        |
+| Inference | `predict` `model-pull` (root)                                           |
 | Site      | `serve` (root, `portal/`), `dashboard cache` (label stats stored in the source DB) |
 | Infra     | `gpu-up` `gpu-down` (root), `infra/gpu-setup.sh` bootstrap, TensorBoard; see `infra/README.md` |
