@@ -8,7 +8,7 @@ The laptop needs the `openstack` CLI with the cloud `PCP-RCSFMPD-dc3-a` in `~/.c
 
 | Resource | Name | Notes |
 | -------- | ---- | ----- |
-| Volume | `ifage-data` | 200 GB `CEPH_1_perf1`, ext4 labelled `ifage-data`, holds a copy of the public bucket (~91 GB: DBs, model-input files, PDFs, OCR PDFs, weights). `delete_on_termination: false`, so it survives the VM. Billed while it exists, attached or not |
+| Volume | `ifage-data` | Deleted on 2026-12-22; recreate it as in [Seeding a new volume](#seeding-a-new-volume) before `just gpu-up` |
 | Key pair | `laurent` | `~/.ssh/id_ed25519.pub` |
 | Security group | `ssh` | port 22 in |
 
