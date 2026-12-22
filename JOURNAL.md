@@ -354,3 +354,8 @@
 
 - **Problem**: less slides, add missing metrics
 - **Metrics**: `doab-scratch` (LiLT trained on DOAB `d3` only) on SONAR `s3` test, 1,415 documents: title 10.5 %, author 11.7 % lenient / 7.3 % exact, year 35.1 %, against 85.9 / 83.8 / 61.3 / 72.5 % for `doab-ft`; added to the results chart (y axis now from 0 %)
+
+## 2026-12-22: B/I tags and authors
+
+- **Difficulties**: splitting the labels into `B-` and `I-` is of no use for title and date (one span per document); it only matters for authors, to separate one name from the next. But the tagging does not split authors correctly: `bio.tags_for` sets `B-` only when the previous word belongs to another field, not at each located name, so two adjacent authors become one `B-AUTHOR I-AUTHOR …` span and the model cannot learn where a name ends
+- **Code**: `dataset/export/bio.py` (`tags_for`)
