@@ -359,3 +359,9 @@
 
 - **Difficulties**: splitting the labels into `B-` and `I-` is of no use for title and date (one span per document); it only matters for authors, to separate one name from the next. But the tagging does not split authors correctly: `bio.tags_for` sets `B-` only when the previous word belongs to another field, not at each located name, so two adjacent authors become one `B-AUTHOR I-AUTHOR …` span and the model cannot learn where a name ends
 - **Code**: `dataset/export/bio.py` (`tags_for`)
+
+## 2026-12-22: GPU volume deleted
+
+- **Problem**: stop paying for Infomaniak once training is over
+- **Dataset**: the 200 GB `ifage-data` volume held only a copy of the bucket (~91 GB); the bucket keeps everything
+- **Code**: `openstack volume delete ifage-data`, no VM or volume left in `PCP-RCSFMPD-dc3-a`; `infra/README.md` updated
